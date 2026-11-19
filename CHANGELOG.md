@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Rake task `test:conformance`, its test file did not exist
+
 ## [0.12.0] - 2026-12-04
 
 ### Added
