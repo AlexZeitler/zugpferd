@@ -632,6 +632,41 @@ class CIIWriterTest < Minitest::Test
     assert_equal %w[VAT S 19], tax.element_children.map(&:text)
   end
 
+  def test_writes_line_object_identifier_after_line_summation
+    invoice = full_invoice
+    invoice.line_items.first.object_identifier = "V-4711"
+    invoice.line_items.first.object_identifier_scheme = "ABZ"
+    settlement = write(invoice).at_xpath("#{LINE}/ram:SpecifiedLineTradeSettlement", CII_NS)
+    ref = settlement.at_xpath("ram:AdditionalReferencedDocument", CII_NS)
+
+    assert_equal %w[SpecifiedTradeSettlementLineMonetarySummation AdditionalReferencedDocument],
+                 child_names(settlement).last(2)
+    assert_equal %w[IssuerAssignedID TypeCode ReferenceTypeCode], child_names(ref)
+    assert_equal %w[V-4711 130 ABZ], ref.element_children.map(&:text)
+  end
+
+  def test_writes_line_object_identifier_without_scheme
+    invoice = full_invoice
+    invoice.line_items.first.object_identifier = "V-4711"
+    ref = write(invoice).at_xpath("#{LINE}/ram:SpecifiedLineTradeSettlement/ram:AdditionalReferencedDocument", CII_NS)
+
+    assert_equal %w[IssuerAssignedID TypeCode], child_names(ref)
+  end
+
+  def test_omits_line_object_identifier_when_not_set
+    assert_nil write(full_invoice).at_xpath("#{LINE}//ram:AdditionalReferencedDocument", CII_NS)
+  end
+
+  def test_line_object_identifier_survives_roundtrip
+    invoice = full_invoice
+    invoice.line_items.first.object_identifier = "V-4711"
+    invoice.line_items.first.object_identifier_scheme = "ABZ"
+    read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).line_items.first
+
+    assert_equal "V-4711", read.object_identifier
+    assert_equal "ABZ", read.object_identifier_scheme
+  end
+
   def test_writes_line_item_period
     invoice = full_invoice
     invoice.line_items.first.period_start_date = Date.new(2024, 6, 1)

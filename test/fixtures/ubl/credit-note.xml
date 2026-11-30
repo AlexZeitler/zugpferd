@@ -93,6 +93,10 @@
     <cbc:ID>1</cbc:ID>
     <cbc:CreditedQuantity unitCode="C62">1</cbc:CreditedQuantity>
     <cbc:LineExtensionAmount currencyID="EUR">100</cbc:LineExtensionAmount>
+    <cac:DocumentReference>
+      <cbc:ID schemeID="CT">C-98765</cbc:ID>
+      <cbc:DocumentTypeCode>130</cbc:DocumentTypeCode>
+    </cac:DocumentReference>
     <cac:Item>
       <cbc:Name>Test Item</cbc:Name>
       <cac:ClassifiedTaxCategory>

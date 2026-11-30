@@ -351,6 +351,47 @@ class UBLWriterTest < Minitest::Test
     assert_equal Date.new(2024, 6, 30), read.period_end_date
   end
 
+  def test_writes_line_object_identifier_after_period
+    line = line_with_period
+    line.object_identifier = "V-4711"
+    line.object_identifier_scheme = "ABZ"
+    node = write(build_document(Invoice, line)).at_xpath("/ubl:Invoice/cac:InvoiceLine", UBL_NS)
+    ref = node.at_xpath("cac:DocumentReference", UBL_NS)
+
+    assert_equal %w[ID InvoicedQuantity LineExtensionAmount InvoicePeriod DocumentReference Item],
+                 node.element_children.map(&:name)
+    assert_equal %w[ID DocumentTypeCode], ref.element_children.map(&:name)
+    assert_equal "V-4711", xpath_text(ref, "cbc:ID")
+    assert_equal "ABZ", ref.at_xpath("cbc:ID", UBL_NS)["schemeID"]
+    assert_equal "130", xpath_text(ref, "cbc:DocumentTypeCode")
+  end
+
+  def test_writes_line_object_identifier_without_scheme_in_credit_note
+    line = line_with_period
+    line.object_identifier = "V-4711"
+    ref = write(build_document(CreditNote, line)).at_xpath("/*/cac:CreditNoteLine/cac:DocumentReference", UBL_NS)
+
+    assert_equal "V-4711", xpath_text(ref, "cbc:ID")
+    assert_nil ref.at_xpath("cbc:ID", UBL_NS)["schemeID"]
+    assert_equal "130", xpath_text(ref, "cbc:DocumentTypeCode")
+  end
+
+  def test_omits_line_object_identifier_when_not_set
+    assert_nil write(build_document(Invoice, line_with_period)).at_xpath("//cac:DocumentReference", UBL_NS)
+  end
+
+  def test_line_object_identifier_survives_roundtrip
+    [Invoice, CreditNote].each do |klass|
+      line = line_with_period
+      line.object_identifier = "V-4711"
+      line.object_identifier_scheme = "ABZ"
+      read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(build_document(klass, line))).line_items.first
+
+      assert_equal "V-4711", read.object_identifier, klass.name
+      assert_equal "ABZ", read.object_identifier_scheme, klass.name
+    end
+  end
+
   def test_writes_preceding_invoices_after_invoice_period
     invoice = invoice_with_period
     invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0", issue_date: Date.new(2024, 5, 1))

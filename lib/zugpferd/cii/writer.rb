@@ -393,7 +393,17 @@ module Zugpferd
             xml["ram"].SpecifiedTradeSettlementLineMonetarySummation do
               xml["ram"].LineTotalAmount format_decimal(line.line_extension_amount)
             end
+
+            build_line_object_identifier(xml, line) if line.object_identifier
           end
+        end
+      end
+
+      def build_line_object_identifier(xml, line)
+        xml["ram"].AdditionalReferencedDocument do
+          xml["ram"].IssuerAssignedID line.object_identifier
+          xml["ram"].TypeCode LINE_OBJECT_IDENTIFIER_TYPE_CODE
+          xml["ram"].ReferenceTypeCode line.object_identifier_scheme if line.object_identifier_scheme
         end
       end
 

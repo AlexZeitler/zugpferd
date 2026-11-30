@@ -169,6 +169,12 @@ module Zugpferd
         note:                  "cbc:Note",
       }.freeze
 
+      # Invoice line object identifier (BT-128) with scheme (BT-128-1) as
+      # document reference with type code 130
+      LINE_OBJECT_IDENTIFIER_TYPE_CODE = "130"
+      LINE_OBJECT_IDENTIFIER =
+        "cac:DocumentReference[cbc:DocumentTypeCode='#{LINE_OBJECT_IDENTIFIER_TYPE_CODE}']/cbc:ID"
+
       # Invoice line period (BG-26)
       LINE_PERIOD = "cac:InvoicePeriod"
       LINE_PERIOD_FIELDS = {
