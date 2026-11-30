@@ -63,7 +63,9 @@ module SampleInvoice
       id: "1",
       invoiced_quantity: "1",
       unit_code: "C62",
-      line_extension_amount: "100.00"
+      line_extension_amount: "100.00",
+      object_identifier: "C-98765",
+      object_identifier_scheme: "CT"
     )
     line.item = Zugpferd::Model::Item.new(
       name: "Test Item",

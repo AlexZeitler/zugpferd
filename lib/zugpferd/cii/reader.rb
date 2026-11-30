@@ -235,6 +235,7 @@ module Zugpferd
         price_node = node.at_xpath(PRICE, NS)
         tax_node = node.at_xpath(ITEM_TAX, NS)
         period_node = node.at_xpath(LINE_PERIOD, NS)
+        object_node = node.at_xpath(LINE_OBJECT_IDENTIFIER, NS)
 
         Model::LineItem.new(
           id: text(node, LINE[:id]),
@@ -242,6 +243,8 @@ module Zugpferd
           unit_code: node.at_xpath(LINE[:unit_code], NS)&.text,
           line_extension_amount: required_decimal(node, LINE[:line_extension_amount], "BT-131"),
           note: text(node, LINE[:note]),
+          object_identifier: object_node ? text(object_node, LINE_OBJECT_IDENTIFIER_FIELDS[:id]) : nil,
+          object_identifier_scheme: object_node ? text(object_node, LINE_OBJECT_IDENTIFIER_FIELDS[:scheme]) : nil,
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           item: build_item(item_node, tax_node),

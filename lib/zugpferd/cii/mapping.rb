@@ -165,6 +165,17 @@ module Zugpferd
         line_extension_amount: "ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
       }.freeze
 
+      # Invoice line object identifier (BT-128) with scheme (BT-128-1) as
+      # additional referenced document with type code 130
+      LINE_OBJECT_IDENTIFIER_TYPE_CODE = "130"
+      LINE_OBJECT_IDENTIFIER =
+        "ram:SpecifiedLineTradeSettlement/ram:AdditionalReferencedDocument" \
+        "[ram:TypeCode='#{LINE_OBJECT_IDENTIFIER_TYPE_CODE}']"
+      LINE_OBJECT_IDENTIFIER_FIELDS = {
+        id:     "ram:IssuerAssignedID",
+        scheme: "ram:ReferenceTypeCode",
+      }.freeze
+
       # Invoice line period (BG-26)
       LINE_PERIOD = "ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod"
       LINE_PERIOD_FIELDS = {

@@ -145,6 +145,8 @@ line = Zugpferd::Model::LineItem.new(
 | `unit_code` | BT-130 | `String` | Unit code (required) |
 | `line_extension_amount` | BT-131 | `String` | Line total (required) |
 | `note` | BT-127 | `String` | Line note |
+| `object_identifier` | BT-128 | `String` | Object identifier, e.g. subscription or contract number (document type code 130) |
+| `object_identifier_scheme` | BT-128-1 | `String` | Scheme of the object identifier (UNTDID 1153) |
 | `period_start_date` | BT-134 | `Date` | Invoice line period start date |
 | `period_end_date` | BT-135 | `Date` | Invoice line period end date |
 | `item` | BG-31 | `Item` | Item information |
