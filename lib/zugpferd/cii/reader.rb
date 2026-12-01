@@ -67,6 +67,7 @@ module Zugpferd
           invoicing_period_end_date: date(period, BILLING_PERIOD_FIELDS[:end_date], "BT-74"),
           type_code: text(root, INVOICE[:type_code]),
           currency_code: text(root, INVOICE_SETTLEMENT[:currency_code]),
+          tax_currency_code: text(root, INVOICE_SETTLEMENT[:tax_currency_code]),
           buyer_reference: text(root, INVOICE_SETTLEMENT[:buyer_reference]),
           purchase_order_reference: text(root, INVOICE_SETTLEMENT[:purchase_order_reference]),
           seller_order_reference: text(root, INVOICE_SETTLEMENT[:seller_order_reference]),
@@ -160,8 +161,11 @@ module Zugpferd
         return nil unless settlement_node
 
         totals_node = settlement_node.at_xpath(MONETARY_TOTAL, NS)
-        tax_total_node = totals_node&.at_xpath(TOTALS[:tax_total_amount], NS)
-        currency = tax_total_node ? tax_total_node["currencyID"] : text(settlement_node, TAX_FALLBACK_CURRENCY)
+        tax_totals = totals_node ? totals_node.xpath(TOTALS[:tax_total_amount], NS).to_a : []
+        invoice_currency = text(settlement_node, TAX_FALLBACK_CURRENCY)
+        tax_currency = text(settlement_node, TAX_CURRENCY)
+        tax_total_node = invoice_tax_total(tax_totals, invoice_currency, tax_currency)
+        currency = tax_total_node ? tax_total_node["currencyID"] : invoice_currency
 
         subtotals = settlement_node.xpath(TAX_SUBTOTAL, NS).map do |sub|
           Model::TaxSubtotal.new(
@@ -176,15 +180,30 @@ module Zugpferd
         end
 
         breakdown = Model::TaxBreakdown.new(
-          tax_amount: tax_total_node ? tax_total(tax_total_node) : zero_tax_total(subtotals),
+          tax_amount: tax_total_node ? tax_total(tax_total_node, "BT-110") : zero_tax_total(subtotals),
           currency_code: currency,
         )
         breakdown.subtotals = subtotals
+
+        if tax_currency
+          other = tax_totals.find { |n| !n.equal?(tax_total_node) && n["currencyID"] == tax_currency }
+          breakdown.tax_amount_in_tax_currency = tax_total(other, "BT-111") if other
+        end
+
         breakdown
       end
 
-      def tax_total(node)
-        parse_decimal(simple_text(node, "BT-110"), "BT-110")
+      def tax_total(node, business_term)
+        parse_decimal(simple_text(node, business_term), business_term)
+      end
+
+      # The ram:TaxTotalAmount with BT-110. With a VAT accounting currency
+      # (BT-6) there is a second one with BT-111, in either order. BT-110 is
+      # the one in the invoice currency (BT-5); without such, the first that
+      # is not in BT-6. +nil+ if there is none, which BR-CO-15 allows.
+      def invoice_tax_total(tax_totals, invoice_currency, tax_currency)
+        tax_totals.find { |n| n["currencyID"] == invoice_currency } ||
+          tax_totals.find { |n| tax_currency.nil? || n["currencyID"] != tax_currency }
       end
 
       # BR-CO-15 lets CII omit BT-110 on invoices without VAT. A breakdown

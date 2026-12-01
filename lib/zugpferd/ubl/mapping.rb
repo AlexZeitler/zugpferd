@@ -20,6 +20,7 @@ module Zugpferd
         due_date:           "cbc:DueDate",
         type_code:          "cbc:InvoiceTypeCode",
         currency_code:      "cbc:DocumentCurrencyCode",
+        tax_currency_code:  "cbc:TaxCurrencyCode",
         buyer_reference:    "cbc:BuyerReference",
         buyer_accounting_reference: "cbc:AccountingCost",
         customization_id:   "cbc:CustomizationID",
@@ -115,7 +116,10 @@ module Zugpferd
       PAYMENT_TERMS_NOTE = "cac:PaymentTerms/cbc:Note"
 
       # TaxTotal (BG-23)
+      # Up to two: BT-110 in the document currency with the breakdown, and
+      # BT-111 in the VAT accounting currency (BT-6) without it
       TAX_TOTAL = "cac:TaxTotal"
+      TAX_TOTAL_AMOUNT = "cbc:TaxAmount"
       TAX_SUBTOTAL = "cac:TaxSubtotal"
       TAX = {
         taxable_amount:        "cbc:TaxableAmount",

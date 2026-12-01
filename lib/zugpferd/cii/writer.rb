@@ -202,6 +202,7 @@ module Zugpferd
             xml["ram"].PaymentReference doc.payment_instructions.payment_id
           end
 
+          xml["ram"].TaxCurrencyCode doc.tax_currency_code if doc.tax_currency_code
           xml["ram"].InvoiceCurrencyCode doc.currency_code
 
           build_payment_means(xml, doc.payment_instructions) if doc.payment_instructions
@@ -228,7 +229,7 @@ module Zugpferd
             end
           end
 
-          build_monetary_total(xml, doc.monetary_totals, doc.tax_breakdown) if doc.monetary_totals
+          build_monetary_total(xml, doc.monetary_totals, doc.tax_breakdown, doc.tax_currency_code) if doc.monetary_totals
 
           # CII allows a single InvoiceReferencedDocument, so only the first BG-3 is written
           build_preceding_invoice(xml, doc.preceding_invoices.first) if doc.preceding_invoices.any?
@@ -302,7 +303,7 @@ module Zugpferd
         end
       end
 
-      def build_monetary_total(xml, totals, tax_breakdown)
+      def build_monetary_total(xml, totals, tax_breakdown, tax_currency_code)
         xml["ram"].SpecifiedTradeSettlementHeaderMonetarySummation do
           xml["ram"].LineTotalAmount format_decimal(totals.line_extension_amount)
           xml["ram"].ChargeTotalAmount format_decimal(totals.charge_total_amount) if totals.charge_total_amount
@@ -311,6 +312,10 @@ module Zugpferd
           if tax_breakdown
             xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount),
                                       currencyID: tax_breakdown.currency_code)
+          end
+          if tax_currency_code && tax_breakdown&.tax_amount_in_tax_currency
+            xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount_in_tax_currency),
+                                      currencyID: tax_currency_code)
           end
           xml["ram"].RoundingAmount format_decimal(totals.payable_rounding_amount) if totals.payable_rounding_amount
           xml["ram"].GrandTotalAmount format_decimal(totals.tax_inclusive_amount)

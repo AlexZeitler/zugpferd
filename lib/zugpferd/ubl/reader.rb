@@ -41,6 +41,8 @@ module Zugpferd
 
         delivery_node = root.at_xpath(DELIVERY, @ns)
         period_node = root.at_xpath(INVOICE_PERIOD, @ns)
+        currency_code = text(root, INVOICE[:currency_code])
+        tax_currency_code = text(root, INVOICE[:tax_currency_code])
 
         model_class.new(
           number: text(root, INVOICE[:number]),
@@ -51,7 +53,8 @@ module Zugpferd
           invoicing_period_start_date: date(period_node, INVOICE_PERIOD_FIELDS[:start_date], "BT-73"),
           invoicing_period_end_date: date(period_node, INVOICE_PERIOD_FIELDS[:end_date], "BT-74"),
           type_code: text(root, type_code_element),
-          currency_code: text(root, INVOICE[:currency_code]),
+          currency_code: currency_code,
+          tax_currency_code: tax_currency_code,
           buyer_reference: text(root, INVOICE[:buyer_reference]),
           buyer_accounting_reference: text(root, INVOICE[:buyer_accounting_reference]),
           purchase_order_reference: purchase_order_reference(root),
@@ -66,7 +69,7 @@ module Zugpferd
           line_items: root.xpath(line_element, @ns).map { |n| build_line_item(n) },
           allowance_charges: root.xpath(ALLOWANCE_CHARGE, @ns).map { |n| build_allowance_charge(n) },
           preceding_invoices: root.xpath(PRECEDING_INVOICE, @ns).map { |n| build_preceding_invoice(n) },
-          tax_breakdown: build_tax_breakdown(root.at_xpath(TAX_TOTAL, @ns)),
+          tax_breakdown: build_tax_breakdown(root.xpath(TAX_TOTAL, @ns), currency_code, tax_currency_code),
           monetary_totals: build_monetary_totals(root.at_xpath(MONETARY_TOTAL, @ns)),
           payment_instructions: build_payment_instructions(root),
         )
@@ -145,15 +148,19 @@ module Zugpferd
         )
       end
 
-      def build_tax_breakdown(node)
+      def build_tax_breakdown(tax_totals, currency_code, tax_currency_code)
+        node = invoice_tax_total(tax_totals, currency_code, tax_currency_code)
         return nil unless node
 
-        currency = node.at_xpath("cbc:TaxAmount/@currencyID", @ns)&.text
-
         breakdown = Model::TaxBreakdown.new(
-          tax_amount: required_decimal(node, "cbc:TaxAmount", "BT-110"),
-          currency_code: currency,
+          tax_amount: required_decimal(node, TAX_TOTAL_AMOUNT, "BT-110"),
+          currency_code: tax_total_currency(node),
         )
+
+        if tax_currency_code
+          other = tax_totals.find { |n| !n.equal?(node) && tax_total_currency(n) == tax_currency_code }
+          breakdown.tax_amount_in_tax_currency = decimal(other, TAX_TOTAL_AMOUNT, "BT-111") if other
+        end
 
         breakdown.subtotals = node.xpath(TAX_SUBTOTAL, @ns).map do |sub|
           sub_currency = sub.at_xpath("cbc:TaxableAmount/@currencyID", @ns)&.text
@@ -169,6 +176,23 @@ module Zugpferd
         end
 
         breakdown
+      end
+
+      # The cac:TaxTotal with BT-110. With a VAT accounting currency (BT-6)
+      # there is a second one with BT-111, in either order. BT-110 is the one
+      # in the document currency (BT-5); without such, the one with the VAT
+      # breakdown, then the first that is not in BT-6.
+      def invoice_tax_total(tax_totals, currency_code, tax_currency_code)
+        in_document_currency = tax_totals.select { |n| tax_total_currency(n) == currency_code }
+        candidates = in_document_currency.empty? ? tax_totals.to_a : in_document_currency
+
+        candidates.find { |n| n.at_xpath(TAX_SUBTOTAL, @ns) } ||
+          candidates.find { |n| tax_currency_code.nil? || tax_total_currency(n) != tax_currency_code } ||
+          candidates.first
+      end
+
+      def tax_total_currency(node)
+        node.at_xpath("#{TAX_TOTAL_AMOUNT}/@currencyID", @ns)&.text
       end
 
       def build_monetary_totals(node)

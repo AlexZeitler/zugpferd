@@ -18,6 +18,7 @@ module Zugpferd
       # @return [Date, nil] BT-9 Payment due date
       # @return [String] BT-3 Invoice type code
       # @return [String] BT-5 Document currency code (default: "EUR")
+      # @return [String, nil] BT-6 VAT accounting currency code
       # @return [Date, nil] BT-72 Actual delivery date
       # @return [PostalAddress, nil] BG-15 Deliver to address
       # @return [Array<PrecedingInvoice>] BG-3 Preceding invoice references
@@ -40,7 +41,7 @@ module Zugpferd
       # @return [String, nil] BT-14 Sales order reference
       # @return [String, nil] BT-19 Buyer accounting reference
       attr_accessor :number, :issue_date, :due_date, :type_code,
-                    :currency_code, :delivery_date, :deliver_to_address,
+                    :currency_code, :tax_currency_code, :delivery_date, :deliver_to_address,
                     :invoicing_period_start_date, :invoicing_period_end_date,
                     :buyer_reference, :purchase_order_reference,
                     :customization_id, :profile_id, :note, :seller, :buyer,
