@@ -152,10 +152,14 @@ module Zugpferd
 
       def build_postal_address(xml, addr)
         xml["ram"].PostalTradeAddress do
+          # Order as in the XSD
           xml["ram"].PostcodeCode addr.postal_zone if addr.postal_zone
           xml["ram"].LineOne addr.street_name if addr.street_name
+          xml["ram"].LineTwo addr.additional_street_name if addr.additional_street_name
+          xml["ram"].LineThree addr.address_line_3 if addr.address_line_3
           xml["ram"].CityName addr.city_name if addr.city_name
           xml["ram"].CountryID addr.country_code
+          xml["ram"].CountrySubDivisionName addr.country_subdivision if addr.country_subdivision
         end
       end
 

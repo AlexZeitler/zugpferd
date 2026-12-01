@@ -153,9 +153,17 @@ module Zugpferd
       end
 
       def build_address_fields(xml, addr)
+        # Order as in the XSD
         xml["cbc"].StreetName addr.street_name if addr.street_name
+        xml["cbc"].AdditionalStreetName addr.additional_street_name if addr.additional_street_name
         xml["cbc"].CityName addr.city_name if addr.city_name
         xml["cbc"].PostalZone addr.postal_zone if addr.postal_zone
+        xml["cbc"].CountrySubentity addr.country_subdivision if addr.country_subdivision
+        if addr.address_line_3
+          xml["cac"].AddressLine do
+            xml["cbc"].Line addr.address_line_3
+          end
+        end
         xml["cac"].Country do
           xml["cbc"].IdentificationCode addr.country_code
         end
