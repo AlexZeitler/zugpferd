@@ -1,7 +1,8 @@
 require "bigdecimal"
+require "date"
 
 module Zugpferd
-  # Converts the text of XML elements into Ruby values for the readers.
+  # Converts the text of XML elements into decimals and dates for the readers.
   #
   # The readers get files from third parties. A value that does not match
   # its XML data type raises {InvalidValueError} instead of being guessed.
@@ -13,6 +14,14 @@ module Zugpferd
     # Lexical space of xsd:decimal, with the whitespace that the schema
     # collapses around it
     DECIMAL = /\A[ \t\r\n]*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))[ \t\r\n]*\z/
+
+    # xsd:date with a four-digit year, as UBL uses it. The optional time zone
+    # is checked and then dropped: a date stays the same calendar day
+    XSD_DATE = /\A[ \t\r\n]*([0-9]{4})-([0-9]{2})-([0-9]{2})
+                (?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?[ \t\r\n]*\z/x
+
+    # CII date format 102: CCYYMMDD
+    DATE_102 = /\A[ \t\r\n]*([0-9]{4})([0-9]{2})([0-9]{2})[ \t\r\n]*\z/
 
     private
 
@@ -30,6 +39,35 @@ module Zugpferd
       end
 
       BigDecimal(normalize_decimal(match[1]))
+    end
+
+    # @param str [String, nil] the element text
+    # @param business_term [String] the business term, for the error message
+    # @return [Date, nil] +nil+ if +str+ is +nil+
+    # @raise [InvalidValueError] if +str+ is not an xsd:date with a four-digit
+    #   year, or names a day that does not exist
+    def parse_xsd_date(str, business_term)
+      parse_date_with(XSD_DATE, str, business_term, "date (YYYY-MM-DD)")
+    end
+
+    # @param str [String, nil] the element text
+    # @param business_term [String] the business term, for the error message
+    # @return [Date, nil] +nil+ if +str+ is +nil+
+    # @raise [InvalidValueError] if +str+ is not exactly eight digits, or
+    #   names a day that does not exist
+    def parse_date_102(str, business_term)
+      parse_date_with(DATE_102, str, business_term, "date in format 102 (YYYYMMDD)")
+    end
+
+    def parse_date_with(pattern, str, business_term, expected)
+      return nil if str.nil?
+
+      match = pattern.match(str)
+      raise InvalidValueError.new(business_term, str, expected) unless match
+
+      Date.new(*match.captures.map { |part| Integer(part, 10) })
+    rescue Date::Error
+      raise InvalidValueError.new(business_term, str, expected)
     end
 
     # Writes "1." and ".5" as "1.0" and "0.5", so that the conversion does not

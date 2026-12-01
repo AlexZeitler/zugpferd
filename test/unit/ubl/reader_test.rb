@@ -4,6 +4,7 @@ class UBLReaderTest < Minitest::Test
   include XmlHelper
   include SampleInvoice
   include DecimalReadingTests
+  include DateReadingTests
 
   TOTALS = "/ubl:Invoice/cac:LegalMonetaryTotal"
   TAX_SUBTOTAL = "/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal"
@@ -39,6 +40,33 @@ class UBLReaderTest < Minitest::Test
     "BT-103" => "#{CHARGE}/cac:TaxCategory/cbc:Percent",
   }.freeze
 
+  DATE_PATHS = {
+    "BT-2" => "/ubl:Invoice/cbc:IssueDate",
+    "BT-9" => "/ubl:Invoice/cbc:DueDate",
+    "BT-26" => "/ubl:Invoice/cac:BillingReference/cac:InvoiceDocumentReference/cbc:IssueDate",
+    "BT-72" => "/ubl:Invoice/cac:Delivery/cbc:ActualDeliveryDate",
+    "BT-73" => "/ubl:Invoice/cac:InvoicePeriod/cbc:StartDate",
+    "BT-74" => "/ubl:Invoice/cac:InvoicePeriod/cbc:EndDate",
+    "BT-134" => "#{LINE}/cac:InvoicePeriod/cbc:StartDate",
+    "BT-135" => "#{LINE}/cac:InvoicePeriod/cbc:EndDate",
+  }.freeze
+
+  VALID_DATES = {
+    "2016-04-04" => Date.new(2016, 4, 4),
+    "2016-04-04Z" => Date.new(2016, 4, 4),
+    "2016-04-04+01:00" => Date.new(2016, 4, 4),
+    "2016-04-04-14:00" => Date.new(2016, 4, 4),
+    " 2016-04-04\n" => Date.new(2016, 4, 4),
+    "2016-02-29" => Date.new(2016, 2, 29),
+  }.freeze
+
+  # Date.parse read most of these, some depending on the day of reading
+  INVALID_DATES = [
+    "10", "Monday", "04.04.2016", "4 April 2016", "20160404", "2016-02-30", "2015-02-29",
+    "2016-13-01", "2016-4-4", "16-04-04", "2016-04-04T10:00:00", "2016-04-04+15:00",
+    "2016-04-04+01", "2016-04-04 Z", "2016/04/04", "", "١٢٣٤-٠٤-٠٤"
+  ].freeze
+
   CN_NS = {
     "cn" => "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
     "cac" => UBL_NS["cac"],
@@ -54,6 +82,11 @@ class UBLReaderTest < Minitest::Test
   end
 
   private
+
+  def read_date_with(business_term, value)
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_date)
+    Zugpferd::UBL::Reader.new.read(replace_text(xml, DATE_PATHS.fetch(business_term), value, UBL_NS))
+  end
 
   def read_with(business_term, value)
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)

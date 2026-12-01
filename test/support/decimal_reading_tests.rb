@@ -95,13 +95,4 @@ module DecimalReadingTests
       tax_category_code: "S", tax_percent: BigDecimal("19")
     )
   end
-
-  # Sets the element at +xpath+ in +xml+ to +value+
-  def replace_text(xml, xpath, value, namespaces)
-    doc = parse_xml(xml)
-    node = doc.at_xpath(xpath, namespaces)
-    flunk "#{xpath} not found" unless node
-    node.content = value
-    doc.to_xml
-  end
 end

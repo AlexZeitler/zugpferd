@@ -20,7 +20,7 @@ module Zugpferd
       # @return [Model::BillingDocument]
       # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
-      #   {Zugpferd::ValueParser::MAX_DIGITS} digits
+      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, or a date is not an xsd:date
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
         root = doc.root
@@ -43,12 +43,12 @@ module Zugpferd
 
         model_class.new(
           number: text(root, INVOICE[:number]),
-          issue_date: parse_date(text(root, INVOICE[:issue_date])),
-          due_date: parse_date(text(root, due_date_element)),
-          delivery_date: delivery_node ? parse_date(text(delivery_node, DELIVERY_DATE)) : nil,
+          issue_date: parse_xsd_date(text(root, INVOICE[:issue_date]), "BT-2"),
+          due_date: parse_xsd_date(text(root, due_date_element), "BT-9"),
+          delivery_date: delivery_node ? parse_xsd_date(text(delivery_node, DELIVERY_DATE), "BT-72") : nil,
           deliver_to_address: build_deliver_to_address(delivery_node),
-          invoicing_period_start_date: period_node ? parse_date(text(period_node, INVOICE_PERIOD_FIELDS[:start_date])) : nil,
-          invoicing_period_end_date: period_node ? parse_date(text(period_node, INVOICE_PERIOD_FIELDS[:end_date])) : nil,
+          invoicing_period_start_date: period_node ? parse_xsd_date(text(period_node, INVOICE_PERIOD_FIELDS[:start_date]), "BT-73") : nil,
+          invoicing_period_end_date: period_node ? parse_xsd_date(text(period_node, INVOICE_PERIOD_FIELDS[:end_date]), "BT-74") : nil,
           type_code: text(root, type_code_element),
           currency_code: text(root, INVOICE[:currency_code]),
           buyer_reference: text(root, INVOICE[:buyer_reference]),
@@ -199,8 +199,8 @@ module Zugpferd
           unit_code: node.at_xpath(unit_code_element, @ns)&.text,
           line_extension_amount: parse_decimal(text(node, LINE[:line_extension_amount]), "BT-131"),
           note: text(node, LINE[:note]),
-          period_start_date: period_node ? parse_date(text(period_node, LINE_PERIOD_FIELDS[:start_date])) : nil,
-          period_end_date: period_node ? parse_date(text(period_node, LINE_PERIOD_FIELDS[:end_date])) : nil,
+          period_start_date: period_node ? parse_xsd_date(text(period_node, LINE_PERIOD_FIELDS[:start_date]), "BT-134") : nil,
+          period_end_date: period_node ? parse_xsd_date(text(period_node, LINE_PERIOD_FIELDS[:end_date]), "BT-135") : nil,
           item: build_item(item_node),
           price: build_price(price_node),
         )
@@ -231,7 +231,7 @@ module Zugpferd
       def build_preceding_invoice(node)
         Model::PrecedingInvoice.new(
           number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
-          issue_date: parse_date(text(node, PRECEDING_INVOICE_FIELDS[:issue_date])),
+          issue_date: parse_xsd_date(text(node, PRECEDING_INVOICE_FIELDS[:issue_date]), "BT-26"),
         )
       end
 
@@ -259,10 +259,6 @@ module Zugpferd
 
       def text(node, xpath)
         node.at_xpath(xpath, @ns)&.text
-      end
-
-      def parse_date(str)
-        Date.parse(str) if str
       end
     end
   end
