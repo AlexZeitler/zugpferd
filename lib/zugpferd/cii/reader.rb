@@ -36,6 +36,7 @@ module Zugpferd
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, or a date is not in format 102
+      # @raise [Zugpferd::MissingValueError] if a mandatory amount or quantity is missing
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
         root = doc.root
@@ -159,8 +160,8 @@ module Zugpferd
 
         subtotals = settlement_node.xpath(TAX_SUBTOTAL, NS).map do |sub|
           Model::TaxSubtotal.new(
-            taxable_amount: parse_decimal(text(sub, TAX[:taxable_amount]), "BT-116"),
-            tax_amount: parse_decimal(text(sub, TAX[:tax_amount]), "BT-117"),
+            taxable_amount: parse_required_decimal(text(sub, TAX[:taxable_amount]), "BT-116"),
+            tax_amount: parse_required_decimal(text(sub, TAX[:tax_amount]), "BT-117"),
             category_code: text(sub, TAX[:category_code]),
             percent: parse_decimal(text(sub, TAX[:percent]), "BT-119"),
             currency_code: currency,
@@ -192,14 +193,14 @@ module Zugpferd
         return nil unless node
 
         Model::MonetaryTotals.new(
-          line_extension_amount: parse_decimal(text(node, TOTALS[:line_extension_amount]), "BT-106"),
-          tax_exclusive_amount: parse_decimal(text(node, TOTALS[:tax_exclusive_amount]), "BT-109"),
-          tax_inclusive_amount: parse_decimal(text(node, TOTALS[:tax_inclusive_amount]), "BT-112"),
+          line_extension_amount: parse_required_decimal(text(node, TOTALS[:line_extension_amount]), "BT-106"),
+          tax_exclusive_amount: parse_required_decimal(text(node, TOTALS[:tax_exclusive_amount]), "BT-109"),
+          tax_inclusive_amount: parse_required_decimal(text(node, TOTALS[:tax_inclusive_amount]), "BT-112"),
           prepaid_amount: parse_decimal(text(node, TOTALS[:prepaid_amount]), "BT-113"),
           payable_rounding_amount: parse_decimal(text(node, TOTALS[:payable_rounding_amount]), "BT-114"),
           allowance_total_amount: parse_decimal(text(node, TOTALS[:allowance_total_amount]), "BT-107"),
           charge_total_amount: parse_decimal(text(node, TOTALS[:charge_total_amount]), "BT-108"),
-          payable_amount: parse_decimal(text(node, TOTALS[:payable_amount]), "BT-115"),
+          payable_amount: parse_required_decimal(text(node, TOTALS[:payable_amount]), "BT-115"),
         )
       end
 
@@ -211,9 +212,9 @@ module Zugpferd
 
         Model::LineItem.new(
           id: text(node, LINE[:id]),
-          invoiced_quantity: parse_decimal(text(node, LINE[:invoiced_quantity]), "BT-129"),
+          invoiced_quantity: parse_required_decimal(text(node, LINE[:invoiced_quantity]), "BT-129"),
           unit_code: node.at_xpath(LINE[:unit_code], NS)&.text,
-          line_extension_amount: parse_decimal(text(node, LINE[:line_extension_amount]), "BT-131"),
+          line_extension_amount: parse_required_decimal(text(node, LINE[:line_extension_amount]), "BT-131"),
           note: text(node, LINE[:note]),
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
@@ -238,7 +239,7 @@ module Zugpferd
         return nil unless node
 
         Model::Price.new(
-          amount: parse_decimal(text(node, PRICE_FIELDS[:amount]), "BT-146"),
+          amount: parse_required_decimal(text(node, PRICE_FIELDS[:amount]), "BT-146"),
           base_quantity: parse_decimal(text(node, PRICE_FIELDS[:base_quantity]), "BT-149"),
           base_quantity_unit_code: node.at_xpath(PRICE_FIELDS[:base_quantity_unit_code], NS)&.text,
         )
@@ -261,7 +262,7 @@ module Zugpferd
             charge_indicator: charge,
             reason: text(node, ALLOWANCE_CHARGE_FIELDS[:reason]),
             reason_code: text(node, ALLOWANCE_CHARGE_FIELDS[:reason_code]),
-            amount: parse_decimal(text(node, ALLOWANCE_CHARGE_FIELDS[:amount]), terms[:amount]),
+            amount: parse_required_decimal(text(node, ALLOWANCE_CHARGE_FIELDS[:amount]), terms[:amount]),
             base_amount: parse_decimal(text(node, ALLOWANCE_CHARGE_FIELDS[:base_amount]), terms[:base_amount]),
             multiplier_factor: parse_decimal(text(node, ALLOWANCE_CHARGE_FIELDS[:multiplier_factor]), terms[:multiplier_factor]),
             tax_category_code: text(node, ALLOWANCE_CHARGE_FIELDS[:tax_category_code]),

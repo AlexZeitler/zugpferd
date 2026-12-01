@@ -22,6 +22,19 @@ module Zugpferd
       super("#{business_term} is not a valid #{expected}: #{shown.inspect}")
     end
   end
+
+  # Raised when a reader misses a mandatory value, for example the amount
+  # due for payment (BT-115) in a document that has monetary totals.
+  class MissingValueError < Error
+    # @return [String] the business term, e.g. "BT-115"
+    attr_reader :business_term
+
+    # @param business_term [String] the business term, e.g. "BT-115"
+    def initialize(business_term)
+      @business_term = business_term
+      super("#{business_term} is missing")
+    end
+  end
 end
 
 require_relative "zugpferd/model/billing_document"
