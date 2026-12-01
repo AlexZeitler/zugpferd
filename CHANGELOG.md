@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- VAT accounting currency (BT-6, `tax_currency_code`) and invoice total VAT amount in that currency (BT-111, `TaxBreakdown#tax_amount_in_tax_currency`) in data model, UBL and CII readers/writers
+
+### Fixed
+
+- UBL and CII readers take the invoice total VAT amount (BT-110) by its currency. With a VAT accounting currency (BT-6), an invoice has a second total (BT-111), and the order of the two is not fixed. Before, the readers took the first one, so BT-111 could be read as BT-110; the CII reader then also gave the VAT breakdown the currency of BT-6. A CII invoice that has only BT-111 is now handled as one without BT-110
+
 ## [0.10.0] - 2026-12-02
 
 ### Changed

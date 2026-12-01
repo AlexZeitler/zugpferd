@@ -49,6 +49,7 @@ module Zugpferd
 
       INVOICE_SETTLEMENT = {
         currency_code:  "#{SETTLEMENT}/ram:InvoiceCurrencyCode",
+        tax_currency_code: "#{SETTLEMENT}/ram:TaxCurrencyCode",
         buyer_reference: "#{AGREEMENT}/ram:BuyerReference",
         purchase_order_reference: "#{AGREEMENT}/ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID",
         seller_order_reference: "#{AGREEMENT}/ram:SellerOrderReferencedDocument/ram:IssuerAssignedID",
@@ -113,6 +114,7 @@ module Zugpferd
       # TaxTotal (BG-23)
       TAX_SUBTOTAL = "ram:ApplicableTradeTax"
       TAX_FALLBACK_CURRENCY = "ram:InvoiceCurrencyCode"
+      TAX_CURRENCY = "ram:TaxCurrencyCode"
       TAX = {
         taxable_amount:        "ram:BasisAmount",
         tax_amount:            "ram:CalculatedAmount",
@@ -131,6 +133,7 @@ module Zugpferd
         prepaid_amount:          "ram:TotalPrepaidAmount",
         payable_rounding_amount: "ram:RoundingAmount",
         payable_amount:          "ram:DuePayableAmount",
+        # Up to two: BT-110 in the invoice currency, BT-111 in BT-6
         tax_total_amount:        "ram:TaxTotalAmount",
         allowance_total_amount:  "ram:AllowanceTotalAmount",
         charge_total_amount:     "ram:ChargeTotalAmount",

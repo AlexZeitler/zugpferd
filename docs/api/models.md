@@ -38,6 +38,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `due_date` | BT-9 | `Date` | Payment due date |
 | `type_code` | BT-3 | `String` | Invoice type code (see [supported types](#supported-type-codes)) |
 | `currency_code` | BT-5 | `String` | Document currency |
+| `tax_currency_code` | BT-6 | `String` | VAT accounting currency, if it differs from BT-5 |
 | `deliver_to_address` | BG-15 | `PostalAddress` | Deliver to address |
 | `invoicing_period_start_date` | BT-73 | `Date` | Invoicing period start date |
 | `invoicing_period_end_date` | BT-74 | `Date` | Invoicing period end date |
@@ -209,6 +210,9 @@ breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(...)
 | `tax_amount` | BT-110 | `String` | Total tax amount (required) |
 | `currency_code` | BT-110-1 | `String` | Tax currency (required) |
 | `subtotals` | — | `Array<TaxSubtotal>` | Tax subtotals |
+| `tax_amount_in_tax_currency` | BT-111 | `BigDecimal` | Total tax amount in the VAT accounting currency (BT-6). Written only if the document has `tax_currency_code` |
+
+An invoice with a VAT accounting currency (BT-6) carries two VAT totals, BT-110 in the document currency and BT-111 in BT-6, in either order. The readers take BT-110 by its currency, not by its position.
 
 ## TaxSubtotal
 

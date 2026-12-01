@@ -49,6 +49,7 @@ module Zugpferd
         end
         xml["cbc"].Note doc.note if doc.note
         xml["cbc"].DocumentCurrencyCode doc.currency_code
+        xml["cbc"].TaxCurrencyCode doc.tax_currency_code if doc.tax_currency_code
         xml["cbc"].AccountingCost doc.buyer_accounting_reference if doc.buyer_accounting_reference
         xml["cbc"].BuyerReference doc.buyer_reference if doc.buyer_reference
         build_invoice_period(xml, doc) if doc.invoicing_period_start_date || doc.invoicing_period_end_date
@@ -70,6 +71,7 @@ module Zugpferd
         build_payment_terms(xml, doc.payment_instructions) if doc.payment_instructions&.note
         doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac, doc.currency_code) }
         build_tax_total(xml, doc.tax_breakdown) if doc.tax_breakdown
+        build_tax_currency_total(xml, doc) if doc.tax_currency_code && doc.tax_breakdown&.tax_amount_in_tax_currency
         build_monetary_total(xml, doc.monetary_totals, doc.currency_code) if doc.monetary_totals
         doc.line_items.each { |li| build_line(xml, li, doc.currency_code) }
       end
@@ -275,6 +277,14 @@ module Zugpferd
               end
             end
           end
+        end
+      end
+
+      # BT-111, a second cac:TaxTotal without breakdown
+      def build_tax_currency_total(xml, doc)
+        xml["cac"].TaxTotal do
+          xml["cbc"].TaxAmount(format_decimal(doc.tax_breakdown.tax_amount_in_tax_currency),
+                               currencyID: doc.tax_currency_code)
         end
       end
 
