@@ -25,6 +25,7 @@ Parses a CII D16B XML string and returns the appropriate model class based on th
 **Raises:**
 - `Nokogiri::XML::SyntaxError` if the XML is malformed
 - `Zugpferd::CII::Reader::MissingTaxTotalError` if the invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) is empty or does not sum to 0
+- `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits
 
 ## Writer
 

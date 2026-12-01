@@ -80,3 +80,14 @@ All monetary values are `BigDecimal`:
 ```ruby
 doc.monetary_totals.payable_amount.class  # => BigDecimal
 ```
+
+The readers accept only the notation of `xsd:decimal`: digits with an optional sign and decimal point, surrounded by optional whitespace. Values such as `1e3`, `1_000`, `NaN` or `Infinity`, and values with more than 30 digits, raise a `Zugpferd::InvalidValueError`. It names the business term and inherits from `Zugpferd::Error`:
+
+```ruby
+begin
+  doc = Zugpferd::UBL::Reader.new.read(xml)
+rescue Zugpferd::InvalidValueError => e
+  e.business_term  # => "BT-115"
+  e.value          # => "1e3"
+end
+```

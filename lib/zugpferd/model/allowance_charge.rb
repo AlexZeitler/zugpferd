@@ -12,6 +12,16 @@ module Zugpferd
     #   allowance = AllowanceCharge.new(charge_indicator: false, amount: "10.00")
     #   allowance.allowance? # => true
     class AllowanceCharge
+      # Business terms of an allowance (BG-20)
+      ALLOWANCE_TERMS = {
+        amount: "BT-92", base_amount: "BT-93", multiplier_factor: "BT-94", tax_percent: "BT-96",
+      }.freeze
+
+      # Business terms of a charge (BG-21)
+      CHARGE_TERMS = {
+        amount: "BT-99", base_amount: "BT-100", multiplier_factor: "BT-101", tax_percent: "BT-103",
+      }.freeze
+
       # @return [Boolean] +true+ for charge (BG-21), +false+ for allowance (BG-20)
       # @return [String, nil] BT-97/BT-104 Allowance/charge reason
       # @return [String, nil] BT-98/BT-105 Allowance/charge reason code
