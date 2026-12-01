@@ -14,7 +14,7 @@ Built for Ruby developers integrating XRechnung or ZUGFeRD e-invoicing into thei
 - XSD and Schematron validation (EN 16931 + XRechnung) — optional, requires Java + Saxon
 - Supported document types:
   - `380` — Commercial Invoice
-  - `381` — Credit Note (UBL: separate `<CreditNote>` root element)
+  - `381` — Credit Note (UBL: separate `<CreditNote>` root element), also the other credit note codes of EN 16931: `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`
   - `384` — Corrected Invoice
   - `389` — Self-billed Invoice
   - `326` — Partial Invoice

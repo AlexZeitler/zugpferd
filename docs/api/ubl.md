@@ -15,12 +15,12 @@ invoice = reader.read(xml_string)
 
 ### `read(xml_string) → BillingDocument`
 
-Parses a UBL 2.1 Invoice or Credit Note XML string and returns the appropriate model class. Credit Notes (`<CreditNote>` root element) return a `Zugpferd::Model::CreditNote`, all others return a `Zugpferd::Model::Invoice`.
+Parses a UBL 2.1 Invoice or Credit Note XML string and returns the appropriate model class. Credit Notes (`<CreditNote>` root element) return a `Zugpferd::Model::CreditNote`. For an `<Invoice>`, the type code decides as in `Zugpferd::Model::DocumentTypes`: `CorrectedInvoice` for 384, `CreditNote` for a credit note code such as 81, `Invoice` for 380 and unknown codes.
 
 **Parameters:**
 - `xml_string` (`String`) — Valid UBL 2.1 Invoice or Credit Note XML
 
-**Returns:** `Zugpferd::Model::Invoice` or `Zugpferd::Model::CreditNote`
+**Returns:** `Zugpferd::Model::Invoice`, `Zugpferd::Model::CreditNote`, or other `BillingDocument` subtype
 
 **Raises:**
 - `Nokogiri::XML::SyntaxError` if the XML is malformed

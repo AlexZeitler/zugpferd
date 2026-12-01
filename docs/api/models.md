@@ -70,7 +70,9 @@ partial     = Zugpferd::Model::PartialInvoice.new(number: "P-001", issue_date: D
 prepayment  = Zugpferd::Model::PrepaymentInvoice.new(number: "PP-001", issue_date: Date.today)
 ```
 
-All document types share the same attributes (see table above). When using UBL, `CreditNote` produces a `<CreditNote>` root element with its own namespace. All other types use the standard `<Invoice>` element. In CII, the structure is identical for all type codes.
+All document types share the same attributes (see table above). When using UBL, a credit note type code (`381`, and `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`) produces a `<CreditNote>` root element with its own namespace. All other codes use the standard `<Invoice>` element. In CII, the structure is identical for all type codes.
+
+`Zugpferd::Model::DocumentTypes.class_for(type_code)` returns the model class the readers use for a type code.
 
 ## TradeParty (BG-4 / BG-7)
 

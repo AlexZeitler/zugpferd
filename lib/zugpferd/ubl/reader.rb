@@ -6,7 +6,9 @@ require_relative "../value_parser"
 
 module Zugpferd
   module UBL
-    # Reads UBL 2.1 Invoice or Credit Note XML into the appropriate model class.
+    # Reads UBL 2.1 Invoice or Credit Note XML into the appropriate model class:
+    # {Model::CreditNote} for a <CreditNote>, otherwise the class for the type
+    # code (BT-3) as in {Model::DocumentTypes}.
     #
     # @example
     #   doc = Zugpferd::UBL::Reader.new.read(File.read("invoice.xml"))
@@ -37,7 +39,9 @@ module Zugpferd
         line_element = @credit_note ? "cac:CreditNoteLine" : INVOICE_LINE
         due_date_element = @credit_note ? CREDIT_NOTE_DUE_DATE : INVOICE[:due_date]
 
-        model_class = @credit_note ? Model::CreditNote : Model::Invoice
+        # A <CreditNote> stays a credit note; in an <Invoice> the type code
+        # decides, as in CII
+        model_class = @credit_note ? Model::CreditNote : Model::DocumentTypes.class_for(text(root, type_code_element))
 
         delivery_node = root.at_xpath(DELIVERY, @ns)
         period_node = root.at_xpath(INVOICE_PERIOD, @ns)

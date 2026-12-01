@@ -120,6 +120,8 @@ prepayment = Zugpferd::Model::PrepaymentInvoice.new(number: "PRE-001", issue_dat
 | `PartialInvoice` | `326` | Partial Invoice |
 | `PrepaymentInvoice` | `386` | Prepayment Invoice |
 
+`CreditNote` also takes the other credit note codes that EN 16931 allows: `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458` and `532`. The UBL writer chooses `<CreditNote>` by the type code, so a credit note with `type_code: "396"` is written as `<CreditNote>` as well. XRechnung recommends `381` only (BR-DE-17, a warning).
+
 ## Writing to UBL
 
 ```ruby
