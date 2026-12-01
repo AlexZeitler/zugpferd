@@ -40,6 +40,10 @@ class UBLReaderTest < Minitest::Test
     "BT-103" => "#{CHARGE}/cac:TaxCategory/cbc:Percent",
   }.freeze
 
+  REQUIRED_DECIMALS = %w[
+    BT-106 BT-109 BT-110 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
+  ].freeze
+
   DATE_PATHS = {
     "BT-2" => "/ubl:Invoice/cbc:IssueDate",
     "BT-9" => "/ubl:Invoice/cbc:DueDate",
@@ -86,6 +90,11 @@ class UBLReaderTest < Minitest::Test
   def read_date_with(business_term, value)
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_date)
     Zugpferd::UBL::Reader.new.read(replace_text(xml, DATE_PATHS.fetch(business_term), value, UBL_NS))
+  end
+
+  def read_without(business_term)
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)
+    Zugpferd::UBL::Reader.new.read(remove_element(xml, DECIMAL_PATHS.fetch(business_term), UBL_NS))
   end
 
   def read_with(business_term, value)

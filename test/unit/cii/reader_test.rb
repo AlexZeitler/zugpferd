@@ -43,6 +43,11 @@ class CIIReaderTest < Minitest::Test
     "BT-103" => "#{CHARGE}/ram:CategoryTradeTax/ram:RateApplicablePercent",
   }.freeze
 
+  # BT-110 may be missing in CII, see the tests on MissingTaxTotalError
+  REQUIRED_DECIMALS = %w[
+    BT-106 BT-109 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
+  ].freeze
+
   DATE_PATHS = {
     "BT-2" => "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString",
     "BT-9" => "#{SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString",
@@ -148,6 +153,11 @@ class CIIReaderTest < Minitest::Test
   def read_date_with(business_term, value)
     xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
     read(replace_text(xml, DATE_PATHS.fetch(business_term), value, CII_NS))
+  end
+
+  def read_without(business_term)
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_decimal)
+    read(remove_element(xml, DECIMAL_PATHS.fetch(business_term), CII_NS))
   end
 
   def read_with(business_term, value)

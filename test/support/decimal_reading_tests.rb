@@ -5,6 +5,9 @@
 #   writer produces for {#invoice_with_every_decimal}
 # - +read_with(business_term, value)+: writes that invoice, sets the element
 #   of the business term to +value+ and reads the result
+# - +REQUIRED_DECIMALS+: business terms the reader must find
+# - +read_without(business_term)+: writes that invoice, removes the element
+#   of the business term and reads the result
 #
 # The including test also includes +XmlHelper+ and +SampleInvoice+. Support
 # files load in alphabetical order, so this module cannot include them itself.
@@ -64,6 +67,25 @@ module DecimalReadingTests
 
     assert_includes error.message, "BT-115"
     assert_operator error.message.length, :<, 200
+  end
+
+  def test_raises_for_every_missing_mandatory_decimal
+    self.class::REQUIRED_DECIMALS.each do |business_term|
+      error = assert_raises(Zugpferd::MissingValueError, "missing #{business_term} was not reported") do
+        read_without(business_term)
+      end
+      assert_equal business_term, error.business_term
+      assert_equal "#{business_term} is missing", error.message
+    end
+  end
+
+  def test_reads_missing_optional_decimals_as_nil
+    assert_nil read_without("BT-113").monetary_totals.prepaid_amount
+    assert_nil read_without("BT-149").line_items.first.price.base_quantity
+  end
+
+  def test_missing_value_error_is_a_zugpferd_error
+    assert_operator Zugpferd::MissingValueError, :<, Zugpferd::Error
   end
 
   def test_invalid_value_error_is_a_zugpferd_error

@@ -25,6 +25,15 @@ module XmlHelper
     doc.to_xml
   end
 
+  # Removes the element at +xpath+ from +xml+ and returns the XML
+  def remove_element(xml, xpath, namespaces)
+    doc = parse_xml(xml)
+    node = doc.at_xpath(xpath, namespaces)
+    flunk "#{xpath} not found" unless node
+    node.remove
+    doc.to_xml
+  end
+
   def xpath_text(doc, xpath, namespaces = UBL_NS)
     doc.at_xpath(xpath, namespaces)&.text
   end

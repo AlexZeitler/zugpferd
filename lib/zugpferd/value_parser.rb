@@ -41,6 +41,19 @@ module Zugpferd
       BigDecimal(normalize_decimal(match[1]))
     end
 
+    # Like {#parse_decimal}, for a decimal the document must contain.
+    #
+    # @param str [String, nil] the element text, +nil+ if the element is missing
+    # @param business_term [String] the business term, for the error message
+    # @return [BigDecimal]
+    # @raise [MissingValueError] if +str+ is +nil+
+    # @raise [InvalidValueError] as {#parse_decimal}
+    def parse_required_decimal(str, business_term)
+      raise MissingValueError.new(business_term) if str.nil?
+
+      parse_decimal(str, business_term)
+    end
+
     # @param str [String, nil] the element text
     # @param business_term [String] the business term, for the error message
     # @return [Date, nil] +nil+ if +str+ is +nil+
