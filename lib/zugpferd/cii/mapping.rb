@@ -82,8 +82,11 @@ module Zugpferd
       POSTAL_ADDRESS = "ram:PostalTradeAddress"
       ADDRESS = {
         street_name:  "ram:LineOne",
+        additional_street_name: "ram:LineTwo",
+        address_line_3: "ram:LineThree",
         city_name:    "ram:CityName",
         postal_zone:  "ram:PostcodeCode",
+        country_subdivision: "ram:CountrySubDivisionName",
         country_code: "ram:CountryID",
       }.freeze
 

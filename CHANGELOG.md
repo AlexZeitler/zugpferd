@@ -5,6 +5,7 @@
 ### Added
 
 - VAT accounting currency (BT-6, `tax_currency_code`) and invoice total VAT amount in that currency (BT-111, `TaxBreakdown#tax_amount_in_tax_currency`) in data model, UBL and CII readers/writers
+- Address line 2 (BT-36/BT-51/BT-76, `additional_street_name`), address line 3 (BT-162/BT-163/BT-164, `address_line_3`) and country subdivision (BT-39/BT-54/BT-79, `country_subdivision`) in `PostalAddress`, UBL and CII readers/writers, for seller, buyer and deliver to address. Before, the readers dropped them, so an address that needs them looked incomplete
 
 ### Fixed
 

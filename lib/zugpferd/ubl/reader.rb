@@ -106,8 +106,11 @@ module Zugpferd
         Model::PostalAddress.new(
           country_code: text(node, ADDRESS[:country_code]),
           street_name: text(node, ADDRESS[:street_name]),
+          additional_street_name: text(node, ADDRESS[:additional_street_name]),
+          address_line_3: text(node, ADDRESS[:address_line_3]),
           city_name: text(node, ADDRESS[:city_name]),
           postal_zone: text(node, ADDRESS[:postal_zone]),
+          country_subdivision: text(node, ADDRESS[:country_subdivision]),
         )
       end
 

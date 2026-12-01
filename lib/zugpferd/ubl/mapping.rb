@@ -87,8 +87,11 @@ module Zugpferd
       POSTAL_ADDRESS = "cac:PostalAddress"
       ADDRESS = {
         street_name:  "cbc:StreetName",
+        additional_street_name: "cbc:AdditionalStreetName",
+        address_line_3: "cac:AddressLine/cbc:Line",
         city_name:    "cbc:CityName",
         postal_zone:  "cbc:PostalZone",
+        country_subdivision: "cbc:CountrySubentity",
         country_code: "cac:Country/cbc:IdentificationCode",
       }.freeze
 
