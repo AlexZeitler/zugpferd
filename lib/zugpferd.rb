@@ -1,5 +1,27 @@
 module Zugpferd
   class Error < StandardError; end
+
+  # Raised when a reader finds a value that does not match its XML data type,
+  # for example an amount of +1e3+ where +xsd:decimal+ is expected.
+  class InvalidValueError < Error
+    # Longest part of the raw value repeated in the message
+    MAX_SHOWN = 40
+
+    # @return [String] the business term, e.g. "BT-115"
+    attr_reader :business_term
+    # @return [String] the raw value from the XML
+    attr_reader :value
+
+    # @param business_term [String] the business term, e.g. "BT-115"
+    # @param value [String] the raw value from the XML
+    # @param expected [String] what the value should have been, e.g. "decimal"
+    def initialize(business_term, value, expected)
+      @business_term = business_term
+      @value = value
+      shown = value.length > MAX_SHOWN ? "#{value[0, MAX_SHOWN]}..." : value
+      super("#{business_term} is not a valid #{expected}: #{shown.inspect}")
+    end
+  end
 end
 
 require_relative "zugpferd/model/billing_document"

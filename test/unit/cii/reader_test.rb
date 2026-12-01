@@ -3,6 +3,44 @@ require "test_helper"
 class CIIReaderTest < Minitest::Test
   include XmlHelper
   include Zugpferd::Model
+  include SampleInvoice
+  include DecimalReadingTests
+
+  SETTLEMENT = "//ram:ApplicableHeaderTradeSettlement"
+  TOTALS = "#{SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation"
+  TAX = "#{SETTLEMENT}/ram:ApplicableTradeTax"
+  LINE = "//ram:IncludedSupplyChainTradeLineItem"
+  PRICE = "#{LINE}/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice"
+  ALLOWANCE = "#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator='false']"
+  CHARGE = "#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator='true']"
+
+  DECIMAL_PATHS = {
+    "BT-106" => "#{TOTALS}/ram:LineTotalAmount",
+    "BT-107" => "#{TOTALS}/ram:AllowanceTotalAmount",
+    "BT-108" => "#{TOTALS}/ram:ChargeTotalAmount",
+    "BT-109" => "#{TOTALS}/ram:TaxBasisTotalAmount",
+    "BT-110" => "#{TOTALS}/ram:TaxTotalAmount",
+    "BT-112" => "#{TOTALS}/ram:GrandTotalAmount",
+    "BT-113" => "#{TOTALS}/ram:TotalPrepaidAmount",
+    "BT-114" => "#{TOTALS}/ram:RoundingAmount",
+    "BT-115" => "#{TOTALS}/ram:DuePayableAmount",
+    "BT-116" => "#{TAX}/ram:BasisAmount",
+    "BT-117" => "#{TAX}/ram:CalculatedAmount",
+    "BT-119" => "#{TAX}/ram:RateApplicablePercent",
+    "BT-129" => "#{LINE}/ram:SpecifiedLineTradeDelivery/ram:BilledQuantity",
+    "BT-131" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
+    "BT-146" => "#{PRICE}/ram:ChargeAmount",
+    "BT-149" => "#{PRICE}/ram:BasisQuantity",
+    "BT-152" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax/ram:RateApplicablePercent",
+    "BT-92" => "#{ALLOWANCE}/ram:ActualAmount",
+    "BT-93" => "#{ALLOWANCE}/ram:BasisAmount",
+    "BT-94" => "#{ALLOWANCE}/ram:CalculationPercent",
+    "BT-96" => "#{ALLOWANCE}/ram:CategoryTradeTax/ram:RateApplicablePercent",
+    "BT-99" => "#{CHARGE}/ram:ActualAmount",
+    "BT-100" => "#{CHARGE}/ram:BasisAmount",
+    "BT-101" => "#{CHARGE}/ram:CalculationPercent",
+    "BT-103" => "#{CHARGE}/ram:CategoryTradeTax/ram:RateApplicablePercent",
+  }.freeze
 
   def test_reads_tax_total_when_present
     xml = Zugpferd::CII::Writer.new.write(invoice_with(subtotal("S", "19.00")))
@@ -64,6 +102,11 @@ class CIIReaderTest < Minitest::Test
 
   def read(xml)
     Zugpferd::CII::Reader.new.read(xml)
+  end
+
+  def read_with(business_term, value)
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_decimal)
+    read(replace_text(xml, DECIMAL_PATHS.fetch(business_term), value, CII_NS))
   end
 
   def without_tax_total(invoice)

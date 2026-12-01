@@ -22,7 +22,9 @@ Parses a UBL 2.1 Invoice or Credit Note XML string and returns the appropriate m
 
 **Returns:** `Zugpferd::Model::Invoice` or `Zugpferd::Model::CreditNote`
 
-**Raises:** `Nokogiri::XML::SyntaxError` if the XML is malformed
+**Raises:**
+- `Nokogiri::XML::SyntaxError` if the XML is malformed
+- `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits
 
 ## Writer
 

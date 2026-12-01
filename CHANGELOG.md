@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- UBL and CII readers read decimals only in the notation of `xsd:decimal`, with at most 30 digits. Before, they accepted everything `Kernel#BigDecimal` accepts: `1e3` and `1_000` were read as 1000, `NaN` and `Infinity` passed, and an exponent such as `1e2000000000` gave a number whose string form needs gigabytes. Such values now raise `Zugpferd::InvalidValueError`, which names the business term. This applies to every decimal, including the mandatory amounts (BT-106, BT-109, BT-110, BT-112, BT-115, BT-116, BT-117, BT-129, BT-131, BT-146, BT-92/BT-99), which the readers used to hand to the model classes as text
+
 ## [0.9.1] - 2026-11-24
 
 ### Fixed
