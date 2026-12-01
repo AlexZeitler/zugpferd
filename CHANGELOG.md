@@ -7,9 +7,16 @@
 - VAT accounting currency (BT-6, `tax_currency_code`) and invoice total VAT amount in that currency (BT-111, `TaxBreakdown#tax_amount_in_tax_currency`) in data model, UBL and CII readers/writers
 - Address line 2 (BT-36/BT-51/BT-76, `additional_street_name`), address line 3 (BT-162/BT-163/BT-165, `address_line_3`) and country subdivision (BT-39/BT-54/BT-79, `country_subdivision`) in `PostalAddress`, UBL and CII readers/writers, for seller, buyer and deliver to address. Before, the readers dropped them, so an address that needs them looked incomplete
 
+### Changed
+
+- UBL and CII readers read every credit note type code that EN 16931 allows (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 532) as `Model::CreditNote`. Before, only 381 was a credit note in CII; the others gave a `Model::Invoice`
+- UBL reader takes the model class of an `<Invoice>` from the type code, as the CII reader does. An `<Invoice>` with type code 384 is now a `Model::CorrectedInvoice` instead of a `Model::Invoice`, likewise for 389, 326 and 386. A `<CreditNote>` is still a `Model::CreditNote`
+- `Zugpferd::Model::DocumentTypes` holds the mapping of type codes to model classes. `Zugpferd::CII::Reader::TYPE_CODE_MAP` refers to it
+
 ### Fixed
 
 - UBL and CII readers take the invoice total VAT amount (BT-110) by its currency. With a VAT accounting currency (BT-6), an invoice has a second total (BT-111), and the order of the two is not fixed. Before, the readers took the first one, so BT-111 could be read as BT-110; the CII reader then also gave the VAT breakdown the currency of BT-6. A CII invoice that has only BT-111 is now handled as one without BT-110. A UBL invoice that has only BT-111 now raises `Zugpferd::MissingValueError` for BT-110
+- UBL writer writes a credit note with a type code other than 381, such as 396, as `<CreditNote>`. Before, it wrote an `<Invoice>` with that code, which violates BR-CL-01
 
 ## [0.10.0] - 2026-12-02
 

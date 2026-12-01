@@ -10,12 +10,14 @@ module Zugpferd
     class Writer
       include Mapping
 
-      # Serializes a billing document to UBL 2.1 XML.
+      # Serializes a billing document to UBL 2.1 XML. A document whose type
+      # code (BT-3) denotes a credit note becomes a <CreditNote>, see
+      # {Model::DocumentTypes::CREDIT_NOTE_CODES}; all others an <Invoice>.
       #
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
       def write(document)
-        @credit_note = document.type_code == "381"
+        @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
         builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
           if @credit_note
             xml.CreditNote(xmlns: CN_NS["cn"],

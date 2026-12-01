@@ -25,13 +25,8 @@ module Zugpferd
       # The only date format EN 16931 allows in CII: CCYYMMDD
       DATE_FORMAT = "102"
 
-      TYPE_CODE_MAP = {
-        "381" => Model::CreditNote,
-        "384" => Model::CorrectedInvoice,
-        "389" => Model::SelfBilledInvoice,
-        "326" => Model::PartialInvoice,
-        "386" => Model::PrepaymentInvoice,
-      }.freeze
+      # Model class per type code (BT-3), see {Model::DocumentTypes}
+      TYPE_CODE_MAP = Model::DocumentTypes::CLASSES
 
       # Parses a CII CrossIndustryInvoice XML string.
       #
@@ -55,7 +50,7 @@ module Zugpferd
         delivery = root.at_xpath(DELIVERY, NS)
         period = settlement&.at_xpath(BILLING_PERIOD, NS)
         type_code = text(root, INVOICE[:type_code])
-        model_class = TYPE_CODE_MAP.fetch(type_code, Model::Invoice)
+        model_class = Model::DocumentTypes.class_for(type_code)
 
         model_class.new(
           number: text(root, INVOICE[:number]),

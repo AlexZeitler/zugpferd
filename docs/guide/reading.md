@@ -8,18 +8,18 @@ Zugpferd can read XRechnung and ZUGFeRD documents in both UBL 2.1 and UN/CEFACT 
 
 ## UBL Documents
 
-The UBL reader automatically detects the document type from the root element and returns the appropriate model class:
+The UBL reader returns a `CreditNote` for a `<CreditNote>` root element. For an `<Invoice>` it takes the model class from the type code, as the CII reader does:
 
 ```ruby
 xml = File.read("invoice_ubl.xml")
 doc = Zugpferd::UBL::Reader.new.read(xml)
-doc.class      # => Zugpferd::Model::Invoice or Zugpferd::Model::CreditNote
+doc.class      # => Zugpferd::Model::Invoice, Zugpferd::Model::CreditNote, Zugpferd::Model::CorrectedInvoice, etc.
 doc.type_code  # => "380" for Invoice, "381" for CreditNote
 ```
 
 ## CII Documents
 
-The CII reader maps the type code to the appropriate model class (e.g. `CreditNote` for 381, `CorrectedInvoice` for 384):
+The CII reader maps the type code to the appropriate model class (e.g. `CreditNote` for 381 and the other credit note codes of EN 16931, `CorrectedInvoice` for 384). Unknown codes give an `Invoice`; `type_code` keeps the code from the file:
 
 ```ruby
 xml = File.read("invoice_cii.xml")
