@@ -9,10 +9,20 @@ module XmlHelper
     "rsm" => "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
     "ram" => "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
     "udt" => "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+    "qdt" => "urn:un:unece:uncefact:data:standard:QualifiedDataType:100",
   }.freeze
 
   def parse_xml(xml_string)
     Nokogiri::XML(xml_string) { |config| config.strict }
+  end
+
+  # Sets the element at +xpath+ in +xml+ to +value+ and returns the XML
+  def replace_text(xml, xpath, value, namespaces)
+    doc = parse_xml(xml)
+    node = doc.at_xpath(xpath, namespaces)
+    flunk "#{xpath} not found" unless node
+    node.content = value
+    doc.to_xml
   end
 
   def xpath_text(doc, xpath, namespaces = UBL_NS)

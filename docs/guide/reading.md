@@ -91,3 +91,7 @@ rescue Zugpferd::InvalidValueError => e
   e.value          # => "1e3"
 end
 ```
+
+## Dates
+
+All dates are `Date` objects. The UBL reader accepts only `xsd:date` (`2024-01-15`, optionally with a time zone such as `2024-01-15+01:00`, which it drops). The CII reader accepts only format 102, exactly eight digits (`20240115`). Any other notation, and days that do not exist such as `2024-02-30`, raise a `Zugpferd::InvalidValueError` with the business term, for example `BT-2`.

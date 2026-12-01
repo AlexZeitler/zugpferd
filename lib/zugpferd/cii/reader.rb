@@ -17,6 +17,9 @@ module Zugpferd
       # Raised when BT-110 is missing and the VAT breakdown (BG-23) does not sum to 0.
       class MissingTaxTotalError < Zugpferd::Error; end
 
+      # The only date format EN 16931 allows in CII: CCYYMMDD
+      DATE_FORMAT = "102"
+
       TYPE_CODE_MAP = {
         "381" => Model::CreditNote,
         "384" => Model::CorrectedInvoice,
@@ -32,7 +35,7 @@ module Zugpferd
       # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
-      #   {Zugpferd::ValueParser::MAX_DIGITS} digits
+      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, or a date is not in format 102
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
         root = doc.root
@@ -50,12 +53,12 @@ module Zugpferd
 
         model_class.new(
           number: text(root, INVOICE[:number]),
-          issue_date: parse_cii_date(text(root, INVOICE[:issue_date])),
-          due_date: parse_cii_date(settlement ? text(settlement, PAYMENT_TERMS_DUE_DATE) : nil),
-          delivery_date: parse_cii_date(delivery ? text(delivery, DELIVERY_DATE) : nil),
+          issue_date: date(root, INVOICE[:issue_date], "BT-2"),
+          due_date: date(settlement, PAYMENT_TERMS_DUE_DATE, "BT-9"),
+          delivery_date: date(delivery, DELIVERY_DATE, "BT-72"),
           deliver_to_address: build_deliver_to_address(delivery),
-          invoicing_period_start_date: parse_cii_date(period ? text(period, BILLING_PERIOD_FIELDS[:start_date]) : nil),
-          invoicing_period_end_date: parse_cii_date(period ? text(period, BILLING_PERIOD_FIELDS[:end_date]) : nil),
+          invoicing_period_start_date: date(period, BILLING_PERIOD_FIELDS[:start_date], "BT-73"),
+          invoicing_period_end_date: date(period, BILLING_PERIOD_FIELDS[:end_date], "BT-74"),
           type_code: text(root, INVOICE[:type_code]),
           currency_code: text(root, INVOICE_SETTLEMENT[:currency_code]),
           buyer_reference: text(root, INVOICE_SETTLEMENT[:buyer_reference]),
@@ -212,8 +215,8 @@ module Zugpferd
           unit_code: node.at_xpath(LINE[:unit_code], NS)&.text,
           line_extension_amount: parse_decimal(text(node, LINE[:line_extension_amount]), "BT-131"),
           note: text(node, LINE[:note]),
-          period_start_date: parse_cii_date(period_node ? text(period_node, LINE_PERIOD_FIELDS[:start_date]) : nil),
-          period_end_date: parse_cii_date(period_node ? text(period_node, LINE_PERIOD_FIELDS[:end_date]) : nil),
+          period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
+          period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           item: build_item(item_node, tax_node),
           price: build_price(price_node),
         )
@@ -245,7 +248,7 @@ module Zugpferd
         settlement_node.xpath(PRECEDING_INVOICE, NS).map do |node|
           Model::PrecedingInvoice.new(
             number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
-            issue_date: parse_cii_date(text(node, PRECEDING_INVOICE_FIELDS[:issue_date])),
+            issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26"),
           )
         end
       end
@@ -271,10 +274,19 @@ module Zugpferd
         node.at_xpath(xpath, NS)&.text
       end
 
-      def parse_cii_date(str)
-        return nil unless str
-        # CII format 102 = YYYYMMDD
-        Date.strptime(str, "%Y%m%d")
+      # Reads the DateTimeString at +xpath+ below +node+. EN 16931 allows only
+      # format 102 (CCYYMMDD); a missing format attribute is taken as 102.
+      def date(node, xpath, business_term)
+        element = node&.at_xpath(xpath, NS)
+        return nil unless element
+
+        format = element["format"]
+        if format && format != DATE_FORMAT
+          raise InvalidValueError.new(business_term, element.text,
+                                      "date in format #{DATE_FORMAT} (format attribute is #{format.inspect})")
+        end
+
+        parse_date_102(element.text, business_term)
       end
     end
   end

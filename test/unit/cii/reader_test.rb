@@ -5,6 +5,7 @@ class CIIReaderTest < Minitest::Test
   include Zugpferd::Model
   include SampleInvoice
   include DecimalReadingTests
+  include DateReadingTests
 
   SETTLEMENT = "//ram:ApplicableHeaderTradeSettlement"
   TOTALS = "#{SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation"
@@ -41,6 +42,46 @@ class CIIReaderTest < Minitest::Test
     "BT-101" => "#{CHARGE}/ram:CalculationPercent",
     "BT-103" => "#{CHARGE}/ram:CategoryTradeTax/ram:RateApplicablePercent",
   }.freeze
+
+  DATE_PATHS = {
+    "BT-2" => "/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString",
+    "BT-9" => "#{SETTLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString",
+    "BT-26" => "#{SETTLEMENT}/ram:InvoiceReferencedDocument/ram:FormattedIssueDateTime/qdt:DateTimeString",
+    "BT-72" => "//ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString",
+    "BT-73" => "#{SETTLEMENT}/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString",
+    "BT-74" => "#{SETTLEMENT}/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString",
+    "BT-134" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString",
+    "BT-135" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString",
+  }.freeze
+
+  VALID_DATES = {
+    "20160404" => Date.new(2016, 4, 4),
+    " 20160404\n" => Date.new(2016, 4, 4),
+    "20160229" => Date.new(2016, 2, 29),
+  }.freeze
+
+  # Date.strptime with "%Y%m%d" read "2016044" and "20160404abc"
+  INVALID_DATES = [
+    "2016044", "20160404abc", "2016-04-04", "20160230", "20150229", "20161301",
+    "201604041", "1604", "", "١٢٣٤٠٤٠٤"
+  ].freeze
+
+  def test_rejects_a_date_format_other_than_102
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
+    doc = parse_xml(xml)
+    doc.at_xpath(DATE_PATHS["BT-2"], CII_NS)["format"] = "610"
+    error = assert_raises(Zugpferd::InvalidValueError) { read(doc.to_xml) }
+
+    assert_equal "BT-2", error.business_term
+    assert_includes error.message, "610"
+  end
+
+  def test_reads_a_date_without_format_as_102
+    doc = parse_xml(Zugpferd::CII::Writer.new.write(invoice_with_every_date))
+    doc.at_xpath(DATE_PATHS["BT-2"], CII_NS).remove_attribute("format")
+
+    assert_equal Date.new(2024, 1, 15), read(doc.to_xml).issue_date
+  end
 
   def test_reads_tax_total_when_present
     xml = Zugpferd::CII::Writer.new.write(invoice_with(subtotal("S", "19.00")))
@@ -102,6 +143,11 @@ class CIIReaderTest < Minitest::Test
 
   def read(xml)
     Zugpferd::CII::Reader.new.read(xml)
+  end
+
+  def read_date_with(business_term, value)
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
+    read(replace_text(xml, DATE_PATHS.fetch(business_term), value, CII_NS))
   end
 
   def read_with(business_term, value)
