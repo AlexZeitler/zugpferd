@@ -30,9 +30,11 @@ module Zugpferd
     attr_reader :business_term
 
     # @param business_term [String] the business term, e.g. "BT-115"
-    def initialize(business_term)
+    # @param message [String] the message, if it should say more than that
+    #   the value is missing
+    def initialize(business_term, message = "#{business_term} is missing")
       @business_term = business_term
-      super("#{business_term} is missing")
+      super(message)
     end
   end
 end

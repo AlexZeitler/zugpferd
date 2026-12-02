@@ -92,16 +92,18 @@ rescue Zugpferd::InvalidValueError => e
 end
 ```
 
-A mandatory amount or quantity that is missing, such as the amount due for payment (BT-115) or the invoiced quantity of a line (BT-129), raises a `Zugpferd::MissingValueError`. It names the business term as well and also inherits from `Zugpferd::Error`, so one `rescue` covers both:
+A mandatory amount or quantity that is missing, such as the amount due for payment (BT-115) or the invoiced quantity of a line (BT-129), raises a `Zugpferd::MissingValueError`. It names the business term as well, so one `rescue` covers both:
 
 ```ruby
 begin
   doc = Zugpferd::CII::Reader.new.read(xml)
-rescue Zugpferd::Error => e
+rescue Zugpferd::InvalidValueError, Zugpferd::MissingValueError => e
   e.business_term  # => "BT-115"
   e.message        # => "BT-115 is missing"
 end
 ```
+
+Both inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII reader is a `MissingValueError` with the business term `BT-110`, so every error the readers raise for a value names its business term.
 
 ## Dates
 
