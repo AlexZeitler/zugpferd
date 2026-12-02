@@ -8,6 +8,8 @@
 
 ### Changed
 
+**Breaking:** the readers return a different class for some type codes where they returned a `Model::Invoice`: the UBL reader a `Model::CorrectedInvoice`, `Model::SelfBilledInvoice`, `Model::PartialInvoice` or `Model::PrepaymentInvoice` for an `<Invoice>` with 384, 389, 326 or 386, and both readers a `Model::CreditNote` for the credit note codes other than 381 (in UBL for an `<Invoice>` with such a code). These classes do not inherit from `Model::Invoice`, so `is_a?(Model::Invoice)` or `when Model::Invoice` no longer matches them: check `Model::BillingDocument`, the specific class, or `type_code`. A `<CreditNote>` in UBL is read as before.
+
 - UBL and CII readers read every credit note type code that EN 16931 allows (81, 83, 261, 262, 296, 308, 381, 396, 420, 458, 532) as `Model::CreditNote`. Before, only 381 was a credit note in CII; the others gave a `Model::Invoice`
 - UBL reader takes the model class of an `<Invoice>` from the type code, as the CII reader does. An `<Invoice>` with type code 384 is now a `Model::CorrectedInvoice` instead of a `Model::Invoice`, likewise for 389, 326 and 386. A `<CreditNote>` is still a `Model::CreditNote`
 - `Zugpferd::Model::DocumentTypes` holds the mapping of type codes to model classes. `Zugpferd::CII::Reader::TYPE_CODE_MAP` refers to it
