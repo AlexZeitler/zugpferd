@@ -36,7 +36,7 @@ xml_string = writer.write(invoice)
 
 ### `write(invoice) → String`
 
-Serializes a billing document to UBL 2.1 XML. When `type_code` is `"381"`, the writer generates a `<CreditNote>` document. All other type codes produce an `<Invoice>` document.
+Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note code (`381`, and `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`), the writer generates a `<CreditNote>` document. All other type codes produce an `<Invoice>` document.
 
 **Parameters:**
 - `invoice` (`Zugpferd::Model::BillingDocument`) — The document to serialize
@@ -45,7 +45,7 @@ Serializes a billing document to UBL 2.1 XML. When `type_code` is `"381"`, the w
 
 ## Credit Note Support
 
-Credit Notes (`type_code: "381"`) use a different UBL structure:
+Credit Notes (a credit note `type_code`, usually `"381"`) use a different UBL structure:
 
 | Element | Invoice | Credit Note |
 |---------|---------|-------------|
@@ -69,7 +69,7 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 
 ## UBL Namespaces
 
-**Invoice** (`type_code` other than `"381"`):
+**Invoice** (`type_code` that is not a credit note code):
 
 | Prefix | URI |
 |--------|-----|
@@ -77,7 +77,7 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 | `cac` | `urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2` |
 | `cbc` | `urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2` |
 
-**Credit Note** (`type_code: "381"`):
+**Credit Note** (credit note `type_code`, usually `"381"`):
 
 | Prefix | URI |
 |--------|-----|
