@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-02
+
 ### Changed
 
 **Breaking:** the UBL and CII readers now reject values they used to read or guess, and raise their own errors. Callers that rescue `ArgumentError` (decimals, missing amounts) or `Date::Error` (dates) around `read` no longer catch them: rescue `Zugpferd::InvalidValueError` and `Zugpferd::MissingValueError`, or `Zugpferd::Error`. Valid documents are read as before.
