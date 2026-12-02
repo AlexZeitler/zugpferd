@@ -16,16 +16,17 @@ module Zugpferd
         "386" => PrepaymentInvoice,
       ).freeze
 
-      # @param type_code [String, nil] BT-3
-      # @return [Class] the model class, {Invoice} for unknown codes
+      # @param type_code [String, #to_s, nil] BT-3; +to_s+ so that an Integer
+      #   such as 381 maps like "381" instead of raising
+      # @return [Class] the model class, {Invoice} for unknown codes and nil
       def self.class_for(type_code)
-        CLASSES.fetch(type_code&.strip, Invoice)
+        CLASSES.fetch(type_code.to_s.strip, Invoice)
       end
 
-      # @param type_code [String, nil] BT-3
+      # @param type_code [String, #to_s, nil] BT-3
       # @return [Boolean] whether the code denotes a credit note
       def self.credit_note?(type_code)
-        CREDIT_NOTE_CODES.include?(type_code&.strip)
+        CREDIT_NOTE_CODES.include?(type_code.to_s.strip)
       end
     end
   end
