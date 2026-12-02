@@ -25,6 +25,18 @@ module XmlHelper
     doc.to_xml
   end
 
+  # Appends a child element to the element at +xpath+ in +xml+ and returns
+  # the XML. A value of 1 becomes <tt>1<x>2</x></tt>, whose text is 12
+  def append_child_element(xml, xpath, namespaces)
+    doc = parse_xml(xml)
+    node = doc.at_xpath(xpath, namespaces)
+    flunk "#{xpath} not found" unless node
+    child = doc.create_element("x")
+    child.content = "2"
+    node.add_child(child)
+    doc.to_xml
+  end
+
   # Removes the element at +xpath+ from +xml+ and returns the XML
   def remove_element(xml, xpath, namespaces)
     doc = parse_xml(xml)

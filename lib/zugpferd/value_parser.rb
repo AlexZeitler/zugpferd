@@ -29,6 +29,21 @@ module Zugpferd
 
     private
 
+    # The text of an element that holds a decimal, a date or a boolean. Such
+    # an element has no child elements. Nokogiri joins the text of all
+    # descendants, so that <tt>1<x>2</x>3</tt> would be read as 123.
+    #
+    # @param element [Nokogiri::XML::Element, nil]
+    # @param business_term [String] the business term, for the error message
+    # @return [String, nil] +nil+ if +element+ is +nil+
+    # @raise [InvalidValueError] if +element+ has child elements
+    def simple_text(element, business_term)
+      return nil if element.nil?
+      return element.text if element.element_children.empty?
+
+      raise InvalidValueError.new(business_term, element.text, "value without child elements")
+    end
+
     # @param str [String, nil] the element text, +nil+ if the element is missing
     # @param business_term [String] the business term or group, for the error message
     # @return [Boolean]
