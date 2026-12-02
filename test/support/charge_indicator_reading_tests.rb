@@ -40,6 +40,14 @@ module ChargeIndicatorReadingTests
     end
   end
 
+  def test_rejects_child_elements_in_the_charge_indicator
+    error = assert_raises(Zugpferd::InvalidValueError) do
+      read_with_child_element(invoice_with_every_decimal, self.class::CHARGE_INDICATOR_PATH)
+    end
+
+    assert_equal TERM, error.business_term
+  end
+
   def test_raises_for_a_missing_charge_indicator
     error = assert_raises(Zugpferd::MissingValueError) { read_without_charge_indicator }
 

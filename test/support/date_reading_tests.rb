@@ -8,7 +8,8 @@
 # - +VALID_DATES+: raw value => date it must be read as
 # - +INVALID_DATES+: raw values that must be rejected
 #
-# The including test also includes +XmlHelper+ and +SampleInvoice+.
+# The including test also includes +XmlHelper+, +SampleInvoice+ and
+# +DecimalReadingTests+, whose +read_with_child_element+ it uses.
 module DateReadingTests
   def test_reads_valid_dates
     self.class::VALID_DATES.each do |value, expected|
@@ -32,6 +33,16 @@ module DateReadingTests
         read_date_with(business_term, "10")
       end
       assert_equal business_term, error.business_term
+    end
+  end
+
+  def test_rejects_child_elements_in_every_date
+    self.class::DATE_PATHS.each do |business_term, xpath|
+      error = assert_raises(Zugpferd::InvalidValueError, "#{business_term} was read") do
+        read_with_child_element(invoice_with_every_date, xpath)
+      end
+      assert_equal business_term, error.business_term
+      assert_includes error.message, "child elements"
     end
   end
 

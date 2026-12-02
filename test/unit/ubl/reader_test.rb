@@ -105,6 +105,11 @@ class UBLReaderTest < Minitest::Test
     Zugpferd::UBL::Reader.new.read(remove_element(xml, CHARGE_INDICATOR_PATH, UBL_NS))
   end
 
+  def read_with_child_element(invoice, xpath)
+    xml = Zugpferd::UBL::Writer.new.write(invoice)
+    Zugpferd::UBL::Reader.new.read(append_child_element(xml, xpath, UBL_NS))
+  end
+
   def read_without(business_term)
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)
     Zugpferd::UBL::Reader.new.read(remove_element(xml, DECIMAL_PATHS.fetch(business_term), UBL_NS))

@@ -186,6 +186,11 @@ class CIIReaderTest < Minitest::Test
     read(remove_element(xml, CHARGE_INDICATOR_PATH, CII_NS))
   end
 
+  def read_with_child_element(invoice, xpath)
+    xml = Zugpferd::CII::Writer.new.write(invoice)
+    read(append_child_element(xml, xpath, CII_NS))
+  end
+
   def read_without(business_term)
     xml = Zugpferd::CII::Writer.new.write(invoice_with_every_decimal)
     read(remove_element(xml, DECIMAL_PATHS.fetch(business_term), CII_NS))

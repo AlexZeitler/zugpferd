@@ -8,6 +8,8 @@
 # - +REQUIRED_DECIMALS+: business terms the reader must find
 # - +read_without(business_term)+: writes that invoice, removes the element
 #   of the business term and reads the result
+# - +read_with_child_element(invoice, xpath)+: writes +invoice+, appends a
+#   child element to the element at +xpath+ and reads the result
 #
 # The including test also includes +XmlHelper+ and +SampleInvoice+. Support
 # files load in alphabetical order, so this module cannot include them itself.
@@ -59,6 +61,16 @@ module DecimalReadingTests
         read_with(business_term, "1e3")
       end
       assert_equal business_term, error.business_term
+    end
+  end
+
+  def test_rejects_child_elements_in_every_decimal
+    self.class::DECIMAL_PATHS.each do |business_term, xpath|
+      error = assert_raises(Zugpferd::InvalidValueError, "#{business_term} was read") do
+        read_with_child_element(invoice_with_every_decimal, xpath)
+      end
+      assert_equal business_term, error.business_term
+      assert_includes error.message, "child elements"
     end
   end
 
