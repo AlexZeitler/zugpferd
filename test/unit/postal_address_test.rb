@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Address line 2 (BT-36/51/76), address line 3 (BT-162/163/164) and the
+# Address line 2 (BT-36/51/76), address line 3 (BT-162/163/165) and the
 # country subdivision (BT-39/54/79) of the seller, buyer and deliver to
 # addresses.
 class PostalAddressTest < Minitest::Test
