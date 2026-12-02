@@ -81,6 +81,15 @@ class CIIReaderTest < Minitest::Test
     assert_includes error.message, "610"
   end
 
+  def test_error_message_shortens_the_date_format
+    doc = parse_xml(Zugpferd::CII::Writer.new.write(invoice_with_every_date))
+    doc.at_xpath(DATE_PATHS["BT-2"], CII_NS)["format"] = "9" * 1_000_000
+    error = assert_raises(Zugpferd::InvalidValueError) { read(doc.to_xml) }
+
+    assert_includes error.message, "BT-2"
+    assert_operator error.message.length, :<, 200
+  end
+
   def test_reads_a_date_without_format_as_102
     doc = parse_xml(Zugpferd::CII::Writer.new.write(invoice_with_every_date))
     doc.at_xpath(DATE_PATHS["BT-2"], CII_NS).remove_attribute("format")

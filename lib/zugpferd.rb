@@ -4,7 +4,7 @@ module Zugpferd
   # Raised when a reader finds a value that does not match its XML data type,
   # for example an amount of +1e3+ where +xsd:decimal+ is expected.
   class InvalidValueError < Error
-    # Longest part of the raw value repeated in the message
+    # Longest part of a text from the XML repeated in the message
     MAX_SHOWN = 40
 
     # @return [String] the business term, e.g. "BT-115"
@@ -12,14 +12,22 @@ module Zugpferd
     # @return [String] the raw value from the XML
     attr_reader :value
 
+    # Shortens text from the XML for a message, so that a value of a million
+    # characters does not end up in a log.
+    #
+    # @param text [String] text from the XML
+    # @return [String] +text+, cut after {MAX_SHOWN} characters
+    def self.shorten(text)
+      text.length > MAX_SHOWN ? "#{text[0, MAX_SHOWN]}..." : text
+    end
+
     # @param business_term [String] the business term, e.g. "BT-115"
     # @param value [String] the raw value from the XML
     # @param expected [String] what the value should have been, e.g. "decimal"
     def initialize(business_term, value, expected)
       @business_term = business_term
       @value = value
-      shown = value.length > MAX_SHOWN ? "#{value[0, MAX_SHOWN]}..." : value
-      super("#{business_term} is not a valid #{expected}: #{shown.inspect}")
+      super("#{business_term} is not a valid #{expected}: #{self.class.shorten(value).inspect}")
     end
   end
 
