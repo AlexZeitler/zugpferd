@@ -67,12 +67,15 @@ class CIIReaderTest < Minitest::Test
     "20160404" => Date.new(2016, 4, 4),
     " 20160404\n" => Date.new(2016, 4, 4),
     "20160229" => Date.new(2016, 2, 29),
+    "15821010" => Date.new(1582, 10, 10, Date::GREGORIAN),
+    "00010101" => Date.new(1, 1, 1, Date::GREGORIAN),
   }.freeze
 
   # Date.strptime with "%Y%m%d" read "2016044" and "20160404abc"
   INVALID_DATES = [
     "2016044", "20160404abc", "2016-04-04", "20160230", "20150229", "20161301",
-    "201604041", "1604", "", "١٢٣٤٠٤٠٤"
+    "201604041", "1604", "",
+    "15000229", "00000101", "١٢٣٤٠٤٠٤"
   ].freeze
 
   def test_rejects_a_date_format_other_than_102
