@@ -91,6 +91,25 @@ class UBLReaderTest < Minitest::Test
     assert_equal "BT-129", error.business_term
   end
 
+  # BT-9 has its own place in a credit note, which has no cbc:DueDate
+  CREDIT_NOTE_DUE_DATE = "/cn:CreditNote/cac:PaymentMeans/cbc:PaymentDueDate"
+
+  def test_reads_due_date_of_a_credit_note
+    xml = Zugpferd::UBL::Writer.new.write(build_sample_credit_note)
+    refute_nil parse_xml(xml).at_xpath(CREDIT_NOTE_DUE_DATE, CN_NS)
+
+    assert_equal Date.new(2024, 1, 25), Zugpferd::UBL::Reader.new.read(xml).due_date
+  end
+
+  def test_checks_due_date_of_a_credit_note
+    xml = replace_text(Zugpferd::UBL::Writer.new.write(build_sample_credit_note),
+                       CREDIT_NOTE_DUE_DATE, "10", CN_NS)
+    error = assert_raises(Zugpferd::InvalidValueError) { Zugpferd::UBL::Reader.new.read(xml) }
+
+    assert_equal "BT-9", error.business_term
+    assert_equal "10", error.value
+  end
+
   private
 
   def read_date_with(business_term, value)
