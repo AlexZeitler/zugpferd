@@ -29,6 +29,40 @@ class TaxCurrencyTest < Minitest::Test
     assert_nil doc.tax_breakdown.tax_amount_in_tax_currency
   end
 
+  def test_ubl_does_not_take_bt111_for_a_missing_bt110
+    doc = parse_xml(ubl_xml)
+    doc.at_xpath("#{UBL_TAX_TOTALS}[cbc:TaxAmount/@currencyID='EUR']", UBL_NS).remove
+    error = assert_raises(Zugpferd::MissingValueError) { ubl_read(doc.to_xml) }
+
+    assert_equal "BT-110", error.business_term
+  end
+
+  def test_ubl_reads_both_totals_in_the_same_currency
+    [ubl_xml_in_eur, swap_tax_totals(ubl_xml_in_eur, UBL_TAX_TOTALS, UBL_NS)].each do |xml|
+      breakdown = ubl_read(xml).tax_breakdown
+
+      assert_equal BigDecimal("19"), breakdown.tax_amount
+      assert_equal BigDecimal("16.5"), breakdown.tax_amount_in_tax_currency
+    end
+  end
+
+  def test_ubl_reads_a_single_total_without_breakdown_in_the_same_currency
+    doc = parse_xml(ubl_xml_in_eur)
+    doc.at_xpath("#{UBL_TAX_TOTALS}[2]", UBL_NS).remove
+    doc.xpath("#{UBL_TAX_TOTALS}/cac:TaxSubtotal", UBL_NS).remove
+
+    assert_equal BigDecimal("19"), ubl_read(doc.to_xml).tax_breakdown.tax_amount
+  end
+
+  def test_ubl_reads_bt110_without_currency_after_bt111
+    doc = parse_xml(swap_tax_totals(ubl_xml, UBL_TAX_TOTALS, UBL_NS))
+    doc.at_xpath("#{UBL_TAX_TOTALS}/cbc:TaxAmount[@currencyID='EUR']", UBL_NS).remove_attribute("currencyID")
+    breakdown = ubl_read(doc.to_xml).tax_breakdown
+
+    assert_equal BigDecimal("19"), breakdown.tax_amount
+    assert_equal BigDecimal("16.5"), breakdown.tax_amount_in_tax_currency
+  end
+
   def test_ubl_rejects_an_invalid_bt111
     doc = parse_xml(ubl_xml)
     doc.at_xpath("#{UBL_TAX_TOTALS}/cbc:TaxAmount[@currencyID='GBP']", UBL_NS).content = "1e3"
@@ -114,6 +148,13 @@ class TaxCurrencyTest < Minitest::Test
 
   def ubl_xml
     Zugpferd::UBL::Writer.new.write(invoice_with_tax_currency)
+  end
+
+  # BT-6 equal to BT-5, so both totals are in EUR
+  def ubl_xml_in_eur
+    invoice = invoice_with_tax_currency
+    invoice.tax_currency_code = "EUR"
+    Zugpferd::UBL::Writer.new.write(invoice)
   end
 
   def cii_xml

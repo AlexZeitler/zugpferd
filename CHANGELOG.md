@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- UBL and CII readers take the invoice total VAT amount (BT-110) by its currency. With a VAT accounting currency (BT-6), an invoice has a second total (BT-111), and the order of the two is not fixed. Before, the readers took the first one, so BT-111 could be read as BT-110; the CII reader then also gave the VAT breakdown the currency of BT-6. A CII invoice that has only BT-111 is now handled as one without BT-110
+- UBL and CII readers take the invoice total VAT amount (BT-110) by its currency. With a VAT accounting currency (BT-6), an invoice has a second total (BT-111), and the order of the two is not fixed. Before, the readers took the first one, so BT-111 could be read as BT-110; the CII reader then also gave the VAT breakdown the currency of BT-6. A CII invoice that has only BT-111 is now handled as one without BT-110. A UBL invoice that has only BT-111 now raises `Zugpferd::MissingValueError` for BT-110
 
 ## [0.10.0] - 2026-12-02
 
