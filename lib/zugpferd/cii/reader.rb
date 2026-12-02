@@ -288,8 +288,9 @@ module Zugpferd
 
         format = element["format"]
         if format && format != DATE_FORMAT
+          shown = InvalidValueError.shorten(format).inspect
           raise InvalidValueError.new(business_term, element.text,
-                                      "date in format #{DATE_FORMAT} (format attribute is #{format.inspect})")
+                                      "date in format #{DATE_FORMAT} (format attribute is #{shown})")
         end
 
         parse_date_102(element.text, business_term)
