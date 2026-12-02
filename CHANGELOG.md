@@ -4,6 +4,8 @@
 
 ### Changed
 
+**Breaking:** the UBL and CII readers now reject values they used to read or guess, and raise their own errors. Callers that rescue `ArgumentError` (decimals, missing amounts) or `Date::Error` (dates) around `read` no longer catch them: rescue `Zugpferd::InvalidValueError` and `Zugpferd::MissingValueError`, or `Zugpferd::Error`. Valid documents are read as before.
+
 - UBL and CII readers read decimals only in the notation of `xsd:decimal`, with at most 30 digits. Before, they accepted everything `Kernel#BigDecimal` accepts: `1e3` and `1_000` were read as 1000, `NaN` and `Infinity` passed, and an exponent such as `1e2000000000` gave a number whose string form needs gigabytes. Such values now raise `Zugpferd::InvalidValueError`, which names the business term. This applies to every decimal, including the mandatory amounts (BT-106, BT-109, BT-110, BT-112, BT-115, BT-116, BT-117, BT-129, BT-131, BT-146, BT-92/BT-99), which the readers used to hand to the model classes as text
 - UBL reader reads dates only as `xsd:date` (`YYYY-MM-DD`, optionally with a time zone). Before, it used `Date.parse`, which guessed: `10` became the 10th of the current month, `Monday` the last Monday, `04.04.2016` and `20160404` the 4 April 2016. Such values and days that do not exist, such as `2016-02-30`, now raise `Zugpferd::InvalidValueError`
 - CII reader reads dates only in format 102 as exactly eight digits. Before, `Date.strptime` read `2016044` and `20160404abc` as 4 April 2016. A `format` attribute other than `102` now raises `Zugpferd::InvalidValueError` as well; a missing one is still read as 102
