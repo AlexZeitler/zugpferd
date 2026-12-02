@@ -5,6 +5,7 @@ class UBLReaderTest < Minitest::Test
   include SampleInvoice
   include DecimalReadingTests
   include DateReadingTests
+  include ChargeIndicatorReadingTests
 
   TOTALS = "/ubl:Invoice/cac:LegalMonetaryTotal"
   TAX_SUBTOTAL = "/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal"
@@ -39,6 +40,8 @@ class UBLReaderTest < Minitest::Test
     "BT-101" => "#{CHARGE}/cbc:MultiplierFactorNumeric",
     "BT-103" => "#{CHARGE}/cac:TaxCategory/cbc:Percent",
   }.freeze
+
+  CHARGE_INDICATOR_PATH = "(/ubl:Invoice/cac:AllowanceCharge)[2]/cbc:ChargeIndicator"
 
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-110 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
@@ -90,6 +93,16 @@ class UBLReaderTest < Minitest::Test
   def read_date_with(business_term, value)
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_date)
     Zugpferd::UBL::Reader.new.read(replace_text(xml, DATE_PATHS.fetch(business_term), value, UBL_NS))
+  end
+
+  def read_charge_indicator_with(value)
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)
+    Zugpferd::UBL::Reader.new.read(replace_text(xml, CHARGE_INDICATOR_PATH, value, UBL_NS))
+  end
+
+  def read_without_charge_indicator
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)
+    Zugpferd::UBL::Reader.new.read(remove_element(xml, CHARGE_INDICATOR_PATH, UBL_NS))
   end
 
   def read_without(business_term)

@@ -12,6 +12,10 @@ module Zugpferd
     #   allowance = AllowanceCharge.new(charge_indicator: false, amount: "10.00")
     #   allowance.allowance? # => true
     class AllowanceCharge
+      # The charge indicator has no business term of its own; it tells the
+      # groups of allowances (BG-20) and charges (BG-21) apart
+      INDICATOR_TERM = "BG-20/BG-21"
+
       # Business terms of an allowance (BG-20)
       ALLOWANCE_TERMS = {
         amount: "BT-92", base_amount: "BT-93", multiplier_factor: "BT-94", tax_percent: "BT-96",
