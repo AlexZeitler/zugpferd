@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02
+
 ### Added
 
 - VAT accounting currency (BT-6, `tax_currency_code`) and invoice total VAT amount in that currency (BT-111, `TaxBreakdown#tax_amount_in_tax_currency`) in data model, UBL and CII readers/writers
