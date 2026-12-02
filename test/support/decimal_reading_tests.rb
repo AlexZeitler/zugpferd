@@ -2,7 +2,9 @@
 # tests. The including test defines
 #
 # - +DECIMAL_PATHS+: business term => XPath of the element in the XML that the
-#   writer produces for {#invoice_with_every_decimal}
+#   writer produces for {#invoice_with_every_decimal}. That invoice has a VAT
+#   accounting currency (BT-6), so the XML holds two VAT totals: BT-110 in EUR
+#   and BT-111 in GBP. An XPath to either must select it by its currency.
 # - +read_with(business_term, value)+: writes that invoice, sets the element
 #   of the business term to +value+ and reads the result
 # - +REQUIRED_DECIMALS+: business terms the reader must find
@@ -94,6 +96,7 @@ module DecimalReadingTests
   def test_reads_missing_optional_decimals_as_nil
     assert_nil read_without("BT-113").monetary_totals.prepaid_amount
     assert_nil read_without("BT-149").line_items.first.price.base_quantity
+    assert_nil read_without("BT-111").tax_breakdown.tax_amount_in_tax_currency
   end
 
   def test_missing_value_error_is_a_zugpferd_error
@@ -106,10 +109,13 @@ module DecimalReadingTests
 
   private
 
-  # The sample invoice plus every optional decimal the readers know
+  # The sample invoice plus every optional decimal the readers know. BT-6
+  # differs from BT-5 (EUR), so BT-111 is written as a total of its own
   def invoice_with_every_decimal
     invoice = build_sample_invoice
     invoice.line_items.first.price.base_quantity = BigDecimal("1")
+    invoice.tax_currency_code = "GBP"
+    invoice.tax_breakdown.tax_amount_in_tax_currency = BigDecimal("16.50")
 
     totals = invoice.monetary_totals
     totals.allowance_total_amount = BigDecimal("10")
