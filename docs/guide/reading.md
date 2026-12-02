@@ -103,6 +103,8 @@ rescue Zugpferd::InvalidValueError, Zugpferd::MissingValueError => e
 end
 ```
 
+Missing means that the element is not there. An element that is there but empty, such as `<cbc:PayableAmount/>`, holds a value that is not a decimal and raises `InvalidValueError` with the value `""`.
+
 Both inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII reader is a `MissingValueError` with the business term `BT-110`, so every error the readers raise for a value names its business term.
 
 ## Dates
