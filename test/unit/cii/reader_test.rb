@@ -122,6 +122,14 @@ class CIIReaderTest < Minitest::Test
     error = assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice)) }
 
     assert_includes error.message, "BT-110"
+    assert_includes error.message, "sums to 19.0"
+  end
+
+  def test_missing_tax_total_error_names_its_business_term
+    error = assert_raises(Zugpferd::MissingValueError) { read(without_tax_total(invoice_with)) }
+
+    assert_instance_of Zugpferd::CII::Reader::MissingTaxTotalError, error
+    assert_equal "BT-110", error.business_term
   end
 
   def test_raises_when_tax_total_is_missing_and_total_excludes_vat

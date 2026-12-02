@@ -15,7 +15,12 @@ module Zugpferd
       include ValueParser
 
       # Raised when BT-110 is missing and the VAT breakdown (BG-23) does not sum to 0.
-      class MissingTaxTotalError < Zugpferd::Error; end
+      class MissingTaxTotalError < Zugpferd::MissingValueError
+        # @param message [String] what the VAT breakdown shows instead
+        def initialize(message)
+          super("BT-110", message)
+        end
+      end
 
       # The only date format EN 16931 allows in CII: CCYYMMDD
       DATE_FORMAT = "102"
