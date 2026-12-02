@@ -4,7 +4,7 @@ module Zugpferd
     class PostalAddress
       # @return [String, nil] BT-35/BT-50/BT-75 Street name (address line 1)
       # @return [String, nil] BT-36/BT-51/BT-76 Additional street name (address line 2)
-      # @return [String, nil] BT-162/BT-163/BT-164 Address line 3
+      # @return [String, nil] BT-162/BT-163/BT-165 Address line 3
       # @return [String, nil] BT-37/BT-52/BT-77 City name
       # @return [String, nil] BT-38/BT-53/BT-78 Postal zone
       # @return [String, nil] BT-39/BT-54/BT-79 Country subdivision, such as a federal state

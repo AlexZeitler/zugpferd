@@ -105,7 +105,7 @@ addr = Zugpferd::Model::PostalAddress.new(country_code: "DE")
 | `country_code` | BT-40/55/80 | `String` | Country code (required) |
 | `street_name` | BT-35/50/75 | `String` | Street (address line 1) |
 | `additional_street_name` | BT-36/51/76 | `String` | Address line 2 |
-| `address_line_3` | BT-162/163/164 | `String` | Address line 3 |
+| `address_line_3` | BT-162/163/165 | `String` | Address line 3 |
 | `city_name` | BT-37/52/77 | `String` | City |
 | `postal_zone` | BT-38/53/78 | `String` | Postal code |
 | `country_subdivision` | BT-39/54/79 | `String` | Country subdivision, such as a federal state |
