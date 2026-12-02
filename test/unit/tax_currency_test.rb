@@ -21,6 +21,18 @@ class TaxCurrencyTest < Minitest::Test
     assert_both_totals ubl_read(swap_tax_totals(ubl_xml, UBL_TAX_TOTALS, UBL_NS))
   end
 
+  def test_ubl_reads_both_totals_of_a_credit_note
+    credit_note = build_sample_credit_note
+    credit_note.tax_currency_code = "GBP"
+    credit_note.tax_breakdown.tax_amount_in_tax_currency = BigDecimal("16.50")
+    doc = ubl_read(Zugpferd::UBL::Writer.new.write(credit_note))
+
+    assert_instance_of Zugpferd::Model::CreditNote, doc
+    assert_equal "GBP", doc.tax_currency_code
+    assert_equal BigDecimal("19"), doc.tax_breakdown.tax_amount
+    assert_equal BigDecimal("16.5"), doc.tax_breakdown.tax_amount_in_tax_currency
+  end
+
   def test_ubl_without_tax_currency_reads_one_total
     doc = ubl_read(Zugpferd::UBL::Writer.new.write(build_sample_invoice))
 
