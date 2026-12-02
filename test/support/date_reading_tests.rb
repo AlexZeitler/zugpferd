@@ -17,6 +17,13 @@ module DateReadingTests
     end
   end
 
+  def test_reads_dates_in_the_gregorian_calendar
+    date = read_date_with("BT-2", self.class::VALID_DATES.keys.first).issue_date
+
+    assert_predicate date, :gregorian?
+    assert_equal Date::GREGORIAN, date.start
+  end
+
   def test_rejects_invalid_dates
     self.class::INVALID_DATES.each do |value|
       error = assert_raises(Zugpferd::InvalidValueError, "#{value.inspect} was read") do

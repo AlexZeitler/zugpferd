@@ -16,13 +16,14 @@ module Zugpferd
     # collapses around it
     DECIMAL = /\A[ \t\r\n]*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))[ \t\r\n]*\z/
 
-    # xsd:date with a four-digit year, as UBL uses it. The optional time zone
-    # is checked and then dropped: a date stays the same calendar day
-    XSD_DATE = /\A[ \t\r\n]*([0-9]{4})-([0-9]{2})-([0-9]{2})
+    # xsd:date with a four-digit year, as UBL uses it. There is no year 0000.
+    # The optional time zone is checked and then dropped: a date stays the
+    # same calendar day
+    XSD_DATE = /\A[ \t\r\n]*((?!0000)[0-9]{4})-([0-9]{2})-([0-9]{2})
                 (?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?[ \t\r\n]*\z/x
 
     # CII date format 102: CCYYMMDD
-    DATE_102 = /\A[ \t\r\n]*([0-9]{4})([0-9]{2})([0-9]{2})[ \t\r\n]*\z/
+    DATE_102 = /\A[ \t\r\n]*((?!0000)[0-9]{4})([0-9]{2})([0-9]{2})[ \t\r\n]*\z/
 
     # Lexical space of xsd:boolean; the first group matches for true
     BOOLEAN = /\A[ \t\r\n]*(?:(true|1)|false|0)[ \t\r\n]*\z/
@@ -91,7 +92,7 @@ module Zugpferd
     # @param business_term [String] the business term, for the error message
     # @return [Date, nil] +nil+ if +str+ is +nil+
     # @raise [InvalidValueError] if +str+ is not an xsd:date with a four-digit
-    #   year, or names a day that does not exist
+    #   year, or names a day that does not exist in the Gregorian calendar
     def parse_xsd_date(str, business_term)
       parse_date_with(XSD_DATE, str, business_term, "date (YYYY-MM-DD)")
     end
@@ -111,7 +112,10 @@ module Zugpferd
       match = pattern.match(str)
       raise InvalidValueError.new(business_term, str, expected) unless match
 
-      Date.new(*match.captures.map { |part| Integer(part, 10) })
+      # XML dates are Gregorian throughout. Without Date::GREGORIAN, Ruby
+      # reads days before 1582-10-15 in the Julian calendar and knows no
+      # 1582-10-05 to 1582-10-14
+      Date.new(*match.captures.map { |part| Integer(part, 10) }, Date::GREGORIAN)
     rescue Date::Error
       raise InvalidValueError.new(business_term, str, expected)
     end
