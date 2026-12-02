@@ -123,7 +123,7 @@ module Zugpferd
     # Writes "1." and ".5" as "1.0" and "0.5", so that the conversion does not
     # depend on which short forms Kernel#BigDecimal accepts
     def normalize_decimal(value)
-      value = value.sub(/\A([+-]?)\./, '\10.')
+      value = value.sub(/\A(?<sign>[+-]?)\./, '\k<sign>0.')
       value.end_with?(".") ? "#{value}0" : value
     end
   end
