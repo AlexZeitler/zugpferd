@@ -149,8 +149,11 @@ module Zugpferd
       end
 
       def build_tax_breakdown(tax_totals, currency_code, tax_currency_code)
+        return nil if tax_totals.empty?
+
         node = invoice_tax_total(tax_totals, currency_code, tax_currency_code)
-        return nil unless node
+        # BT-110 is mandatory; BT-111 alone must not be read in its place
+        raise MissingValueError.new("BT-110") unless node
 
         breakdown = Model::TaxBreakdown.new(
           tax_amount: required_decimal(node, TAX_TOTAL_AMOUNT, "BT-110"),
@@ -178,17 +181,24 @@ module Zugpferd
         breakdown
       end
 
-      # The cac:TaxTotal with BT-110. With a VAT accounting currency (BT-6)
-      # there is a second one with BT-111, in either order. BT-110 is the one
-      # in the document currency (BT-5); without such, the one with the VAT
-      # breakdown, then the first that is not in BT-6.
+      # The cac:TaxTotal with BT-110, or nil if there is none. With a VAT
+      # accounting currency (BT-6) there is a second one with BT-111, in
+      # either order. If any is in the document currency (BT-5), BT-110 is
+      # among those: the one with the VAT breakdown, else the first. BT-5 may
+      # equal BT-6, so a total in BT-6 is not excluded there. Without one in
+      # BT-5 (currencyID missing), BT-110 is the one with the VAT breakdown,
+      # else the first that is not in BT-6. A lone total in BT-6 without
+      # breakdown is BT-111, so there is no BT-110.
       def invoice_tax_total(tax_totals, currency_code, tax_currency_code)
-        in_document_currency = tax_totals.select { |n| tax_total_currency(n) == currency_code }
-        candidates = in_document_currency.empty? ? tax_totals.to_a : in_document_currency
+        with_breakdown = ->(n) { n.at_xpath(TAX_SUBTOTAL, @ns) }
 
-        candidates.find { |n| n.at_xpath(TAX_SUBTOTAL, @ns) } ||
-          candidates.find { |n| tax_currency_code.nil? || tax_total_currency(n) != tax_currency_code } ||
-          candidates.first
+        in_document_currency = tax_totals.select { |n| tax_total_currency(n) == currency_code }
+        unless in_document_currency.empty?
+          return in_document_currency.find(&with_breakdown) || in_document_currency.first
+        end
+
+        tax_totals.find(&with_breakdown) ||
+          tax_totals.find { |n| tax_currency_code.nil? || tax_total_currency(n) != tax_currency_code }
       end
 
       def tax_total_currency(node)
