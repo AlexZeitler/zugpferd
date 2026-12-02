@@ -2,7 +2,8 @@ require "bigdecimal"
 require "date"
 
 module Zugpferd
-  # Converts the text of XML elements into decimals and dates for the readers.
+  # Converts the text of XML elements into decimals, dates and booleans for
+  # the readers.
   #
   # The readers get files from third parties. A value that does not match
   # its XML data type raises {InvalidValueError} instead of being guessed.
@@ -23,7 +24,24 @@ module Zugpferd
     # CII date format 102: CCYYMMDD
     DATE_102 = /\A[ \t\r\n]*([0-9]{4})([0-9]{2})([0-9]{2})[ \t\r\n]*\z/
 
+    # Lexical space of xsd:boolean; the first group matches for true
+    BOOLEAN = /\A[ \t\r\n]*(?:(true|1)|false|0)[ \t\r\n]*\z/
+
     private
+
+    # @param str [String, nil] the element text, +nil+ if the element is missing
+    # @param business_term [String] the business term or group, for the error message
+    # @return [Boolean]
+    # @raise [MissingValueError] if +str+ is +nil+
+    # @raise [InvalidValueError] if +str+ is not an xsd:boolean
+    def parse_required_boolean(str, business_term)
+      raise MissingValueError.new(business_term) if str.nil?
+
+      match = BOOLEAN.match(str)
+      raise InvalidValueError.new(business_term, str, "boolean (true, false, 1 or 0)") unless match
+
+      !match[1].nil?
+    end
 
     # @param str [String, nil] the element text
     # @param business_term [String] the business term, for the error message

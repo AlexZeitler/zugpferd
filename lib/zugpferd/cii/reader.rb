@@ -40,8 +40,8 @@ module Zugpferd
       # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
-      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, or a date is not in format 102
-      # @raise [Zugpferd::MissingValueError] if a mandatory amount or quantity is missing
+      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not in format 102, or a charge indicator is not an xsd:boolean
+      # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
         root = doc.root
@@ -261,7 +261,8 @@ module Zugpferd
 
       def build_allowance_charges(settlement_node)
         settlement_node.xpath(ALLOWANCE_CHARGE, NS).map do |node|
-          charge = text(node, ALLOWANCE_CHARGE_FIELDS[:charge_indicator]) == "true"
+          charge = parse_required_boolean(text(node, ALLOWANCE_CHARGE_FIELDS[:charge_indicator]),
+                                        Model::AllowanceCharge::INDICATOR_TERM)
           terms = charge ? Model::AllowanceCharge::CHARGE_TERMS : Model::AllowanceCharge::ALLOWANCE_TERMS
           Model::AllowanceCharge.new(
             charge_indicator: charge,
