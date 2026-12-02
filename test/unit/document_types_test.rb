@@ -38,6 +38,11 @@ class DocumentTypesTest < Minitest::Test
     assert_equal CreditNote, DocumentTypes.class_for(" 396\n")
   end
 
+  def test_accepts_an_integer_code
+    assert_equal CreditNote, DocumentTypes.class_for(381)
+    assert DocumentTypes.credit_note?(381)
+  end
+
   def test_cii_reader_keeps_its_type_code_map
     assert_same DocumentTypes::CLASSES, Zugpferd::CII::Reader::TYPE_CODE_MAP
   end
@@ -62,6 +67,13 @@ class DocumentTypesTest < Minitest::Test
 
     assert_equal "CreditNote", xml.root.name
     assert_equal "396", xpath_text(xml, "/cn:CreditNote/cbc:CreditNoteTypeCode", CN_NS)
+  end
+
+  def test_ubl_writes_an_integer_credit_note_code_as_credit_note
+    xml = parse_xml(Zugpferd::UBL::Writer.new.write(credit_note(381)))
+
+    assert_equal "CreditNote", xml.root.name
+    assert_equal "381", xpath_text(xml, "/cn:CreditNote/cbc:CreditNoteTypeCode", CN_NS)
   end
 
   def test_ubl_credit_note_with_code_396_matches_the_xsd
