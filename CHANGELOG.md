@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- CII reader reads the item price base quantity (BT-149) and its unit code (BT-150) at the gross price (`GrossPriceProductTradePrice`) if the net price has none. EN 16931 has one base quantity for both prices, CII a place at each, and the KoSIT test suite uses both. Before, the base quantity stayed empty, so a price per 10 units looked like a price per unit. Each of the two is taken from the net price if it is there, even if its value is invalid; a different value at the gross price is ignored
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

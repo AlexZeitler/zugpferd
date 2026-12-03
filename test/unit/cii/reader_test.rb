@@ -173,7 +173,91 @@ class CIIReaderTest < Minitest::Test
     assert_operator Zugpferd::CII::Reader::MissingTaxTotalError, :<, Zugpferd::Error
   end
 
+  def test_reads_base_quantity_from_gross_price_when_net_price_has_none
+    price = read(with_gross_price(net: nil, gross: ["10", "C62"])).line_items.first.price
+
+    assert_equal BigDecimal("10"), price.base_quantity
+    assert_equal "C62", price.base_quantity_unit_code
+  end
+
+  def test_prefers_base_quantity_of_net_price
+    price = read(with_gross_price(net: ["100", "C62"], gross: ["10", "XPP"])).line_items.first.price
+
+    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal "C62", price.base_quantity_unit_code
+  end
+
+  # XRechnung BR-TMP-3 allows the unit code on the gross price only
+  def test_reads_unit_code_from_gross_price_when_net_price_has_none
+    price = read(with_gross_price(net: ["100", nil], gross: ["100", "C62"])).line_items.first.price
+
+    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal "C62", price.base_quantity_unit_code
+  end
+
+  def test_reads_base_quantity_of_net_price_when_gross_price_has_none
+    price = read(with_gross_price(net: ["100", "C62"], gross: nil)).line_items.first.price
+
+    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal "C62", price.base_quantity_unit_code
+  end
+
+  def test_reads_no_base_quantity_when_neither_price_has_one
+    price = read(with_gross_price(net: nil, gross: nil)).line_items.first.price
+
+    assert_nil price.base_quantity
+    assert_nil price.base_quantity_unit_code
+  end
+
+  def test_rejects_invalid_base_quantity_of_gross_price
+    error = assert_raises(Zugpferd::InvalidValueError) do
+      read(with_gross_price(net: nil, gross: ["1e3", "C62"]))
+    end
+
+    assert_equal "BT-149", error.business_term
+    assert_equal "1e3", error.value
+  end
+
+  def test_rejects_invalid_base_quantity_of_net_price_despite_valid_gross_price
+    error = assert_raises(Zugpferd::InvalidValueError) do
+      read(with_gross_price(net: ["1e3", "C62"], gross: ["10", "C62"]))
+    end
+
+    assert_equal "BT-149", error.business_term
+  end
+
+  def test_ignores_invalid_base_quantity_of_gross_price_when_net_price_has_one
+    price = read(with_gross_price(net: ["100", "C62"], gross: ["1e3", "C62"])).line_items.first.price
+
+    assert_equal BigDecimal("100"), price.base_quantity
+  end
+
   private
+
+  # Writes the sample invoice with a gross price before the net price of the
+  # first line. +net+ and +gross+ are [base quantity, unit code] or nil for
+  # no BasisQuantity; a unit code of nil leaves out the attribute
+  def with_gross_price(net:, gross:)
+    doc = parse_xml(Zugpferd::CII::Writer.new.write(build_sample_invoice))
+    net_price = doc.at_xpath(PRICE, CII_NS)
+    net_price.at_xpath("ram:BasisQuantity", CII_NS)&.remove
+    net_price.add_child(basis_quantity(doc, *net)) if net
+
+    gross_price = doc.create_element("ram:GrossPriceProductTradePrice")
+    charge_amount = doc.create_element("ram:ChargeAmount")
+    charge_amount.content = "120.00"
+    gross_price.add_child(charge_amount)
+    gross_price.add_child(basis_quantity(doc, *gross)) if gross
+    net_price.add_previous_sibling(gross_price)
+    doc.to_xml
+  end
+
+  def basis_quantity(doc, value, unit_code)
+    element = doc.create_element("ram:BasisQuantity")
+    element.content = value
+    element["unitCode"] = unit_code if unit_code
+    element
+  end
 
   def read(xml)
     Zugpferd::CII::Reader.new.read(xml)

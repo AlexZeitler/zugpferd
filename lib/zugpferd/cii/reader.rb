@@ -236,6 +236,7 @@ module Zugpferd
       def build_line_item(node)
         item_node = node.at_xpath(ITEM, NS)
         price_node = node.at_xpath(PRICE, NS)
+        gross_price_node = node.at_xpath(GROSS_PRICE, NS)
         tax_node = node.at_xpath(ITEM_TAX, NS)
         period_node = node.at_xpath(LINE_PERIOD, NS)
         object_node = node.at_xpath(LINE_OBJECT_IDENTIFIER, NS)
@@ -251,7 +252,7 @@ module Zugpferd
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           item: build_item(item_node, tax_node),
-          price: build_price(price_node),
+          price: build_price(price_node, gross_price_node),
         )
       end
 
@@ -267,14 +268,27 @@ module Zugpferd
         )
       end
 
-      def build_price(node)
+      def build_price(node, gross_node)
         return nil unless node
+
+        quantity_node = price_node_with(PRICE_FIELDS[:base_quantity], node, gross_node)
+        unit_code_node = price_node_with(PRICE_FIELDS[:base_quantity_unit_code], node, gross_node)
 
         Model::Price.new(
           amount: required_decimal(node, PRICE_FIELDS[:amount], "BT-146"),
-          base_quantity: decimal(node, PRICE_FIELDS[:base_quantity], "BT-149"),
-          base_quantity_unit_code: node.at_xpath(PRICE_FIELDS[:base_quantity_unit_code], NS)&.text,
+          base_quantity: decimal(quantity_node, PRICE_FIELDS[:base_quantity], "BT-149"),
+          base_quantity_unit_code: unit_code_node&.at_xpath(PRICE_FIELDS[:base_quantity_unit_code], NS)&.text,
         )
+      end
+
+      # EN 16931 has one base quantity (BT-149, BT-150) for the net and the
+      # gross price, CII has a place at each. Takes the net price if +xpath+
+      # is present there, else the gross price. Whether the value is valid
+      # does not matter: an invalid one at the net price is not replaced
+      def price_node_with(xpath, net_node, gross_node)
+        return net_node if net_node.at_xpath(xpath, NS)
+
+        gross_node
       end
 
       def build_preceding_invoices(settlement_node)

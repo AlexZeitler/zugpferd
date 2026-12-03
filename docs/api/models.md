@@ -181,6 +181,8 @@ price = Zugpferd::Model::Price.new(amount: "100.00")
 | `base_quantity` | BT-149 | `BigDecimal` | Item price base quantity |
 | `base_quantity_unit_code` | BT-150 | `String` | Unit of measure code of the base quantity |
 
+CII has a place for the base quantity at the net and at the gross price. The CII reader takes `base_quantity` and `base_quantity_unit_code` each from the net price, and from the gross price if the net price has none. The CII writer writes them at the net price.
+
 ## MonetaryTotals (BG-22)
 
 ```ruby
