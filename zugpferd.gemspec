@@ -23,6 +23,9 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "nokogiri", "~> 1.16"
+  # No upper bound on purpose: lib/ only uses the BigDecimal constructor,
+  # addition, zero? and to_s("F"), and ~> 3.1 forced applications back from
+  # bigdecimal 4. See AlexZeitler/zugpferd#8
   spec.add_dependency "bigdecimal", ">= 3.1"
 
   spec.add_development_dependency "minitest", "~> 5.25"
