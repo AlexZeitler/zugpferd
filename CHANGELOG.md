@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-04
+
 ### Added
 
 - Invoice line object identifier (BT-128) with scheme (BT-128-1) in data model, UBL and CII readers/writers. UBL writes it as `cac:DocumentReference` with document type code `130` and the scheme as `schemeID`, CII as `ram:AdditionalReferencedDocument` with type code `130` and the scheme as `ram:ReferenceTypeCode`
