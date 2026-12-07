@@ -302,8 +302,9 @@ module Zugpferd
         ref unless ref == ORDER_REFERENCE_NOT_APPLICABLE
       end
 
-      def text(node, xpath)
-        node.at_xpath(xpath, @ns)&.text
+      # Invoice or credit note namespaces, as set by {#read}
+      def namespaces
+        @ns
       end
 
       def charge?(node)
@@ -311,22 +312,8 @@ module Zugpferd
         parse_required_boolean(value(node, ALLOWANCE_CHARGE_FIELDS[:charge_indicator], term), term)
       end
 
-      def decimal(node, xpath, business_term)
-        parse_decimal(value(node, xpath, business_term), business_term)
-      end
-
-      def required_decimal(node, xpath, business_term)
-        parse_required_decimal(value(node, xpath, business_term), business_term)
-      end
-
       def date(node, xpath, business_term)
         parse_xsd_date(value(node, xpath, business_term), business_term)
-      end
-
-      # Text of the element at +xpath+ below +node+ for a decimal, date or
-      # boolean; +nil+ if +node+ or the element is missing
-      def value(node, xpath, business_term)
-        simple_text(node&.at_xpath(xpath, @ns), business_term)
       end
     end
   end

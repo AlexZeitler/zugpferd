@@ -60,7 +60,7 @@ module Zugpferd
           deliver_to_address: build_deliver_to_address(delivery),
           invoicing_period_start_date: date(period, BILLING_PERIOD_FIELDS[:start_date], "BT-73"),
           invoicing_period_end_date: date(period, BILLING_PERIOD_FIELDS[:end_date], "BT-74"),
-          type_code: text(root, INVOICE[:type_code]),
+          type_code: type_code,
           currency_code: text(root, INVOICE_SETTLEMENT[:currency_code]),
           tax_currency_code: text(root, INVOICE_SETTLEMENT[:tax_currency_code]),
           buyer_reference: text(root, INVOICE_SETTLEMENT[:buyer_reference]),
@@ -300,27 +300,13 @@ module Zugpferd
         end
       end
 
-      def text(node, xpath)
-        node.at_xpath(xpath, NS)&.text
+      def namespaces
+        NS
       end
 
       def charge?(node)
         term = Model::AllowanceCharge::INDICATOR_TERM
         parse_required_boolean(value(node, ALLOWANCE_CHARGE_FIELDS[:charge_indicator], term), term)
-      end
-
-      def decimal(node, xpath, business_term)
-        parse_decimal(value(node, xpath, business_term), business_term)
-      end
-
-      def required_decimal(node, xpath, business_term)
-        parse_required_decimal(value(node, xpath, business_term), business_term)
-      end
-
-      # Text of the element at +xpath+ below +node+ for a decimal or boolean;
-      # +nil+ if +node+ or the element is missing
-      def value(node, xpath, business_term)
-        simple_text(node&.at_xpath(xpath, NS), business_term)
       end
 
       # Reads the DateTimeString at +xpath+ below +node+. EN 16931 allows only

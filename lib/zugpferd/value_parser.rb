@@ -30,6 +30,32 @@ module Zugpferd
 
     private
 
+    # The helpers up to {#value} look up elements by XPath. The including
+    # class defines +namespaces+, the prefixes its XPath expressions use.
+
+    # @return [String, nil] the text of the element at +xpath+ below +node+,
+    #   +nil+ if the element is missing
+    def text(node, xpath)
+      node.at_xpath(xpath, namespaces)&.text
+    end
+
+    # Like {#parse_decimal}, for the element at +xpath+ below +node+.
+    # +nil+ if +node+ or the element is missing.
+    def decimal(node, xpath, business_term)
+      parse_decimal(value(node, xpath, business_term), business_term)
+    end
+
+    # Like {#parse_required_decimal}, for the element at +xpath+ below +node+.
+    def required_decimal(node, xpath, business_term)
+      parse_required_decimal(value(node, xpath, business_term), business_term)
+    end
+
+    # Text of the element at +xpath+ below +node+ for a decimal, date or
+    # boolean, see {#simple_text}; +nil+ if +node+ or the element is missing
+    def value(node, xpath, business_term)
+      simple_text(node&.at_xpath(xpath, namespaces), business_term)
+    end
+
     # The text of an element that holds a decimal, a date or a boolean. Such
     # an element has no child elements. Nokogiri joins the text of all
     # descendants, so that <tt>1<x>2</x>3</tt> would be read as 123.
