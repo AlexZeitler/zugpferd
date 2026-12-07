@@ -1,5 +1,6 @@
 require "nokogiri"
 require_relative "mapping"
+require_relative "../value_formatter"
 
 module Zugpferd
   module CII
@@ -9,6 +10,7 @@ module Zugpferd
     #   xml = Zugpferd::CII::Writer.new.write(document)
     class Writer
       include Mapping
+      include ValueFormatter
 
       # Serializes a billing document to CII D16B XML.
       #
@@ -51,9 +53,7 @@ module Zugpferd
         xml["rsm"].ExchangedDocument do
           xml["ram"].ID doc.number
           xml["ram"].TypeCode doc.type_code
-          xml["ram"].IssueDateTime do
-            xml["udt"].DateTimeString(format_cii_date(doc.issue_date), format: "102")
-          end
+          xml["ram"].IssueDateTime { date_time_string(xml, doc.issue_date) }
           if doc.note
             xml["ram"].IncludedNote do
               xml["ram"].Content doc.note
@@ -188,9 +188,7 @@ module Zugpferd
           end
           if doc.delivery_date
             xml["ram"].ActualDeliverySupplyChainEvent do
-              xml["ram"].OccurrenceDateTime do
-                xml["udt"].DateTimeString(format_cii_date(doc.delivery_date), format: "102")
-              end
+              xml["ram"].OccurrenceDateTime { date_time_string(xml, doc.delivery_date) }
             end
           end
         end
@@ -217,7 +215,9 @@ module Zugpferd
             end
           end
 
-          build_billing_period(xml, doc) if doc.invoicing_period_start_date || doc.invoicing_period_end_date
+          if doc.invoicing_period_start_date || doc.invoicing_period_end_date
+            build_period(xml, doc.invoicing_period_start_date, doc.invoicing_period_end_date)
+          end
 
           doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac) }
 
@@ -225,9 +225,7 @@ module Zugpferd
             xml["ram"].SpecifiedTradePaymentTerms do
               xml["ram"].Description doc.payment_instructions.note if doc.payment_instructions&.note
               if doc.due_date
-                xml["ram"].DueDateDateTime do
-                  xml["udt"].DateTimeString(format_cii_date(doc.due_date), format: "102")
-                end
+                xml["ram"].DueDateDateTime { date_time_string(xml, doc.due_date) }
               end
               xml["ram"].DirectDebitMandateID doc.payment_instructions.mandate_reference if doc.payment_instructions&.mandate_reference
             end
@@ -250,25 +248,16 @@ module Zugpferd
         xml["ram"].InvoiceReferencedDocument do
           xml["ram"].IssuerAssignedID preceding.number
           if preceding.issue_date
-            xml["ram"].FormattedIssueDateTime do
-              xml["qdt"].DateTimeString(format_cii_date(preceding.issue_date), format: "102")
-            end
+            xml["ram"].FormattedIssueDateTime { date_time_string(xml, preceding.issue_date, prefix: "qdt") }
           end
         end
       end
 
-      def build_billing_period(xml, doc)
+      # Invoicing period (BG-14) or invoice line period (BG-26)
+      def build_period(xml, start_date, end_date)
         xml["ram"].BillingSpecifiedPeriod do
-          if doc.invoicing_period_start_date
-            xml["ram"].StartDateTime do
-              xml["udt"].DateTimeString(format_cii_date(doc.invoicing_period_start_date), format: "102")
-            end
-          end
-          if doc.invoicing_period_end_date
-            xml["ram"].EndDateTime do
-              xml["udt"].DateTimeString(format_cii_date(doc.invoicing_period_end_date), format: "102")
-            end
-          end
+          xml["ram"].StartDateTime { date_time_string(xml, start_date) } if start_date
+          xml["ram"].EndDateTime { date_time_string(xml, end_date) } if end_date
         end
       end
 
@@ -388,7 +377,7 @@ module Zugpferd
               end
             end
 
-            build_line_period(xml, line) if line.period_start_date || line.period_end_date
+            build_period(xml, line.period_start_date, line.period_end_date) if line.period_start_date || line.period_end_date
 
             xml["ram"].SpecifiedTradeSettlementLineMonetarySummation do
               xml["ram"].LineTotalAmount format_decimal(line.line_extension_amount)
@@ -407,21 +396,6 @@ module Zugpferd
         end
       end
 
-      def build_line_period(xml, line)
-        xml["ram"].BillingSpecifiedPeriod do
-          if line.period_start_date
-            xml["ram"].StartDateTime do
-              xml["udt"].DateTimeString(format_cii_date(line.period_start_date), format: "102")
-            end
-          end
-          if line.period_end_date
-            xml["ram"].EndDateTime do
-              xml["udt"].DateTimeString(format_cii_date(line.period_end_date), format: "102")
-            end
-          end
-        end
-      end
-
       def build_item(xml, item)
         xml["ram"].SpecifiedTradeProduct do
           xml["ram"].SellerAssignedID item.sellers_identifier if item.sellers_identifier
@@ -430,14 +404,9 @@ module Zugpferd
         end
       end
 
-      def format_cii_date(date)
-        date.strftime("%Y%m%d")
-      end
-
-      def format_decimal(value)
-        return value.to_s unless value.is_a?(BigDecimal)
-        str = value.to_s("F")
-        str.sub(/\.?0+$/, "")
+      # Date in format 102 (CCYYMMDD), the only one EN 16931 allows in CII
+      def date_time_string(xml, date, prefix: "udt")
+        xml[prefix].DateTimeString(date.strftime("%Y%m%d"), format: "102")
       end
     end
   end

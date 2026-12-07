@@ -1,5 +1,6 @@
 require "nokogiri"
 require_relative "mapping"
+require_relative "../value_formatter"
 
 module Zugpferd
   module UBL
@@ -9,6 +10,7 @@ module Zugpferd
     #   xml = Zugpferd::UBL::Writer.new.write(document)
     class Writer
       include Mapping
+      include ValueFormatter
 
       # Serializes a billing document to UBL 2.1 XML. A document whose type
       # code (BT-3) denotes a credit note becomes a <CreditNote>, see
@@ -411,13 +413,6 @@ module Zugpferd
             xml["cbc"].BaseQuantity(format_decimal(price.base_quantity), attrs)
           end
         end
-      end
-
-      def format_decimal(value)
-        return value.to_s unless value.is_a?(BigDecimal)
-        # Remove trailing zeros but keep at least one decimal
-        str = value.to_s("F")
-        str.sub(/\.?0+$/, "")
       end
     end
   end
