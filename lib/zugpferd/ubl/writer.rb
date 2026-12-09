@@ -64,6 +64,8 @@ module Zugpferd
           end
         end
 
+        doc.additional_documents.each { |ad| build_additional_document(xml, ad) }
+
         build_project_reference(xml, doc.project_reference) if doc.project_reference
 
         build_supplier(xml, doc.seller, doc.payment_instructions) if doc.seller
@@ -195,6 +197,28 @@ module Zugpferd
         else
           xml["cac"].ProjectReference do
             xml["cbc"].ID project_reference
+          end
+        end
+      end
+
+      def build_additional_document(xml, ad)
+        xml["cac"].AdditionalDocumentReference do
+          xml["cbc"].ID ad.id
+          xml["cbc"].DocumentDescription ad.description if ad.description
+          if ad.content || ad.external_uri
+            xml["cac"].Attachment do
+              if ad.content
+                attrs = {}
+                attrs[:mimeCode] = ad.mime_code if ad.mime_code
+                attrs[:filename] = ad.filename if ad.filename
+                xml["cbc"].EmbeddedDocumentBinaryObject([ad.content].pack("m0"), attrs)
+              end
+              if ad.external_uri
+                xml["cac"].ExternalReference do
+                  xml["cbc"].URI ad.external_uri
+                end
+              end
+            end
           end
         end
       end

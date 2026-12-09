@@ -421,6 +421,79 @@ class UBLWriterTest < Minitest::Test
     assert_equal [Date.new(2024, 5, 1), nil], read.map(&:issue_date)
   end
 
+  def test_writes_additional_document_with_embedded_attachment
+    invoice = invoice_with_period
+    invoice.project_reference = "PROJ-1"
+    invoice.additional_documents << AdditionalDocument.new(
+      id: "DOC-001",
+      description: "Timesheet January",
+      content: "%PDF-1.4\nhello",
+      mime_code: "application/pdf",
+      filename: "timesheet.pdf"
+    )
+
+    doc = write(invoice)
+    names = doc.root.element_children.map(&:name)
+    assert_operator names.index("AdditionalDocumentReference"), :<, names.index("ProjectReference")
+
+    ref = doc.at_xpath("/ubl:Invoice/cac:AdditionalDocumentReference", UBL_NS)
+    assert_equal "DOC-001", xpath_text(ref, "cbc:ID")
+    assert_equal "Timesheet January", xpath_text(ref, "cbc:DocumentDescription")
+
+    binary = ref.at_xpath("cac:Attachment/cbc:EmbeddedDocumentBinaryObject", UBL_NS)
+    assert_equal "application/pdf", binary["mimeCode"]
+    assert_equal "timesheet.pdf", binary["filename"]
+    assert_equal "%PDF-1.4\nhello", binary.text.unpack1("m")
+  end
+
+  def test_writes_additional_document_with_external_uri
+    invoice = invoice_with_period
+    invoice.additional_documents << AdditionalDocument.new(
+      id: "DOC-002",
+      external_uri: "https://example.com/spec.pdf"
+    )
+
+    ref = write(invoice).at_xpath("/ubl:Invoice/cac:AdditionalDocumentReference", UBL_NS)
+    assert_equal "DOC-002", xpath_text(ref, "cbc:ID")
+    assert_equal "https://example.com/spec.pdf", xpath_text(ref, "cac:Attachment/cac:ExternalReference/cbc:URI")
+    assert_nil ref.at_xpath("cac:Attachment/cbc:EmbeddedDocumentBinaryObject", UBL_NS)
+  end
+
+  def test_additional_documents_survive_roundtrip_on_invoice_and_credit_note
+    attachment = AdditionalDocument.new(
+      id: "DOC-001",
+      description: "Timesheet",
+      content: "%PDF-1.4\nbinary\x00data".b,
+      mime_code: "application/pdf",
+      filename: "timesheet.pdf"
+    )
+    external = AdditionalDocument.new(
+      id: "DOC-002",
+      external_uri: "https://example.com/report.pdf"
+    )
+
+    credit_note = credit_note_with_due_date
+    credit_note.project_reference = "PROJ-4711"
+    credit_note.additional_documents.concat([attachment, external])
+
+    read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(credit_note))
+
+    assert_equal "PROJ-4711", read.project_reference
+    assert_equal 2, read.additional_documents.size
+
+    first, second = read.additional_documents
+    assert_equal "DOC-001", first.id
+    assert_equal "Timesheet", first.description
+    assert_equal "%PDF-1.4\nbinary\x00data".b, first.content
+    assert_equal "application/pdf", first.mime_code
+    assert_equal "timesheet.pdf", first.filename
+    assert_nil first.external_uri
+
+    assert_equal "DOC-002", second.id
+    assert_equal "https://example.com/report.pdf", second.external_uri
+    assert_nil second.content
+  end
+
   private
 
   def invoice_with_seller_tax_ids

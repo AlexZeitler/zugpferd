@@ -66,6 +66,18 @@ module Zugpferd
         issue_date: "cbc:IssueDate",
       }.freeze
 
+      # Additional supporting documents (BG-24); excludes credit note project
+      # references (type code 50) and invoiced object identifiers (type code 130)
+      ADDITIONAL_DOCUMENT =
+        "cac:AdditionalDocumentReference[not(cbc:DocumentTypeCode='#{PROJECT_REFERENCE_TYPE_CODE}') " \
+        "and not(cbc:DocumentTypeCode='130')]"
+      ADDITIONAL_DOCUMENT_FIELDS = {
+        id:           "cbc:ID",
+        description:  "cbc:DocumentDescription",
+        external_uri: "cac:Attachment/cac:ExternalReference/cbc:URI",
+        content:      "cac:Attachment/cbc:EmbeddedDocumentBinaryObject",
+      }.freeze
+
       # Seller (BG-4)
       SELLER = "cac:AccountingSupplierParty/cac:Party"
       # Buyer (BG-7)
