@@ -56,6 +56,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
 | `allowance_charges` | BG-20/21 | `Array<AllowanceCharge>` | Document-level allowances/charges |
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries only the first) |
+| `additional_documents` | BG-24 | `Array<AdditionalDocument>` | Additional supporting documents and embedded attachments |
 | `tax_breakdown` | BG-23 | `TaxBreakdown` | VAT breakdown |
 | `monetary_totals` | BG-22 | `MonetaryTotals` | Document totals |
 | `payment_instructions` | BG-16 | `PaymentInstructions` | Payment information |
@@ -302,3 +303,27 @@ charge.tax_percent = BigDecimal("19")
 | `multiplier_factor` | BT-94/101 | `BigDecimal` | Percentage |
 | `tax_category_code` | BT-95/102 | `String` | Tax category |
 | `tax_percent` | BT-96/103 | `BigDecimal` | Tax rate |
+
+## AdditionalDocument (BG-24)
+
+Additional supporting documents and embedded attachments (e.g. timesheets, delivery notes, specifications).
+
+```ruby
+invoice.additional_documents << Zugpferd::Model::AdditionalDocument.new(
+  id: "TIMESHEET-001",
+  description: "Timesheet January 2026",
+  content: File.binread("timesheet.pdf"),
+  mime_code: "application/pdf",
+  filename: "timesheet.pdf"
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `id` | BT-122 | `String` | Supporting document reference (required) |
+| `description` | BT-123 | `String` | Supporting document description |
+| `external_uri` | BT-124 | `String` | External document location (URI) |
+| `content` | BT-125 | `String` | Attached document binary content (base64-encoded on write, decoded on read) |
+| `mime_code` | BT-125-1 | `String` | Attached document MIME code (e.g. `"application/pdf"`) |
+| `filename` | BT-125-2 | `String` | Attached document filename |
+

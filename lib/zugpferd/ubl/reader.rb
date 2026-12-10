@@ -73,6 +73,7 @@ module Zugpferd
           line_items: root.xpath(line_element, @ns).map { |n| build_line_item(n) },
           allowance_charges: root.xpath(ALLOWANCE_CHARGE, @ns).map { |n| build_allowance_charge(n) },
           preceding_invoices: root.xpath(PRECEDING_INVOICE, @ns).map { |n| build_preceding_invoice(n) },
+          additional_documents: root.xpath(ADDITIONAL_DOCUMENT, @ns).map { |n| build_additional_document(n) },
           tax_breakdown: build_tax_breakdown(root.xpath(TAX_TOTAL, @ns), currency_code, tax_currency_code),
           monetary_totals: build_monetary_totals(root.at_xpath(MONETARY_TOTAL, @ns)),
           payment_instructions: build_payment_instructions(root),
@@ -277,6 +278,18 @@ module Zugpferd
         Model::PrecedingInvoice.new(
           number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
           issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26"),
+        )
+      end
+
+      def build_additional_document(node)
+        binary = node.at_xpath(ADDITIONAL_DOCUMENT_FIELDS[:content], @ns)
+        Model::AdditionalDocument.new(
+          id: text(node, ADDITIONAL_DOCUMENT_FIELDS[:id]),
+          description: text(node, ADDITIONAL_DOCUMENT_FIELDS[:description]),
+          external_uri: text(node, ADDITIONAL_DOCUMENT_FIELDS[:external_uri]),
+          content: (binary.text.unpack1("m") if binary),
+          mime_code: binary&.[]("mimeCode"),
+          filename: binary&.[]("filename"),
         )
       end
 

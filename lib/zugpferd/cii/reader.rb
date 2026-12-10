@@ -46,6 +46,7 @@ module Zugpferd
       private
 
       def build_invoice(root)
+        agreement = root.at_xpath(AGREEMENT, NS)
         settlement = root.at_xpath(SETTLEMENT, NS)
         delivery = root.at_xpath(DELIVERY, NS)
         period = settlement&.at_xpath(BILLING_PERIOD, NS)
@@ -77,6 +78,7 @@ module Zugpferd
           line_items: root.xpath(INVOICE_LINE, NS).map { |n| build_line_item(n) },
           allowance_charges: settlement ? build_allowance_charges(settlement) : [],
           preceding_invoices: settlement ? build_preceding_invoices(settlement) : [],
+          additional_documents: agreement ? build_additional_documents(agreement) : [],
           tax_breakdown: build_tax_breakdown(settlement),
           monetary_totals: build_monetary_totals(settlement&.at_xpath(MONETARY_TOTAL, NS)),
           payment_instructions: build_payment_instructions(settlement),
@@ -279,6 +281,20 @@ module Zugpferd
           Model::PrecedingInvoice.new(
             number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
             issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26"),
+          )
+        end
+      end
+
+      def build_additional_documents(agreement_node)
+        agreement_node.xpath(ADDITIONAL_DOCUMENT, NS).map do |node|
+          binary = node.at_xpath(ADDITIONAL_DOCUMENT_FIELDS[:content], NS)
+          Model::AdditionalDocument.new(
+            id: text(node, ADDITIONAL_DOCUMENT_FIELDS[:id]),
+            description: text(node, ADDITIONAL_DOCUMENT_FIELDS[:description]),
+            external_uri: text(node, ADDITIONAL_DOCUMENT_FIELDS[:external_uri]),
+            content: (binary.text.unpack1("m") if binary),
+            mime_code: binary&.[]("mimeCode"),
+            filename: binary&.[]("filename"),
           )
         end
       end
