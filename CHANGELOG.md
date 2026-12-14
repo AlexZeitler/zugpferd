@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
 ### Added
 
 - Additional supporting documents (BG-24, `Model::AdditionalDocument`, `BillingDocument#additional_documents`) with reference (BT-122), description (BT-123), external URI (BT-124) and embedded attachment (BT-125, MIME code BT-125-1, filename BT-125-2) in data model, UBL and CII readers/writers. UBL writes `cac:AdditionalDocumentReference` (excluding type codes `50` and `130` on read), CII writes `ram:AdditionalReferencedDocument` with type code `916`. Both readers decode BT-125 strictly as `xsd:base64Binary` and raise `Zugpferd::InvalidValueError` on invalid values
