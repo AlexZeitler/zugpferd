@@ -7,6 +7,7 @@ class CIIReaderTest < Minitest::Test
   include DecimalReadingTests
   include DateReadingTests
   include ChargeIndicatorReadingTests
+  include Base64ReadingTests
 
   SETTLEMENT = "//ram:ApplicableHeaderTradeSettlement"
   TOTALS = "#{SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation"
@@ -47,6 +48,9 @@ class CIIReaderTest < Minitest::Test
 
   CHARGE_INDICATOR_PATH =
     "(#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge)[2]/ram:ChargeIndicator/udt:Indicator"
+
+  ATTACHMENT_PATH =
+    "//ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument/ram:AttachmentBinaryObject"
 
   # BT-110 may be missing in CII, see the tests on MissingTaxTotalError
   REQUIRED_DECIMALS = %w[
@@ -188,6 +192,11 @@ class CIIReaderTest < Minitest::Test
   def read_without_charge_indicator
     xml = Zugpferd::CII::Writer.new.write(invoice_with_every_decimal)
     read(remove_element(xml, CHARGE_INDICATOR_PATH, CII_NS))
+  end
+
+  def read_attachment_with(value)
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_attachment)
+    read(replace_text(xml, ATTACHMENT_PATH, value, CII_NS))
   end
 
   def read_with_child_element(invoice, xpath)

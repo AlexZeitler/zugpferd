@@ -443,7 +443,7 @@ class UBLWriterTest < Minitest::Test
     binary = ref.at_xpath("cac:Attachment/cbc:EmbeddedDocumentBinaryObject", UBL_NS)
     assert_equal "application/pdf", binary["mimeCode"]
     assert_equal "timesheet.pdf", binary["filename"]
-    assert_equal "%PDF-1.4\nhello", binary.text.unpack1("m")
+    assert_equal "%PDF-1.4\nhello", binary.text.unpack1("m0")
   end
 
   def test_writes_additional_document_with_external_uri

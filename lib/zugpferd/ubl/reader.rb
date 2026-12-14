@@ -22,7 +22,8 @@ module Zugpferd
       # @return [Model::BillingDocument]
       # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
-      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, or a charge indicator is not an xsd:boolean
+      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, a charge indicator
+      #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
@@ -287,7 +288,7 @@ module Zugpferd
           id: text(node, ADDITIONAL_DOCUMENT_FIELDS[:id]),
           description: text(node, ADDITIONAL_DOCUMENT_FIELDS[:description]),
           external_uri: text(node, ADDITIONAL_DOCUMENT_FIELDS[:external_uri]),
-          content: (binary.text.unpack1("m") if binary),
+          content: parse_base64(simple_text(binary, "BT-125"), "BT-125"),
           mime_code: binary&.[]("mimeCode"),
           filename: binary&.[]("filename"),
         )

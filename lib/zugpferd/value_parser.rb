@@ -2,8 +2,8 @@ require "bigdecimal"
 require "date"
 
 module Zugpferd
-  # Converts the text of XML elements into decimals, dates and booleans for
-  # the readers.
+  # Converts the text of XML elements into decimals, dates, booleans and
+  # binary data for the readers.
   #
   # The readers get files from third parties. A value that does not match
   # its XML data type raises {InvalidValueError} instead of being guessed.
@@ -104,6 +104,21 @@ module Zugpferd
     #   names a day that does not exist
     def parse_date_102(str, business_term)
       parse_date_with(DATE_102, str, business_term, "date in format 102 (YYYYMMDD)")
+    end
+
+    # Decodes an xsd:base64Binary element strictly. XML whitespace is allowed
+    # inside xsd:base64Binary and stripped before decoding.
+    #
+    # @param str [String, nil] the element text
+    # @param business_term [String] the business term, for the error message
+    # @return [String, nil] decoded binary bytes, or +nil+ if +str+ is +nil+
+    # @raise [InvalidValueError] if +str+ is not valid xsd:base64Binary
+    def parse_base64(str, business_term)
+      return nil if str.nil?
+
+      str.delete(" \t\r\n").unpack1("m0")
+    rescue ArgumentError
+      raise InvalidValueError.new(business_term, str, "base64Binary")
     end
 
     def parse_date_with(pattern, str, business_term, expected)

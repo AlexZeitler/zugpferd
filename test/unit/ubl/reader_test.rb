@@ -6,6 +6,7 @@ class UBLReaderTest < Minitest::Test
   include DecimalReadingTests
   include DateReadingTests
   include ChargeIndicatorReadingTests
+  include Base64ReadingTests
 
   TOTALS = "/ubl:Invoice/cac:LegalMonetaryTotal"
   TAX_SUBTOTAL = "/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal"
@@ -43,6 +44,9 @@ class UBLReaderTest < Minitest::Test
   }.freeze
 
   CHARGE_INDICATOR_PATH = "(/ubl:Invoice/cac:AllowanceCharge)[2]/cbc:ChargeIndicator"
+
+  ATTACHMENT_PATH =
+    "/ubl:Invoice/cac:AdditionalDocumentReference/cac:Attachment/cbc:EmbeddedDocumentBinaryObject"
 
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-110 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
@@ -126,6 +130,11 @@ class UBLReaderTest < Minitest::Test
   def read_without_charge_indicator
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_decimal)
     Zugpferd::UBL::Reader.new.read(remove_element(xml, CHARGE_INDICATOR_PATH, UBL_NS))
+  end
+
+  def read_attachment_with(value)
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_attachment)
+    Zugpferd::UBL::Reader.new.read(replace_text(xml, ATTACHMENT_PATH, value, UBL_NS))
   end
 
   def read_with_child_element(invoice, xpath)
