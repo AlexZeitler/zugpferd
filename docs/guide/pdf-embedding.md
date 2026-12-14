@@ -58,6 +58,22 @@ embedder.embed(
 
 The output is a PDF/A-3 compliant file with the XML attached as `factur-x.xml`.
 
+## In-Memory Embedding
+
+If the PDF exists only in memory, e.g. generated with Prawn and delivered with Rails `send_data`, use `Zugpferd::PDF::InMemoryEmbedder`.
+Its `embed` takes the PDF as a String or an IO and returns the resulting PDF/A-3 as a binary String:
+
+```ruby
+pdf = Prawn::Document.new { text "Rechnung RE-2024-001" }.render
+
+zugferd_pdf = Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: pdf, xml: xml)
+
+send_data zugferd_pdf, filename: "rechnung.pdf", type: "application/pdf"
+```
+
+`version:`, `conformance_level:`, `xml_modified_at:` and the exceptions work as for `Embedder#embed`; `ArgumentError` is also raised when `pdf` is empty or neither a String nor an IO.
+`InMemoryEmbedder` writes no temporary files: it passes the XML and the PDF to Ghostscript on stdin and reads the result from stdout. Ghostscript is still required.
+
 ## Versions and Conformance Levels
 
 The `version` parameter controls which ZUGFeRD/Factur-X version metadata is written:

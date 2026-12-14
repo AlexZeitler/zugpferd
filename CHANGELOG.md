@@ -6,6 +6,8 @@
 
 - Payment service provider identifier (BT-86), such as the BIC, in data model, UBL and CII readers/writers
 - `PDF::Embedder#embed` takes `xml_modified_at:`, a `Time`, for the modification date (`ModDate`) of the embedded XML. Default: the time of embedding
+- `PDF::InMemoryEmbedder#embed(pdf:, xml:, version:, conformance_level:, xml_modified_at:)` embeds XML into a PDF given as a String or IO and returns the PDF/A-3 as a binary String, e.g. for Prawn's `render` and Rails' `send_data`. It writes no temporary files: it passes XML and PDF to Ghostscript on stdin and reads the result from stdout. Ghostscript is still required ([#45](https://github.com/AlexZeitler/zugpferd/issues/45))
+
 
 ### Changed
 

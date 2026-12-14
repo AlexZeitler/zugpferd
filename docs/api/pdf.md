@@ -44,6 +44,43 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | `Zugpferd::PDF::Embedder::EmbedError` | Ghostscript execution failed or `zugferd.ps` / ICC profile missing |
 | `ArgumentError` | Invalid version, conformance level, or input file not found |
 
+## InMemoryEmbedder
+
+Same as `Embedder`, but takes the input PDF in memory and returns the output PDF in memory, e.g. for Prawn's `render` and Rails' `send_data`.
+It writes no temporary files: Ghostscript reads the XML and the PDF from stdin and writes the result to stdout.
+Ghostscript is still required.
+
+```ruby
+require "zugpferd/pdf"
+
+zugferd_pdf = Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: prawn_document.render, xml: xml_string)
+send_data zugferd_pdf, type: "application/pdf"
+```
+
+### `embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now) → String`
+
+Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `pdf` | `String`, `IO` | (required) | PDF content, or an IO that is read (e.g. `File`, `StringIO`) |
+| `xml` | `String` | (required) | XML content to embed (UBL or CII) |
+| `version` | `String` | `"2p1"` | As for `Embedder#embed` |
+| `conformance_level` | `String` | `"EN 16931"` | As for `Embedder#embed` |
+| `xml_modified_at` | `Time` | `Time.now` | As for `Embedder#embed` |
+
+**Returns:** `String` — the PDF/A-3, binary encoded
+
+**Raises:**
+
+| Exception | When |
+|-----------|------|
+| `Zugpferd::PDF::InMemoryEmbedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
+| `Zugpferd::PDF::InMemoryEmbedder::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` / ICC profile missing |
+| `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
+
 ## Constants
 
 ### `Zugpferd::PDF::Embedder::VERSIONS`
