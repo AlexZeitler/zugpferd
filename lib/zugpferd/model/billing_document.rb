@@ -36,6 +36,7 @@ module Zugpferd
       # @return [MonetaryTotals, nil] BG-22 Document totals
       # @return [PaymentInstructions, nil] BG-16 Payment information
       # @return [Array<AllowanceCharge>] BG-20/BG-21 Document-level allowances and charges
+      # @return [Array<AdditionalDocument>] BG-24 Additional supporting documents
       # @return [String, nil] BT-11 Project reference
       # @return [String, nil] BT-12 Contract reference
       # @return [String, nil] BT-14 Sales order reference
@@ -47,6 +48,7 @@ module Zugpferd
                     :customization_id, :profile_id, :note, :seller, :buyer,
                     :line_items, :tax_breakdown, :monetary_totals,
                     :payment_instructions, :allowance_charges, :preceding_invoices,
+                    :additional_documents,
                     :contract_reference, :seller_order_reference, :project_reference,
                     :buyer_accounting_reference
 
@@ -64,6 +66,7 @@ module Zugpferd
         @line_items = []
         @allowance_charges = []
         @preceding_invoices = []
+        @additional_documents = []
         @tax_breakdown = nil
         rest.each { |k, v| public_send(:"#{k}=", v) }
       end

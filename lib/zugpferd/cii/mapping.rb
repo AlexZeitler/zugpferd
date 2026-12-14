@@ -47,6 +47,16 @@ module Zugpferd
         issue_date: "ram:FormattedIssueDateTime/qdt:DateTimeString",
       }.freeze
 
+      # Additional supporting documents (BG-24), relative to the agreement node
+      ADDITIONAL_DOCUMENT_TYPE_CODE = "916"
+      ADDITIONAL_DOCUMENT = "ram:AdditionalReferencedDocument[ram:TypeCode='#{ADDITIONAL_DOCUMENT_TYPE_CODE}']"
+      ADDITIONAL_DOCUMENT_FIELDS = {
+        id:           "ram:IssuerAssignedID",
+        description:  "ram:Name",
+        external_uri: "ram:URIID",
+        content:      "ram:AttachmentBinaryObject",
+      }.freeze
+
       INVOICE_SETTLEMENT = {
         currency_code:  "#{SETTLEMENT}/ram:InvoiceCurrencyCode",
         tax_currency_code: "#{SETTLEMENT}/ram:TaxCurrencyCode",

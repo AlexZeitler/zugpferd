@@ -22,7 +22,8 @@ module Zugpferd
       # @return [Model::BillingDocument]
       # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
-      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, or a charge indicator is not an xsd:boolean
+      #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, a charge indicator
+      #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
       def read(xml_string)
         doc = Nokogiri::XML(xml_string) { |config| config.strict }
@@ -73,6 +74,7 @@ module Zugpferd
           line_items: root.xpath(line_element, @ns).map { |n| build_line_item(n) },
           allowance_charges: root.xpath(ALLOWANCE_CHARGE, @ns).map { |n| build_allowance_charge(n) },
           preceding_invoices: root.xpath(PRECEDING_INVOICE, @ns).map { |n| build_preceding_invoice(n) },
+          additional_documents: root.xpath(ADDITIONAL_DOCUMENT, @ns).map { |n| build_additional_document(n) },
           tax_breakdown: build_tax_breakdown(root.xpath(TAX_TOTAL, @ns), currency_code, tax_currency_code),
           monetary_totals: build_monetary_totals(root.at_xpath(MONETARY_TOTAL, @ns)),
           payment_instructions: build_payment_instructions(root),
@@ -277,6 +279,18 @@ module Zugpferd
         Model::PrecedingInvoice.new(
           number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
           issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26"),
+        )
+      end
+
+      def build_additional_document(node)
+        binary = node.at_xpath(ADDITIONAL_DOCUMENT_FIELDS[:content], @ns)
+        Model::AdditionalDocument.new(
+          id: text(node, ADDITIONAL_DOCUMENT_FIELDS[:id]),
+          description: text(node, ADDITIONAL_DOCUMENT_FIELDS[:description]),
+          external_uri: text(node, ADDITIONAL_DOCUMENT_FIELDS[:external_uri]),
+          content: parse_base64(simple_text(binary, "BT-125"), "BT-125"),
+          mime_code: binary&.[]("mimeCode"),
+          filename: binary&.[]("filename"),
         )
       end
 

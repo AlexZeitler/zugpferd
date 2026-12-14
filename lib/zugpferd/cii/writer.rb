@@ -91,11 +91,28 @@ module Zugpferd
             end
           end
 
+          doc.additional_documents.each { |ad| build_additional_document(xml, ad) }
+
           if doc.project_reference
             xml["ram"].SpecifiedProcuringProject do
               xml["ram"].ID doc.project_reference
               xml["ram"].Name PROJECT_NAME
             end
+          end
+        end
+      end
+
+      def build_additional_document(xml, ad)
+        xml["ram"].AdditionalReferencedDocument do
+          xml["ram"].IssuerAssignedID ad.id
+          xml["ram"].URIID ad.external_uri if ad.external_uri
+          xml["ram"].TypeCode ADDITIONAL_DOCUMENT_TYPE_CODE
+          xml["ram"].Name ad.description if ad.description
+          if ad.content
+            attrs = {}
+            attrs[:mimeCode] = ad.mime_code if ad.mime_code
+            attrs[:filename] = ad.filename if ad.filename
+            xml["ram"].AttachmentBinaryObject([ad.content].pack("m0"), attrs)
           end
         end
       end

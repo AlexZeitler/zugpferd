@@ -729,6 +729,48 @@ class CIIWriterTest < Minitest::Test
     node.at_xpath(xpath, CII_NS)&.text
   end
 
+  def test_writes_additional_documents_in_xsd_order_and_roundtrips
+    invoice = minimal_invoice
+    invoice.contract_reference = "C-1"
+    invoice.project_reference = "PROJ-1"
+    invoice.additional_documents << AdditionalDocument.new(
+      id: "DOC-001",
+      description: "Timesheet",
+      content: "%PDF-1.4\nbinary\x00data".b,
+      mime_code: "application/pdf",
+      filename: "timesheet.pdf"
+    )
+    invoice.additional_documents << AdditionalDocument.new(
+      id: "DOC-002",
+      external_uri: "https://example.com/spec.pdf"
+    )
+
+    xml = Zugpferd::CII::Writer.new.write(invoice)
+    doc = parse_xml(xml)
+    agreement = doc.at_xpath("//ram:ApplicableHeaderTradeAgreement", CII_NS)
+    names = child_names(agreement)
+
+    assert_operator names.index("ContractReferencedDocument"), :<, names.index("AdditionalReferencedDocument")
+    assert_operator names.rindex("AdditionalReferencedDocument"), :<, names.index("SpecifiedProcuringProject")
+
+    refs = agreement.xpath("ram:AdditionalReferencedDocument", CII_NS)
+    assert_equal 2, refs.size
+    assert_equal %w[IssuerAssignedID TypeCode Name AttachmentBinaryObject], child_names(refs[0])
+    assert_equal %w[IssuerAssignedID URIID TypeCode], child_names(refs[1])
+    assert_equal "916", refs[0].at_xpath("ram:TypeCode", CII_NS).text
+
+    read = Zugpferd::CII::Reader.new.read(xml)
+    assert_equal 2, read.additional_documents.size
+    assert_equal "DOC-001", read.additional_documents[0].id
+    assert_equal "Timesheet", read.additional_documents[0].description
+    assert_equal "%PDF-1.4\nbinary\x00data".b, read.additional_documents[0].content
+    assert_equal "application/pdf", read.additional_documents[0].mime_code
+    assert_equal "timesheet.pdf", read.additional_documents[0].filename
+    assert_equal "DOC-002", read.additional_documents[1].id
+    assert_equal "https://example.com/spec.pdf", read.additional_documents[1].external_uri
+    assert_nil read.additional_documents[1].content
+  end
+
   def child_names(node)
     node.element_children.map(&:name)
   end
