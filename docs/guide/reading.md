@@ -27,6 +27,22 @@ doc = Zugpferd::CII::Reader.new.read(xml)
 doc.class  # => Zugpferd::Model::Invoice, Zugpferd::Model::CreditNote, etc.
 ```
 
+## Reading a Document You Parsed Yourself
+
+`read` also accepts a `Nokogiri::XML::Document`. The reader uses it as it is: it neither parses it again nor changes it, so you can parse once with your own options and validate the same document against the XSD before or after reading.
+
+This is what you need for invoices with large embedded attachments (BT-125, `cbc:EmbeddedDocumentBinaryObject` in UBL, `ram:AttachmentBinaryObject` in CII). A String is parsed with the default limits of libxml2, which reject a text node above 10 MB with `Nokogiri::XML::SyntaxError: ... Text node too long, try XML_PARSE_HUGE`. Zugpferd never switches on `HUGE` by itself: lifting these limits for untrusted input is your decision, for example after checking the file size.
+
+```ruby
+options = Nokogiri::XML::ParseOptions.new.strict.nonet
+options.huge if size_checked   # your own decision
+document = Nokogiri::XML(File.read("invoice.xml"), nil, nil, options)
+
+invoice = Zugpferd::UBL::Reader.new.read(document)  # or Zugpferd::CII::Reader
+```
+
+A document without a root element, or an argument that is neither a String nor a `Nokogiri::XML::Document`, raises an `ArgumentError`.
+
 ## Accessing Document Data
 
 After reading, all document types share the same attributes:

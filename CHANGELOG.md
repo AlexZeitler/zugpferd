@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `UBL::Reader#read` and `CII::Reader#read` accept a `Nokogiri::XML::Document` besides a String. The reader uses `document.root` as it is, without parsing again or changing the document, so a caller can parse once with its own options (e.g. `HUGE` for an embedded attachment above 10 MB, which the default limits of libxml2 reject) and validate the same document. A document without a root element and any other argument type raise `ArgumentError`. String input is read as before; the gem does not switch on `HUGE` by itself
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

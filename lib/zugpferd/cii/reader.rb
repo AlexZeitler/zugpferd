@@ -3,6 +3,7 @@ require "date"
 require "bigdecimal"
 require_relative "mapping"
 require_relative "../value_parser"
+require_relative "../xml_input"
 
 module Zugpferd
   module CII
@@ -10,9 +11,14 @@ module Zugpferd
     #
     # @example
     #   doc = Zugpferd::CII::Reader.new.read(File.read("invoice.xml"))
+    #
+    # @example A document parsed with the caller's own options
+    #   document = Nokogiri::XML(File.read("invoice.xml"), nil, nil, parse_options)
+    #   doc = Zugpferd::CII::Reader.new.read(document)
     class Reader
       include Mapping
       include ValueParser
+      include XmlInput
 
       # Raised when BT-110 is missing and the VAT breakdown (BG-23) does not sum to 0.
       class MissingTaxTotalError < Zugpferd::MissingValueError
@@ -28,20 +34,25 @@ module Zugpferd
       # Model class per type code (BT-3), see {Model::DocumentTypes}
       TYPE_CODE_MAP = Model::DocumentTypes::CLASSES
 
-      # Parses a CII CrossIndustryInvoice XML string.
+      # Reads a CII CrossIndustryInvoice.
       #
-      # @param xml_string [String] valid CII D16B XML
+      # A String is parsed strictly with the default limits of libxml2. A
+      # +Nokogiri::XML::Document+ is read as it is, so the caller decides on
+      # the parse options, e.g. +HUGE+ for an embedded attachment above 10 MB.
+      # The document is neither parsed again nor modified.
+      #
+      # @param xml [String, Nokogiri::XML::Document] valid CII D16B XML, or a document parsed from it
       # @return [Model::BillingDocument]
-      # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
+      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is a String that is not well-formed XML
+      # @raise [ArgumentError] if +xml+ is a document without a root element, or neither a String
+      #   nor a +Nokogiri::XML::Document+
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not in format 102, a charge indicator
       #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
-      def read(xml_string)
-        doc = Nokogiri::XML(xml_string) { |config| config.strict }
-        root = doc.root
-        build_invoice(root)
+      def read(xml)
+        build_invoice(root_element(xml))
       end
 
       private
