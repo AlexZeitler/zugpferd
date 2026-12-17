@@ -29,6 +29,7 @@ Reads a CII D16B invoice, given as an XML string or a parsed `Nokogiri::XML::Doc
 - `Zugpferd::CII::Reader::MissingTaxTotalError`, a `Zugpferd::MissingValueError`, if the invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) is empty or does not sum to 0
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not in format 102 (exactly eight digits, `YYYYMMDD`), or if a charge indicator is not an `xsd:boolean`
 - `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing (BT-110 may be missing, see `MissingTaxTotalError`)
+- `Zugpferd::ConflictingValueError` if the net and the gross price of a line carry different base quantities (BT-149) or different unit codes of it (BT-150)
 
 ## Writer
 

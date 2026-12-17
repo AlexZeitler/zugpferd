@@ -121,7 +121,19 @@ end
 
 Missing means that the element is not there. An element that is there but empty, such as `<cbc:PayableAmount/>`, holds a value that is not a decimal and raises `InvalidValueError` with the value `""`.
 
-Both inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII reader is a `MissingValueError` with the business term `BT-110`, so every error the readers raise for a value names its business term.
+CII has a place for the item price base quantity (BT-149) and its unit code (BT-150) at the net and at the gross price of a line, EN 16931 has one value for both. If both prices carry one and the two differ, the CII reader raises a `Zugpferd::ConflictingValueError` instead of picking one. Quantities are compared as decimals, so `1` and `1.0000` are equal:
+
+```ruby
+begin
+  doc = Zugpferd::CII::Reader.new.read(xml)
+rescue Zugpferd::ConflictingValueError => e
+  e.business_term  # => "BT-149"
+  e.values         # => { "the net price" => "500", "the gross price" => "1" }
+  e.message        # => 'BT-149 conflicts: "500" at the net price, "1" at the gross price'
+end
+```
+
+All three inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII reader is a `MissingValueError` with the business term `BT-110`, so every error the readers raise for a value names its business term.
 
 ## Dates
 

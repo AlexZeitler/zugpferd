@@ -5,6 +5,16 @@
 ### Added
 
 - `UBL::Reader#read` and `CII::Reader#read` accept a `Nokogiri::XML::Document`. The reader uses `document.root` as it is, without parsing again or changing the document, so a caller can parse once with its own options (e.g. `HUGE` for an embedded attachment above 10 MB, which the default limits of libxml2 reject) and validate the same document. A document without a root element and an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`) raise `ArgumentError`. Any other input, such as a String or an open file, is handed to Nokogiri and read as before; the gem does not switch on `HUGE` by itself
+- `Zugpferd::ConflictingValueError`, a `Zugpferd::Error`, for one business term that is at two places of the XML with values that contradict each other. It has `business_term` and `values`, the place and raw value of each
+
+### Changed
+
+- CII reader raises `Zugpferd::ConflictingValueError` if the net and the gross price of a line both carry a base quantity and the two differ as decimals (BT-149), or both carry a unit code and the codes differ (BT-150). Before, it read the net price and ignored the gross price. `1` and `1.0000` are equal; a unit code at one price only is no conflict
+- CII reader raises `Zugpferd::InvalidValueError` for an invalid base quantity at the gross price, also next to a valid one at the net price. Before, it did not read the gross price
+
+### Fixed
+
+- CII reader reads the item price base quantity (BT-149) and its unit code (BT-150) at the gross price (`GrossPriceProductTradePrice`) if the net price has none. EN 16931 has one base quantity for both prices, CII a place at each, and the KoSIT test suite uses both. Before, the base quantity stayed empty, so a price per 10 units looked like a price per unit
 
 ## [0.13.0] - 2026-12-14
 
