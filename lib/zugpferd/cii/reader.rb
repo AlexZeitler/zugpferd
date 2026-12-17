@@ -36,16 +36,16 @@ module Zugpferd
 
       # Reads a CII CrossIndustryInvoice.
       #
-      # A String is parsed strictly with the default limits of libxml2. A
-      # +Nokogiri::XML::Document+ is read as it is, so the caller decides on
+      # A +Nokogiri::XML::Document+ is read as it is, so the caller decides on
       # the parse options, e.g. +HUGE+ for an embedded attachment above 10 MB.
-      # The document is neither parsed again nor modified.
+      # The document is neither parsed again nor modified. Any other input,
+      # such as a String or an open file, is handed to Nokogiri and parsed
+      # strictly with the default limits of libxml2.
       #
-      # @param xml [String, Nokogiri::XML::Document] valid CII D16B XML, or a document parsed from it
+      # @param xml [String, IO, Nokogiri::XML::Document] valid CII D16B XML, or a document parsed from it
       # @return [Model::BillingDocument]
-      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is a String that is not well-formed XML
-      # @raise [ArgumentError] if +xml+ is a document without a root element, or neither a String
-      #   nor a +Nokogiri::XML::Document+
+      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+      # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not in format 102, a charge indicator

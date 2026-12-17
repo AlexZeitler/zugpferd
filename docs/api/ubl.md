@@ -19,13 +19,13 @@ invoice = reader.read(nokogiri_document)  # parsed with your own options
 Reads a UBL 2.1 Invoice or Credit Note, given as an XML string or a parsed `Nokogiri::XML::Document`, and returns the appropriate model class. Credit Notes (`<CreditNote>` root element) return a `Zugpferd::Model::CreditNote`. For an `<Invoice>`, the type code decides as in `Zugpferd::Model::DocumentTypes`: `CorrectedInvoice` for 384, `CreditNote` for a credit note code such as 81, `Invoice` for 380 and unknown codes.
 
 **Parameters:**
-- `xml` (`String` or `Nokogiri::XML::Document`) — Valid UBL 2.1 Invoice or Credit Note XML, or a document parsed from it. A String is parsed strictly with the default limits of libxml2. A document is read as it is, without parsing it again or changing it, so you choose the parse options, e.g. `HUGE` for an embedded attachment above 10 MB
+- `xml` (`String`, `IO` or `Nokogiri::XML::Document`) — Valid UBL 2.1 Invoice or Credit Note XML, or a document parsed from it. A document is read as it is, without parsing it again or changing it, so you choose the parse options, e.g. `HUGE` for an embedded attachment above 10 MB. Any other input, such as a String or an open file, is handed to Nokogiri and parsed strictly with the default limits of libxml2
 
 **Returns:** `Zugpferd::Model::Invoice`, `Zugpferd::Model::CreditNote`, or other `BillingDocument` subtype
 
 **Raises:**
-- `Nokogiri::XML::SyntaxError` if `xml` is a String that is not well-formed XML
-- `ArgumentError` if `xml` is a document without a root element, or neither a String nor a `Nokogiri::XML::Document`
+- `Nokogiri::XML::SyntaxError` if `xml` is not a document and is not well-formed XML
+- `ArgumentError` if `xml` is a document without a root element, or an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`)
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not an `xsd:date` (`YYYY-MM-DD`, optionally with a time zone), or if a charge indicator is not an `xsd:boolean`
 - `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing
 

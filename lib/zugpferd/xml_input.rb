@@ -3,26 +3,27 @@ require "nokogiri"
 module Zugpferd
   # Turns the input of a reader into the root element it reads from.
   #
-  # A reader accepts an XML string, which it parses strictly with the default
-  # limits of libxml2, or a +Nokogiri::XML::Document+ that the caller parsed
-  # with its own options. A document is used as it is: it is neither parsed
-  # again nor modified.
+  # A reader accepts a +Nokogiri::XML::Document+ that the caller parsed with
+  # its own options, and uses it as it is: it is neither parsed again nor
+  # modified. Anything else, such as an XML string or an open file, is handed
+  # to Nokogiri and parsed strictly with the default limits of libxml2.
   module XmlInput
     private
 
-    # @param xml [String, Nokogiri::XML::Document] the XML to read
+    # @param xml [String, IO, Nokogiri::XML::Document] the XML to read
     # @return [Nokogiri::XML::Element] the root element
-    # @raise [Nokogiri::XML::SyntaxError] if +xml+ is a String that is not well-formed XML
-    # @raise [ArgumentError] if +xml+ is a document without a root element, or neither
-    #   a String nor a document
+    # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+    # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
     def root_element(xml)
       case xml
-      when String
-        Nokogiri::XML(xml) { |config| config.strict }.root
+      when Nokogiri::HTML4::Document
+        # Also covers Nokogiri::HTML5::Document. The HTML parsers drop the
+        # namespaces, so the reader would find nothing and return an empty model
+        raise ArgumentError, "Expected an XML document, got #{xml.class}"
       when Nokogiri::XML::Document
         xml.root || raise(ArgumentError, "Nokogiri::XML::Document has no root element")
       else
-        raise ArgumentError, "Expected a String or a Nokogiri::XML::Document, got #{xml.class}"
+        Nokogiri::XML(xml) { |config| config.strict }.root
       end
     end
   end

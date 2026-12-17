@@ -83,13 +83,32 @@ module DocumentReadingTests
     assert_includes error.message, "no root element"
   end
 
-  def test_rejects_other_argument_types
+  # The HTML parsers drop the namespaces: the reader would find none of its
+  # elements and return an empty model
+  def test_rejects_html_documents
     xml = File.read(self.class::FIXTURES.first)
-    [nil, 42, Pathname.new(self.class::FIXTURES.first), StringIO.new(xml), Nokogiri::XML(xml).root].each do |input|
-      error = assert_raises(ArgumentError, "#{input.class} was accepted") { new_reader.read(input) }
+    [Nokogiri::HTML4(xml), Nokogiri::HTML5(xml)].each do |document|
+      error = assert_raises(ArgumentError, "#{document.class} was accepted") { new_reader.read(document) }
 
-      assert_includes error.message, input.class.to_s
+      assert_includes error.message, document.class.to_s
     end
+  end
+
+  # Everything but a document goes to Nokogiri, which also reads these
+  def test_reads_files_and_streams_as_it_reads_the_string
+    self.class::FIXTURES.each do |path|
+      xml = File.read(path)
+      expected = new_reader.read(xml)
+
+      File.open(path) { |file| assert_same_model expected, new_reader.read(file), message: "File was read differently" }
+      assert_same_model expected, new_reader.read(StringIO.new(xml)), message: "StringIO was read differently"
+      assert_same_model expected, new_reader.read(Pathname.new(path)), message: "Pathname was read differently"
+    end
+  end
+
+  def test_other_arguments_fail_in_nokogiri_as_before
+    assert_raises(Nokogiri::XML::SyntaxError) { new_reader.read(nil) }
+    assert_raises(Nokogiri::XML::SyntaxError) { new_reader.read(Nokogiri::XML(File.read(self.class::FIXTURES.first)).root) }
   end
 
   private

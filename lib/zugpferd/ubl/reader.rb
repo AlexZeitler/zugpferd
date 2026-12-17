@@ -24,17 +24,17 @@ module Zugpferd
 
       # Reads a UBL 2.1 Invoice or Credit Note.
       #
-      # A String is parsed strictly with the default limits of libxml2. A
-      # +Nokogiri::XML::Document+ is read as it is, so the caller decides on
+      # A +Nokogiri::XML::Document+ is read as it is, so the caller decides on
       # the parse options, e.g. +HUGE+ for an embedded attachment above 10 MB.
-      # The document is neither parsed again nor modified.
+      # The document is neither parsed again nor modified. Any other input,
+      # such as a String or an open file, is handed to Nokogiri and parsed
+      # strictly with the default limits of libxml2.
       #
-      # @param xml [String, Nokogiri::XML::Document] valid UBL 2.1 Invoice or Credit Note XML,
+      # @param xml [String, IO, Nokogiri::XML::Document] valid UBL 2.1 Invoice or Credit Note XML,
       #   or a document parsed from it
       # @return [Model::BillingDocument]
-      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is a String that is not well-formed XML
-      # @raise [ArgumentError] if +xml+ is a document without a root element, or neither a String
-      #   nor a +Nokogiri::XML::Document+
+      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+      # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, a charge indicator
       #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
