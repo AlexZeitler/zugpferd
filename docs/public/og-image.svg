@@ -1,49 +1,15 @@
-<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#1a1a2e"/>
-      <stop offset="100%" style="stop-color:#16213e"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:#4fc3f7"/>
-      <stop offset="100%" style="stop-color:#29b6f6"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Background -->
-  <rect width="1200" height="630" fill="url(#bg)"/>
-
-  <!-- Accent line top -->
-  <rect x="0" y="0" width="1200" height="4" fill="url(#accent)"/>
-
-  <!-- XML bracket decoration left -->
-  <text x="80" y="340" font-family="monospace" font-size="200" fill="#4fc3f7" opacity="0.08">&lt;/&gt;</text>
-
-  <!-- Title -->
-  <text x="600" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="96" font-weight="700" fill="#ffffff" text-anchor="middle" letter-spacing="-2">Zugpferd</text>
-
-  <!-- Subtitle -->
-  <text x="600" y="320" font-family="system-ui, -apple-system, sans-serif" font-size="32" fill="#90caf9" text-anchor="middle">DIN EN 16931 E-Invoicing for Ruby</text>
-
-  <!-- Tags -->
-  <rect x="268" y="380" width="90" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="313" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">UBL 2.1</text>
-
-  <rect x="370" y="380" width="70" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="405" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">CII</text>
-
-  <rect x="452" y="380" width="120" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="512" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">XRechnung</text>
-
-  <rect x="584" y="380" width="110" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="639" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">ZUGFeRD</text>
-
-  <rect x="706" y="380" width="95" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="753" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">PDF/A-3</text>
-
-  <rect x="813" y="380" width="120" height="36" rx="18" fill="#4fc3f7" opacity="0.15"/>
-  <text x="873" y="404" font-family="monospace" font-size="16" fill="#4fc3f7" text-anchor="middle">Validation</text>
-
-  <!-- Footer -->
-  <text x="600" y="560" font-family="monospace" font-size="20" fill="#546e7a" text-anchor="middle">github.com/alexzeitler/zugpferd</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title">
+  <title id="title">Zugpferd — E-invoicing for Ruby</title>
+  <rect width="1280" height="640" fill="#C9283E"/>
+  <g transform="translate(292 320) scale(0.47)"><g xmlns="http://www.w3.org/2000/svg" transform="rotate(9)">
+  <g stroke="#FFFFFF" fill="none" stroke-width="86.4" stroke-linecap="butt" stroke-linejoin="miter"><path d="M -140.0 -130.0 H 75.055534995 L 6.350852961 -11.0 M 140.0 130.0 H -75.055534995 L -6.350852961 11.0" /></g>
+  <path d="M -195 -130 L -137 -186 V -74 Z M 195 130 L 137 186 V 74 Z" fill="#FFFFFF" />
+</g>
+<path xmlns="http://www.w3.org/2000/svg" d="M -387.908815863 -8.122222222 L -375.476540066 -29.655555556 M -366.097805693 -45.900000000 L -353.665529897 -67.433333333 M -344.286795524 -83.677777778 L -331.854519727 -105.211111111 M -322.475785354 -121.455555556 L -310.043509558 -142.988888889 M -300.664775185 -159.233333333 L -288.232499388 -180.766666667 M -278.853765016 -197.011111111 L -266.421489219 -218.544444444 M -257.042754846 -234.788888889 L -244.610479050 -256.322222222 M -235.231744677 -272.566666667 L -222.799468880 -294.100000000 M -213.420734507 -310.344444444 L -200.988458711 -331.877777778 M -186.920357152 -340.000000000 L -162.055805559 -340.000000000 M -143.298336813 -340.000000000 L -118.433785220 -340.000000000 M -99.676316474 -340.000000000 L -74.811764881 -340.000000000 M -56.054296135 -340.000000000 L -31.189744542 -340.000000000 M -12.432275797 -340.000000000 L 12.432275797 -340.000000000 M 31.189744542 -340.000000000 L 56.054296135 -340.000000000 M 74.811764881 -340.000000000 L 99.676316474 -340.000000000 M 118.433785220 -340.000000000 L 143.298336813 -340.000000000 M 162.055805559 -340.000000000 L 186.920357152 -340.000000000 M 200.988458711 -331.877777778 L 213.420734507 -310.344444444 M 222.799468880 -294.100000000 L 235.231744677 -272.566666667 M 244.610479050 -256.322222222 L 257.042754846 -234.788888889 M 266.421489219 -218.544444444 L 278.853765016 -197.011111111 M 288.232499388 -180.766666667 L 300.664775185 -159.233333333 M 310.043509558 -142.988888889 L 322.475785354 -121.455555556 M 331.854519727 -105.211111111 L 344.286795524 -83.677777778 M 353.665529897 -67.433333333 L 366.097805693 -45.900000000 M 375.476540066 -29.655555556 L 387.908815863 -8.122222222 M 387.908815863 8.122222222 L 375.476540066 29.655555556 M 366.097805693 45.900000000 L 353.665529897 67.433333333 M 344.286795524 83.677777778 L 331.854519727 105.211111111 M 322.475785354 121.455555556 L 310.043509558 142.988888889 M 300.664775185 159.233333333 L 288.232499388 180.766666667 M 278.853765016 197.011111111 L 266.421489219 218.544444444 M 257.042754846 234.788888889 L 244.610479050 256.322222222 M 235.231744677 272.566666667 L 222.799468880 294.100000000 M 213.420734507 310.344444444 L 200.988458711 331.877777778 M 186.920357152 340.000000000 L 162.055805559 340.000000000 M 143.298336813 340.000000000 L 118.433785220 340.000000000 M 99.676316474 340.000000000 L 74.811764881 340.000000000 M 56.054296135 340.000000000 L 31.189744542 340.000000000 M 12.432275797 340.000000000 L -12.432275797 340.000000000 M -31.189744542 340.000000000 L -56.054296135 340.000000000 M -74.811764881 340.000000000 L -99.676316474 340.000000000 M -118.433785220 340.000000000 L -143.298336813 340.000000000 M -162.055805559 340.000000000 L -186.920357152 340.000000000 M -200.988458711 331.877777778 L -213.420734507 310.344444444 M -222.799468880 294.100000000 L -235.231744677 272.566666667 M -244.610479050 256.322222222 L -257.042754846 234.788888889 M -266.421489219 218.544444444 L -278.853765016 197.011111111 M -288.232499388 180.766666667 L -300.664775185 159.233333333 M -310.043509558 142.988888889 L -322.475785354 121.455555556 M -331.854519727 105.211111111 L -344.286795524 83.677777778 M -353.665529897 67.433333333 L -366.097805693 45.900000000 M -375.476540066 29.655555556 L -387.908815863 8.122222222" fill="none" stroke="#FFFFFF" stroke-width="14.4" stroke-linecap="butt" />
+</g>
+  <g fill="#FFFFFF" font-family="Inter,DejaVu Sans,sans-serif">
+    <text x="550" y="286" font-size="104" font-weight="750" letter-spacing="-5.5">zugpferd</text>
+    <text x="556" y="360" font-size="41" font-weight="550" letter-spacing="-0.8">E-invoicing for Ruby</text>
+    <text x="558" y="412" font-size="27" font-weight="400" fill="#FFF2F4">ZUGFeRD · XRechnung · EN 16931</text>
+  </g>
 </svg>

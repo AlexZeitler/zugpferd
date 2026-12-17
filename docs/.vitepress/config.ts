@@ -5,7 +5,13 @@ export default defineConfig({
   base: '/zugpferd/',
   // Deploy URL: https://alexzeitler.github.io/zugpferd/
   description: 'Ruby library for reading and writing EN 16931 electronic invoices (UBL 2.1 & UN/CEFACT CII)',
+  head: [
+    ['link', { rel: 'icon', href: '/zugpferd/favicon.ico', sizes: 'any' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/zugpferd/favicon.svg' }]
+  ],
   themeConfig: {
+    logo: '/logo-icon.svg',
+
     nav: [
       { text: 'Home', link: '/' },
       { text: 'Guide', link: '/guide/getting-started' },

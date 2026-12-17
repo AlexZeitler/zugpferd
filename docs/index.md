@@ -6,15 +6,18 @@ head:
       content: https://alexzeitler.github.io/zugpferd/og-image.png
   - - meta
     - property: og:image:width
-      content: '1200'
+      content: '1280'
   - - meta
     - property: og:image:height
-      content: '630'
+      content: '640'
 
 hero:
   name: "Zugpferd"
   text: "XRechnung & ZUGFeRD for Ruby"
   tagline: Read, write and convert e-invoices (e-Rechnung) in UBL 2.1 and UN/CEFACT CII according to EN 16931
+  image:
+    src: /logo.svg
+    alt: Zugpferd
   actions:
     - theme: brand
       text: Getting Started
