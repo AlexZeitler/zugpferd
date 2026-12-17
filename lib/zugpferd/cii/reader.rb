@@ -236,6 +236,7 @@ module Zugpferd
       def build_line_item(node)
         item_node = node.at_xpath(ITEM, NS)
         price_node = node.at_xpath(PRICE, NS)
+        gross_price_node = node.at_xpath(GROSS_PRICE, NS)
         tax_node = node.at_xpath(ITEM_TAX, NS)
         period_node = node.at_xpath(LINE_PERIOD, NS)
         object_node = node.at_xpath(LINE_OBJECT_IDENTIFIER, NS)
@@ -251,7 +252,7 @@ module Zugpferd
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           item: build_item(item_node, tax_node),
-          price: build_price(price_node),
+          price: build_price(price_node, gross_price_node),
         )
       end
 
@@ -267,14 +268,44 @@ module Zugpferd
         )
       end
 
-      def build_price(node)
+      def build_price(node, gross_node)
         return nil unless node
 
         Model::Price.new(
           amount: required_decimal(node, PRICE_FIELDS[:amount], "BT-146"),
-          base_quantity: decimal(node, PRICE_FIELDS[:base_quantity], "BT-149"),
-          base_quantity_unit_code: node.at_xpath(PRICE_FIELDS[:base_quantity_unit_code], NS)&.text,
+          base_quantity: base_quantity(node, gross_node),
+          base_quantity_unit_code: base_quantity_unit_code(node, gross_node),
         )
+      end
+
+      # EN 16931 has one base quantity (BT-149) for the net and the gross
+      # price, CII has a place at each. Reads both, so that an invalid one
+      # is rejected at either place. Two that differ as decimals contradict
+      # each other; no validator reports that outside XRechnung (BR-TMP-3)
+      def base_quantity(net_node, gross_node)
+        xpath = PRICE_FIELDS[:base_quantity]
+        net = decimal(net_node, xpath, "BT-149")
+        gross = decimal(gross_node, xpath, "BT-149")
+        if net && gross && net != gross
+          raise price_conflict("BT-149", text(net_node, xpath), text(gross_node, xpath))
+        end
+
+        net || gross
+      end
+
+      # The unit code (BT-150) of the base quantity, read apart from the
+      # quantity: it may be at one price while the quantity is at both
+      def base_quantity_unit_code(net_node, gross_node)
+        xpath = PRICE_FIELDS[:base_quantity_unit_code]
+        net = text(net_node, xpath)
+        gross = gross_node && text(gross_node, xpath)
+        raise price_conflict("BT-150", net, gross) if net && gross && net != gross
+
+        net || gross
+      end
+
+      def price_conflict(business_term, net, gross)
+        ConflictingValueError.new(business_term, "the net price" => net, "the gross price" => gross)
       end
 
       def build_preceding_invoices(settlement_node)

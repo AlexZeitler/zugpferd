@@ -215,6 +215,10 @@ module Zugpferd
         base_quantity:          "ram:BasisQuantity",
         base_quantity_unit_code: "ram:BasisQuantity/@unitCode",
       }.freeze
+
+      # Gross price; the reader takes only the base quantity (BT-149, BT-150)
+      # from it, with PRICE_FIELDS
+      GROSS_PRICE = "ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice"
     end
   end
 end
