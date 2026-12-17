@@ -1,4 +1,15 @@
-# Zugpferd
+<p align="center">
+  <img src="docs/public/logo-readme.svg" alt="Zugpferd logo" width="186">
+</p>
+
+<h1 align="center">Zugpferd</h1>
+
+<p align="center">ZUGFeRD, XRechnung and EN 16931 e-invoicing for Ruby.</p>
+
+<p align="center">
+  <a href="https://rubygems.org/gems/zugpferd"><img src="https://img.shields.io/badge/Ruby_Gem-C9283E" alt="Ruby Gem"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/MIT_License-2E7D46" alt="MIT License"></a>
+</p>
 
 A Ruby library for reading and writing **XRechnung** and **ZUGFeRD** electronic invoices (e-Rechnung) according to **EN 16931**, supporting both **UBL 2.1** and **UN/CEFACT CII** syntaxes.
 
