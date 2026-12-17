@@ -19,7 +19,7 @@ invoice = reader.read(nokogiri_document)  # parsed with your own options
 Reads a CII D16B invoice, given as an XML string or a parsed `Nokogiri::XML::Document`, and returns the appropriate model class based on the type code (e.g. `CreditNote` for 381, `CorrectedInvoice` for 384). Falls back to `Invoice` for type code 380 and unknown codes.
 
 **Parameters:**
-- `xml` (`String`, `IO` or `Nokogiri::XML::Document`) — Valid CII CrossIndustryInvoice XML, or a document parsed from it. A document is read as it is, without parsing it again or changing it, so you choose the parse options, e.g. `HUGE` for an embedded attachment above 10 MB. Any other input, such as a String or an open file, is handed to Nokogiri and parsed strictly with the default limits of libxml2
+- `xml` (`String`, `IO`, `Pathname` or `Nokogiri::XML::Document`) — Valid CII CrossIndustryInvoice XML, or a document parsed from it. A document is read as it is, without parsing it again or changing it, so you choose the parse options, e.g. `HUGE` for an embedded attachment above 10 MB. Any other input, such as a String, an open file or the `Pathname` of a file, is handed to Nokogiri and parsed strictly with the default limits of libxml2
 
 **Returns:** `Zugpferd::Model::Invoice`, `Zugpferd::Model::CreditNote`, or other `BillingDocument` subtype
 

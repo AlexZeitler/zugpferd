@@ -81,7 +81,7 @@ document = Nokogiri::XML(File.read("invoice.xml"), nil, nil, options)
 invoice = Zugpferd::UBL::Reader.new.read(document)  # or Zugpferd::CII::Reader
 ```
 
-A document without a root element raises an `ArgumentError`, and so does an HTML document (`Nokogiri::HTML`): the HTML parser drops the namespaces, so the reader would find nothing. Any other input is handed to Nokogiri as before, so an open `File` or a `StringIO` is read like a String.
+A document without a root element raises an `ArgumentError`, and so does an HTML document (`Nokogiri::HTML`): the HTML parser drops the namespaces, so the reader would find nothing. Any other input is handed to Nokogiri as before, so an open `File`, a `StringIO` or the `Pathname` of a file is read like a String.
 
 ### Writing a UBL invoice
 

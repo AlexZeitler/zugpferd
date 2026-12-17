@@ -4,7 +4,7 @@
 
 ### Added
 
-- `UBL::Reader#read` and `CII::Reader#read` accept a `Nokogiri::XML::Document`. The reader uses `document.root` as it is, without parsing again or changing the document, so a caller can parse once with its own options (e.g. `HUGE` for an embedded attachment above 10 MB, which the default limits of libxml2 reject) and validate the same document. A document without a root element and an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`) raise `ArgumentError`. Any other input, such as a String or an open file, is handed to Nokogiri and read as before; the gem does not switch on `HUGE` by itself
+- `UBL::Reader#read` and `CII::Reader#read` accept a `Nokogiri::XML::Document`. The reader uses `document.root` as it is, without parsing again or changing the document, so a caller can parse once with its own options (e.g. `HUGE` for an embedded attachment above 10 MB, which the default limits of libxml2 reject) and validate the same document. A document without a root element and an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`) raise `ArgumentError`. Any other input, such as a String, an open file or the `Pathname` of a file, is handed to Nokogiri and read as before; the gem does not switch on `HUGE` by itself
 - `Zugpferd::ConflictingValueError`, a `Zugpferd::Error`, for one business term that is at two places of the XML with values that contradict each other. It has `business_term` and `values`, the place and raw value of each
 
 ### Changed

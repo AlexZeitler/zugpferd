@@ -5,12 +5,13 @@ module Zugpferd
   #
   # A reader accepts a +Nokogiri::XML::Document+ that the caller parsed with
   # its own options, and uses it as it is: it is neither parsed again nor
-  # modified. Anything else, such as an XML string or an open file, is handed
-  # to Nokogiri and parsed strictly with the default limits of libxml2.
+  # modified. Anything else, such as an XML string, an open file or the
+  # +Pathname+ of a file, is handed to Nokogiri and parsed strictly with the
+  # default limits of libxml2.
   module XmlInput
     private
 
-    # @param xml [String, IO, Nokogiri::XML::Document] the XML to read
+    # @param xml [String, IO, Pathname, Nokogiri::XML::Document] the XML to read
     # @return [Nokogiri::XML::Element] the root element
     # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
     # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
