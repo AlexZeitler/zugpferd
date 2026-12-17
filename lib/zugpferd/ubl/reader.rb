@@ -3,6 +3,7 @@ require "date"
 require "bigdecimal"
 require_relative "mapping"
 require_relative "../value_parser"
+require_relative "../xml_input"
 
 module Zugpferd
   module UBL
@@ -12,22 +13,34 @@ module Zugpferd
     #
     # @example
     #   doc = Zugpferd::UBL::Reader.new.read(File.read("invoice.xml"))
+    #
+    # @example A document parsed with the caller's own options
+    #   document = Nokogiri::XML(File.read("invoice.xml"), nil, nil, parse_options)
+    #   doc = Zugpferd::UBL::Reader.new.read(document)
     class Reader
       include Mapping
       include ValueParser
+      include XmlInput
 
-      # Parses a UBL 2.1 Invoice or Credit Note XML string.
+      # Reads a UBL 2.1 Invoice or Credit Note.
       #
-      # @param xml_string [String] valid UBL 2.1 Invoice or Credit Note XML
+      # A +Nokogiri::XML::Document+ is read as it is, so the caller decides on
+      # the parse options, e.g. +HUGE+ for an embedded attachment above 10 MB.
+      # The document is neither parsed again nor modified. Any other input,
+      # such as a String, an open file or the +Pathname+ of a file, is handed
+      # to Nokogiri and parsed strictly with the default limits of libxml2.
+      #
+      # @param xml [String, IO, Pathname, Nokogiri::XML::Document] valid UBL 2.1 Invoice or Credit Note XML,
+      #   or a document parsed from it
       # @return [Model::BillingDocument]
-      # @raise [Nokogiri::XML::SyntaxError] if the XML is malformed
+      # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+      # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, a charge indicator
       #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
-      def read(xml_string)
-        doc = Nokogiri::XML(xml_string) { |config| config.strict }
-        root = doc.root
+      def read(xml)
+        root = root_element(xml)
         @credit_note = root.name == "CreditNote"
         @ns = @credit_note ? CN_NS : NS
         build_invoice(root)

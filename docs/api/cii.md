@@ -11,19 +11,21 @@ Read and write documents in UN/CEFACT Cross-Industry Invoice (CII) format, as us
 ```ruby
 reader = Zugpferd::CII::Reader.new
 invoice = reader.read(xml_string)
+invoice = reader.read(nokogiri_document)  # parsed with your own options
 ```
 
-### `read(xml_string) → BillingDocument`
+### `read(xml) → BillingDocument`
 
-Parses a CII D16B XML string and returns the appropriate model class based on the type code (e.g. `CreditNote` for 381, `CorrectedInvoice` for 384). Falls back to `Invoice` for type code 380 and unknown codes.
+Reads a CII D16B invoice, given as an XML string or a parsed `Nokogiri::XML::Document`, and returns the appropriate model class based on the type code (e.g. `CreditNote` for 381, `CorrectedInvoice` for 384). Falls back to `Invoice` for type code 380 and unknown codes.
 
 **Parameters:**
-- `xml_string` (`String`) — Valid CII CrossIndustryInvoice XML
+- `xml` (`String`, `IO`, `Pathname` or `Nokogiri::XML::Document`) — Valid CII CrossIndustryInvoice XML, or a document parsed from it. A document is read as it is, without parsing it again or changing it, so you choose the parse options, e.g. `HUGE` for an embedded attachment above 10 MB. Any other input, such as a String, an open file or the `Pathname` of a file, is handed to Nokogiri and parsed strictly with the default limits of libxml2
 
 **Returns:** `Zugpferd::Model::Invoice`, `Zugpferd::Model::CreditNote`, or other `BillingDocument` subtype
 
 **Raises:**
-- `Nokogiri::XML::SyntaxError` if the XML is malformed
+- `Nokogiri::XML::SyntaxError` if `xml` is not a document and is not well-formed XML
+- `ArgumentError` if `xml` is a document without a root element, or an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`)
 - `Zugpferd::CII::Reader::MissingTaxTotalError`, a `Zugpferd::MissingValueError`, if the invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) is empty or does not sum to 0
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not in format 102 (exactly eight digits, `YYYYMMDD`), or if a charge indicator is not an `xsd:boolean`
 - `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing (BT-110 may be missing, see `MissingTaxTotalError`)

@@ -7,6 +7,11 @@ class UBLReaderTest < Minitest::Test
   include DateReadingTests
   include ChargeIndicatorReadingTests
   include Base64ReadingTests
+  include ModelComparison
+  include DocumentReadingTests
+
+  FIXTURES = %w[invoice.xml credit-note.xml].map { |f| File.expand_path("../../fixtures/ubl/#{f}", __dir__) }.freeze
+  NAMESPACES = UBL_NS
 
   TOTALS = "/ubl:Invoice/cac:LegalMonetaryTotal"
   TAX_SUBTOTAL = "/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal"
@@ -47,6 +52,8 @@ class UBLReaderTest < Minitest::Test
 
   ATTACHMENT_PATH =
     "/ubl:Invoice/cac:AdditionalDocumentReference/cac:Attachment/cbc:EmbeddedDocumentBinaryObject"
+
+  REQUIRED_AMOUNT_PATH = "#{TOTALS}/cbc:PayableAmount"
 
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-110 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
@@ -115,7 +122,26 @@ class UBLReaderTest < Minitest::Test
     assert_equal "10", error.value
   end
 
+  # The reader keeps the document kind per call; a credit note read first
+  # must not turn the next invoice into one, and the other way round
+  def test_one_reader_reads_documents_of_both_kinds_in_turn
+    invoice_xml, credit_note_xml = FIXTURES.map { |path| File.read(path) }
+    reader = new_reader
+
+    [credit_note_xml, invoice_xml, credit_note_xml].each do |xml|
+      assert_same_model new_reader.read(xml), reader.read(Nokogiri::XML(xml))
+    end
+  end
+
   private
+
+  def new_reader
+    Zugpferd::UBL::Reader.new
+  end
+
+  def new_writer
+    Zugpferd::UBL::Writer.new
+  end
 
   def read_date_with(business_term, value)
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_date)

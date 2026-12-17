@@ -8,6 +8,11 @@ class CIIReaderTest < Minitest::Test
   include DateReadingTests
   include ChargeIndicatorReadingTests
   include Base64ReadingTests
+  include ModelComparison
+  include DocumentReadingTests
+
+  FIXTURES = [File.expand_path("../../fixtures/cii/invoice.xml", __dir__)].freeze
+  NAMESPACES = CII_NS
 
   SETTLEMENT = "//ram:ApplicableHeaderTradeSettlement"
   TOTALS = "#{SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation"
@@ -48,6 +53,8 @@ class CIIReaderTest < Minitest::Test
 
   CHARGE_INDICATOR_PATH =
     "(#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge)[2]/ram:ChargeIndicator/udt:Indicator"
+
+  REQUIRED_AMOUNT_PATH = "#{TOTALS}/ram:DuePayableAmount"
 
   ATTACHMENT_PATH =
     "//ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument/ram:AttachmentBinaryObject"
@@ -167,6 +174,12 @@ class CIIReaderTest < Minitest::Test
 
   def test_raises_when_tax_total_is_missing_and_breakdown_is_empty
     assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice_with)) }
+  end
+
+  def test_raises_missing_tax_total_error_for_a_document
+    document = Nokogiri::XML(without_tax_total(invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "119.00")))
+
+    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(document) }
   end
 
   def test_missing_tax_total_error_is_a_zugpferd_error
@@ -304,7 +317,15 @@ class CIIReaderTest < Minitest::Test
   end
 
   def read(xml)
-    Zugpferd::CII::Reader.new.read(xml)
+    new_reader.read(xml)
+  end
+
+  def new_reader
+    Zugpferd::CII::Reader.new
+  end
+
+  def new_writer
+    Zugpferd::CII::Writer.new
   end
 
   def read_date_with(business_term, value)
