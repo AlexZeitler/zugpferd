@@ -180,11 +180,52 @@ class CIIReaderTest < Minitest::Test
     assert_equal "C62", price.base_quantity_unit_code
   end
 
-  def test_prefers_base_quantity_of_net_price
-    price = read(with_gross_price(net: ["100", "C62"], gross: ["10", "XPP"])).line_items.first.price
+  def test_reads_base_quantity_at_both_prices_when_they_are_equal_as_decimals
+    price = read(with_gross_price(net: ["1", "C62"], gross: ["1.0000", "C62"])).line_items.first.price
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal BigDecimal("1"), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
+  end
+
+  def test_rejects_different_base_quantities_at_the_two_prices
+    error = assert_raises(Zugpferd::ConflictingValueError) do
+      read(with_gross_price(net: ["100", "C62"], gross: ["10", "C62"]))
+    end
+
+    assert_equal "BT-149", error.business_term
+    assert_equal({ "the net price" => "100", "the gross price" => "10" }, error.values)
+    assert_equal 'BT-149 conflicts: "100" at the net price, "10" at the gross price', error.message
+  end
+
+  # Read apart, this line would be 500 XPP, a pair that is at neither price
+  def test_rejects_different_base_quantities_with_a_unit_code_at_one_price_only
+    error = assert_raises(Zugpferd::ConflictingValueError) do
+      read(with_gross_price(net: ["500", nil], gross: ["1", "XPP"]))
+    end
+
+    assert_equal "BT-149", error.business_term
+  end
+
+  def test_rejects_different_unit_codes_at_the_two_prices
+    error = assert_raises(Zugpferd::ConflictingValueError) do
+      read(with_gross_price(net: ["100", "C62"], gross: ["100.0", "XPP"]))
+    end
+
+    assert_equal "BT-150", error.business_term
+    assert_equal({ "the net price" => "C62", "the gross price" => "XPP" }, error.values)
+    assert_equal 'BT-150 conflicts: "C62" at the net price, "XPP" at the gross price', error.message
+  end
+
+  def test_conflicting_value_error_shortens_the_values
+    error = assert_raises(Zugpferd::ConflictingValueError) do
+      read(with_gross_price(net: ["100", "A" * 1_000_000], gross: ["100", "B" * 1_000_000]))
+    end
+
+    assert_operator error.message.length, :<, 200
+  end
+
+  def test_conflicting_value_error_is_a_zugpferd_error
+    assert_operator Zugpferd::ConflictingValueError, :<, Zugpferd::Error
   end
 
   # XRechnung BR-TMP-3 allows the unit code on the gross price only
@@ -226,10 +267,13 @@ class CIIReaderTest < Minitest::Test
     assert_equal "BT-149", error.business_term
   end
 
-  def test_ignores_invalid_base_quantity_of_gross_price_when_net_price_has_one
-    price = read(with_gross_price(net: ["100", "C62"], gross: ["1e3", "C62"])).line_items.first.price
+  def test_rejects_invalid_base_quantity_of_gross_price_despite_valid_net_price
+    error = assert_raises(Zugpferd::InvalidValueError) do
+      read(with_gross_price(net: ["100", "C62"], gross: ["1e3", "C62"]))
+    end
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal "BT-149", error.business_term
+    assert_equal "1e3", error.value
   end
 
   private

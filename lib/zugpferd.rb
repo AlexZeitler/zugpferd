@@ -31,6 +31,28 @@ module Zugpferd
     end
   end
 
+  # Raised when a reader finds one business term at two places of the XML
+  # with values that contradict each other, for example the item price base
+  # quantity (BT-149) of a CII invoice at the net and at the gross price.
+  # Each value on its own is valid.
+  class ConflictingValueError < Error
+    # @return [String] the business term, e.g. "BT-149"
+    attr_reader :business_term
+    # @return [Hash{String => String}] the place of each value, as the
+    #   message names it, and the raw value from the XML
+    attr_reader :values
+
+    # @param business_term [String] the business term, e.g. "BT-149"
+    # @param values [Hash{String => String}] place => raw value from the
+    #   XML, e.g. <tt>{ "the net price" => "500", "the gross price" => "1" }</tt>
+    def initialize(business_term, values)
+      @business_term = business_term
+      @values = values
+      shown = values.map { |place, value| "#{InvalidValueError.shorten(value).inspect} at #{place}" }
+      super("#{business_term} conflicts: #{shown.join(", ")}")
+    end
+  end
+
   # Raised when a reader misses a mandatory value, for example the amount
   # due for payment (BT-115) in a document that has monetary totals.
   class MissingValueError < Error
