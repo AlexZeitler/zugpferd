@@ -8,6 +8,26 @@ class CIIWriterTest < Minitest::Test
   SELLER = "//ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty".freeze
   LINE = "//rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem".freeze
 
+  # XML 1.0 allows no control characters but tab, line feed and carriage
+  # return. A vertical tab and a form feed are line breaks of Word
+  def test_cleans_the_characters_that_xml_does_not_allow
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
+                          note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+    invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
+    xml = Zugpferd::CII::Writer.new.write(invoice)
+    doc = Nokogiri::XML(xml) { |config| config.strict }
+
+    assert_equal "Zeile 1\nZeile 2\nZeile 3 \tä€\u{1F600}", doc.at_xpath("//ram:IncludedNote/ram:Content", CII_NS).text
+    assert_equal "C62", doc.at_xpath("//ram:BilledQuantity/@unitCode", CII_NS).text
+  end
+
+  def test_raises_for_a_text_that_is_no_valid_utf8
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), note: "M\xFCller")
+
+    error = assert_raises(ArgumentError) { Zugpferd::CII::Writer.new.write(invoice) }
+    assert_equal "Cannot write Content: its text is no valid UTF-8", error.message
+  end
+
   def test_writes_cross_industry_invoice_root_with_namespaces
     root = write(minimal_invoice).root
 
