@@ -10,6 +10,7 @@
 ### Fixed
 
 - UBL and CII writers no longer write a number in scientific notation such as `1.0e-05`, which is no `xsd:decimal`. A Float is written with the 15 significant digits it is exact to
+- UBL writer writes a `Time` or `DateTime` given as a date as `YYYY-MM-DD`. Before, e.g. `issue_date: Time.now` came out as `2024-06-15 12:00:00 +0200`, which is no `xsd:date`
 
 ## [0.14.0] - 2026-12-17
 

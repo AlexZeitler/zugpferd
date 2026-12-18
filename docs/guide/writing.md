@@ -136,6 +136,22 @@ xml = Zugpferd::CII::Writer.new.write(document)
 File.write("output_cii.xml", xml)
 ```
 
+## Dates
+
+Pass dates as `Date` objects. A `Time` or `DateTime` is written as its day in its own time zone; the writers convert it to no other zone:
+
+```ruby
+Time.new(2024, 6, 15, 0, 30, 0, "+02:00")  # written as 2024-06-15
+Time.utc(2024, 6, 14, 22, 30, 0)           # the same moment, written as 2024-06-14
+```
+
+So if your timestamps are in UTC, as with the Rails default `Time.zone = "UTC"`, an invoice created shortly after midnight in Berlin gets the previous day. Convert the timestamp to the zone the date is meant in before you pass it:
+
+```ruby
+invoice.issue_date = created_at.in_time_zone("Europe/Berlin").to_date                    # Rails
+invoice.issue_date = TZInfo::Timezone.get("Europe/Berlin").to_local(created_at).to_date  # tzinfo gem
+```
+
 ## Format Conversion
 
 Convert between UBL and CII by reading one format and writing the other:
