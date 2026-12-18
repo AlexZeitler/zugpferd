@@ -261,6 +261,7 @@ payment.account_id = "DE89370400440532013000"
 | `payment_id` | BT-83 | `String` | Payment reference |
 | `account_id` | BT-84 | `String` | IBAN |
 | `account_name` | BT-85 | `String` | Payment account name |
+| `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Written with `account_id` only |
 | `note` | BT-20 | `String` | Payment terms |
 | `card_account_id` | BT-87 | `String` | Payment card number |
 | `card_holder_name` | BT-88 | `String` | Card holder name |

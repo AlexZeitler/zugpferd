@@ -73,6 +73,34 @@ class UBLWriterTest < Minitest::Test
     assert_equal "201/113/40209", read.seller.tax_registration_identifier
   end
 
+  def test_writes_payment_service_provider_identifier_in_the_account
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.account_id = "DE89370400440532013000"
+    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    account = write(invoice).at_xpath("/ubl:Invoice/cac:PaymentMeans/cac:PayeeFinancialAccount", UBL_NS)
+
+    assert_equal %w[ID Name FinancialInstitutionBranch], account.element_children.map(&:name)
+    assert_equal "COBADEFFXXX", xpath_text(account, "cac:FinancialInstitutionBranch/cbc:ID")
+  end
+
+  def test_omits_payment_service_provider_identifier_without_an_account
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+
+    assert_empty write(invoice).xpath("//cac:FinancialInstitutionBranch", UBL_NS)
+  end
+
+  def test_payment_service_provider_identifier_survives_roundtrip
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.account_id = "DE89370400440532013000"
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
+
+    assert_equal "DE89370400440532013000", payment.account_id
+    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+  end
+
   def test_payment_account_name_survives_roundtrip
     invoice = invoice_with_due_date
     invoice.payment_instructions.account_id = "DE89370400440532013000"

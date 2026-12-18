@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Payment service provider identifier (BT-86), such as the BIC, in data model, UBL and CII readers/writers
+
 ### Changed
 
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`

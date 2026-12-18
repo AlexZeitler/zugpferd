@@ -7,6 +7,8 @@ module Zugpferd
       # @return [String, nil] BT-83 Remittance information
       # @return [String, nil] BT-84 Payment account identifier (IBAN)
       # @return [String, nil] BT-85 Payment account name
+      # @return [String, nil] BT-86 Payment service provider identifier, such
+      #   as the BIC. Written with the payment account (BT-84) only
       # @return [String, nil] BT-20 Payment terms
       # @return [String, nil] BT-87 Payment card primary account number
       # @return [String, nil] BT-88 Payment card holder name
@@ -14,7 +16,8 @@ module Zugpferd
       # @return [String, nil] BT-89 Mandate reference identifier
       # @return [String, nil] BT-90 Bank assigned creditor identifier
       # @return [String, nil] BT-91 Debited account identifier
-      attr_accessor :payment_means_code, :payment_id, :account_id, :account_name, :note,
+      attr_accessor :payment_means_code, :payment_id, :account_id, :account_name,
+                    :payment_service_provider_id, :note,
                     :card_account_id, :card_holder_name, :card_network_id,
                     :mandate_reference, :creditor_reference_id,
                     :debited_account_id

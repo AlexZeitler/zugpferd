@@ -473,6 +473,32 @@ class CIIWriterTest < Minitest::Test
     assert_equal "DE89370400440532013000", text(means, "ram:PayeePartyCreditorFinancialAccount/ram:IBANID")
   end
 
+  def test_writes_payment_service_provider_identifier_after_the_account
+    invoice = full_invoice
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    means = write(invoice).at_xpath("#{SETTLEMENT}/ram:SpecifiedTradeSettlementPaymentMeans", CII_NS)
+
+    assert_equal %w[PayeePartyCreditorFinancialAccount PayeeSpecifiedCreditorFinancialInstitution], child_names(means).last(2)
+    assert_equal "COBADEFFXXX", text(means, "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID")
+  end
+
+  def test_omits_payment_service_provider_identifier_without_an_account
+    invoice = full_invoice
+    invoice.payment_instructions.account_id = nil
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+
+    assert_empty write(invoice).xpath("//ram:PayeeSpecifiedCreditorFinancialInstitution", CII_NS)
+  end
+
+  def test_payment_service_provider_identifier_survives_roundtrip
+    invoice = full_invoice
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    payment = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
+
+    assert_equal "DE89370400440532013000", payment.account_id
+    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+  end
+
   def test_payment_account_name_survives_roundtrip
     invoice = full_invoice
     invoice.payment_instructions.account_name = "Seller Clearing"

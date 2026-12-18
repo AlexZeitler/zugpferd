@@ -289,6 +289,23 @@ class CIIReaderTest < Minitest::Test
     assert_equal "1e3", error.value
   end
 
+  # Read from the fixtures, not from what the writer wrote
+  def test_reads_payment_service_provider_identifier
+    self.class::FIXTURES.each do |path|
+      payment = new_reader.read(File.read(path)).payment_instructions
+
+      assert_equal "COBADEFFXXX", payment.payment_service_provider_id, File.basename(path)
+    end
+  end
+
+  def test_reads_no_payment_service_provider_identifier_when_there_is_none
+    self.class::FIXTURES.each do |path|
+      xml = remove_element(File.read(path), "//ram:PayeeSpecifiedCreditorFinancialInstitution", NAMESPACES)
+
+      assert_nil new_reader.read(xml).payment_instructions.payment_service_provider_id, File.basename(path)
+    end
+  end
+
   private
 
   # Writes the sample invoice with a gross price before the net price of the
