@@ -45,8 +45,8 @@ module Zugpferd
         xml["cbc"].CustomizationID doc.customization_id if doc.customization_id
         xml["cbc"].ProfileID doc.profile_id if doc.profile_id
         xml["cbc"].ID doc.number
-        xml["cbc"].IssueDate doc.issue_date.to_s
-        xml["cbc"].DueDate doc.due_date.to_s if doc.due_date && !@credit_note
+        xml["cbc"].IssueDate format_date(doc.issue_date)
+        xml["cbc"].DueDate format_date(doc.due_date) if doc.due_date && !@credit_note
         if @credit_note
           xml["cbc"].CreditNoteTypeCode doc.type_code
         else
@@ -81,6 +81,11 @@ module Zugpferd
         build_tax_currency_total(xml, doc) if doc.tax_currency_code && doc.tax_breakdown&.tax_amount_in_tax_currency
         build_monetary_total(xml, doc.monetary_totals, doc.currency_code) if doc.monetary_totals
         doc.line_items.each { |li| build_line(xml, li, doc.currency_code) }
+      end
+
+      # xsd:date. A Time, as from a timestamp column, is written as its day
+      def format_date(date)
+        date.respond_to?(:strftime) ? date.strftime("%Y-%m-%d") : date.to_s
       end
 
       def build_supplier(xml, party, payment_instructions = nil)
@@ -186,8 +191,8 @@ module Zugpferd
 
       def build_invoice_period(xml, doc)
         xml["cac"].InvoicePeriod do
-          xml["cbc"].StartDate doc.invoicing_period_start_date.to_s if doc.invoicing_period_start_date
-          xml["cbc"].EndDate doc.invoicing_period_end_date.to_s if doc.invoicing_period_end_date
+          xml["cbc"].StartDate format_date(doc.invoicing_period_start_date) if doc.invoicing_period_start_date
+          xml["cbc"].EndDate format_date(doc.invoicing_period_end_date) if doc.invoicing_period_end_date
         end
       end
 
@@ -237,14 +242,14 @@ module Zugpferd
         xml["cac"].BillingReference do
           xml["cac"].InvoiceDocumentReference do
             xml["cbc"].ID preceding.number
-            xml["cbc"].IssueDate preceding.issue_date.to_s if preceding.issue_date
+            xml["cbc"].IssueDate format_date(preceding.issue_date) if preceding.issue_date
           end
         end
       end
 
       def build_delivery(xml, doc)
         xml["cac"].Delivery do
-          xml["cbc"].ActualDeliveryDate doc.delivery_date.to_s if doc.delivery_date
+          xml["cbc"].ActualDeliveryDate format_date(doc.delivery_date) if doc.delivery_date
           if doc.deliver_to_address
             xml["cac"].DeliveryLocation do
               xml["cac"].Address do
@@ -259,7 +264,7 @@ module Zugpferd
       def build_payment_means(xml, payment, due_date = nil)
         xml["cac"].PaymentMeans do
           xml["cbc"].PaymentMeansCode payment.payment_means_code
-          xml["cbc"].PaymentDueDate due_date.to_s if @credit_note && due_date
+          xml["cbc"].PaymentDueDate format_date(due_date) if @credit_note && due_date
           xml["cbc"].PaymentID payment.payment_id if payment.payment_id
           if payment.card_account_id
             xml["cac"].CardAccount do
@@ -399,8 +404,8 @@ module Zugpferd
 
       def build_line_period(xml, line)
         xml["cac"].InvoicePeriod do
-          xml["cbc"].StartDate line.period_start_date.to_s if line.period_start_date
-          xml["cbc"].EndDate line.period_end_date.to_s if line.period_end_date
+          xml["cbc"].StartDate format_date(line.period_start_date) if line.period_start_date
+          xml["cbc"].EndDate format_date(line.period_end_date) if line.period_end_date
         end
       end
 

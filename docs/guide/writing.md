@@ -142,6 +142,22 @@ The models convert every amount, price, quantity and percentage to a `BigDecimal
 
 A Float is taken with its first 15 significant digits, the ones it is exact to, so `0.1 + 0.2` becomes `0.3`. A Float that needs more is rounded to them without an error: `99999999999999.99` becomes `100000000000000`. Pass such a number as a String or a `BigDecimal`, of which every digit is kept.
 
+## Dates
+
+Pass dates as `Date` objects. A `Time` or `DateTime` is written as its day in its own time zone; the writers convert it to no other zone:
+
+```ruby
+Time.new(2024, 6, 15, 0, 30, 0, "+02:00")  # written as 2024-06-15
+Time.utc(2024, 6, 14, 22, 30, 0)           # the same moment, written as 2024-06-14
+```
+
+So if your timestamps are in UTC, as with the Rails default `Time.zone = "UTC"`, an invoice created shortly after midnight in Berlin gets the previous day. Convert the timestamp to the zone the date is meant in before you pass it:
+
+```ruby
+invoice.issue_date = created_at.in_time_zone("Europe/Berlin").to_date                    # Rails
+invoice.issue_date = TZInfo::Timezone.get("Europe/Berlin").to_local(created_at).to_date  # tzinfo gem
+```
+
 ## Format Conversion
 
 Convert between UBL and CII by reading one format and writing the other:

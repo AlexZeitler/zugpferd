@@ -22,6 +22,7 @@
 - UBL and CII writers no longer write a number in scientific notation such as `1.0e-05`, which is no `xsd:decimal`. A Float is written with the 15 significant digits it is exact to
 - UBL and CII writers write texts and attributes that hold a character XML does not allow. A vertical tab and a form feed, the line and page break of Word, are written as a line feed; every other such character is removed, e.g. a null byte. Before, the output was not well-formed, and a null byte raised `ArgumentError: string contains null byte`
 - UBL and CII writers name the element in the `ArgumentError` for a text that is no valid UTF-8, e.g. `Cannot write Note: its text is no valid UTF-8`. Before, the message was `invalid byte sequence in UTF-8`
+- UBL writer writes a `Time` or `DateTime` given as a date as `YYYY-MM-DD`. Before, e.g. `issue_date: Time.now` came out as `2024-06-15 12:00:00 +0200`, which is no `xsd:date`
 
 ## [0.14.0] - 2026-12-17
 
