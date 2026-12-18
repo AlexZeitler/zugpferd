@@ -34,6 +34,7 @@ module Zugpferd
       # @return [String, nil] BT-24 Specification identifier
       # @return [String, nil] BT-23 Business process type
       # @return [String, nil] BT-22 Invoice note
+      # @return [String, nil] BT-20 Payment terms
       # @return [TradeParty, nil] BG-4 Seller party
       # @return [TradeParty, nil] BG-7 Buyer party
       # @return [Array<LineItem>] BG-25 Invoice lines
@@ -49,7 +50,7 @@ module Zugpferd
       attr_accessor :number, :type_code,
                     :currency_code, :tax_currency_code, :deliver_to_address,
                     :buyer_reference, :purchase_order_reference,
-                    :customization_id, :profile_id, :note, :seller, :buyer,
+                    :customization_id, :profile_id, :note, :payment_terms, :seller, :buyer,
                     :tax_breakdown, :monetary_totals, :payment_instructions,
                     :contract_reference, :seller_order_reference, :project_reference,
                     :buyer_accounting_reference

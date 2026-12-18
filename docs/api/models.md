@@ -51,6 +51,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `customization_id` | BT-24 | `String` | Specification identifier |
 | `profile_id` | BT-23 | `String` | Business process type |
 | `note` | BT-22 | `String` | Invoice note |
+| `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |
 | `seller` | BG-4 | `TradeParty` | Seller party |
 | `buyer` | BG-7 | `TradeParty` | Buyer party |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
@@ -289,7 +290,6 @@ payment.account_id = "DE89370400440532013000"
 | `account_id` | BT-84 | `String` | IBAN, or any other account. The CII writer writes what has the form of an IBAN as `ram:IBANID`, anything else as `ram:ProprietaryID` |
 | `account_name` | BT-85 | `String` | Payment account name. Needs `account_id`, the writers raise without it |
 | `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Needs `account_id`, the writers raise without it |
-| `note` | BT-20 | `String` | Payment terms |
 | `card_account_id` | BT-87 | `String` | Payment card number |
 | `card_holder_name` | BT-88 | `String` | Card holder name |
 | `card_network_id` | — | `String` | Card network (UBL only) |
