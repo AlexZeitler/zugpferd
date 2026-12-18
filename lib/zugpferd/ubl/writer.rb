@@ -1,6 +1,7 @@
 require "nokogiri"
 require_relative "mapping"
 require_relative "../value_formatter"
+require_relative "../sanitizing_document"
 
 module Zugpferd
   module UBL
@@ -20,7 +21,7 @@ module Zugpferd
       # @return [String] UTF-8 encoded XML string
       def write(document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
-        builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
+        builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
           if @credit_note
             xml.CreditNote(xmlns: CN_NS["cn"],
                            "xmlns:cac" => CN_NS["cac"],

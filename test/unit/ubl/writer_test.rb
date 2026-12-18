@@ -4,6 +4,26 @@ class UBLWriterTest < Minitest::Test
   include XmlHelper
   include Zugpferd::Model
 
+  # XML 1.0 allows no control characters but tab, line feed and carriage
+  # return. A vertical tab and a form feed are line breaks of Word
+  def test_cleans_the_characters_that_xml_does_not_allow
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
+                          note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+    invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
+    xml = Zugpferd::UBL::Writer.new.write(invoice)
+    doc = Nokogiri::XML(xml) { |config| config.strict }
+
+    assert_equal "Zeile 1\nZeile 2\nZeile 3 \tä€\u{1F600}", doc.at_xpath("/ubl:Invoice/cbc:Note", UBL_NS).text
+    assert_equal "C62", doc.at_xpath("//cbc:InvoicedQuantity/@unitCode", UBL_NS).text
+  end
+
+  def test_raises_for_a_text_that_is_no_valid_utf8
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), note: "M\xFCller")
+
+    error = assert_raises(ArgumentError) { Zugpferd::UBL::Writer.new.write(invoice) }
+    assert_equal "Cannot write Note: its text is no valid UTF-8", error.message
+  end
+
   def test_writes_seller_tax_registration_identifier
     doc = write(invoice_with_seller_tax_ids)
     schemes = doc.xpath("/ubl:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme", UBL_NS)

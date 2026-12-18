@@ -1,6 +1,7 @@
 require "nokogiri"
 require_relative "mapping"
 require_relative "../value_formatter"
+require_relative "../sanitizing_document"
 
 module Zugpferd
   module CII
@@ -17,7 +18,7 @@ module Zugpferd
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
       def write(document)
-        builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
+        builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
           xml["rsm"].CrossIndustryInvoice(
             "xmlns:rsm" => NS["rsm"],
             "xmlns:ram" => NS["ram"],
