@@ -24,6 +24,33 @@ class UBLWriterTest < Minitest::Test
     assert_equal "Cannot write Note: its text is no valid UTF-8", error.message
   end
 
+  def test_writes_a_time_as_its_day
+    time = Time.new(2024, 6, 15, 23, 30, 0, "+02:00")
+    invoice = Invoice.new(number: "RE-1", issue_date: time, due_date: time, delivery_date: time.to_datetime,
+                          invoicing_period_start_date: time, invoicing_period_end_date: time)
+    invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0", issue_date: time)
+    invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 10,
+                                       period_start_date: time, period_end_date: time)
+    dates = write(invoice).xpath("//*[contains(local-name(), 'Date')][not(*)]").map(&:text)
+
+    assert_equal 8, dates.size
+    assert_equal ["2024-06-15"], dates.uniq
+  end
+
+  def test_writes_a_time_as_payment_due_date_of_a_credit_note
+    credit_note = CreditNote.new(number: "GS-1", issue_date: Date.new(2024, 6, 15), due_date: Time.new(2024, 7, 1, 8, 0, 0, "+02:00"))
+    credit_note.payment_instructions = PaymentInstructions.new(payment_means_code: "58")
+    doc = parse_xml(Zugpferd::UBL::Writer.new.write(credit_note))
+
+    assert_equal "2024-07-01", doc.at_xpath("//cbc:PaymentDueDate", "cbc" => UBL_NS["cbc"]).text
+  end
+
+  def test_writes_a_date_given_as_string_as_it_is
+    invoice = Invoice.new(number: "RE-1", issue_date: "2024-06-15")
+
+    assert_equal "2024-06-15", xpath_text(write(invoice), "/ubl:Invoice/cbc:IssueDate")
+  end
+
   def test_writes_seller_tax_registration_identifier
     doc = write(invoice_with_seller_tax_ids)
     schemes = doc.xpath("/ubl:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme", UBL_NS)
