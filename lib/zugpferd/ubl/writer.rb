@@ -271,6 +271,11 @@ module Zugpferd
             xml["cac"].PayeeFinancialAccount do
               xml["cbc"].ID payment.account_id
               xml["cbc"].Name payment.account_name if payment.account_name
+              if payment.payment_service_provider_id
+                xml["cac"].FinancialInstitutionBranch do
+                  xml["cbc"].ID payment.payment_service_provider_id
+                end
+              end
             end
           end
           if payment.mandate_reference

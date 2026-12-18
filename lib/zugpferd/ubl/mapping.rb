@@ -122,6 +122,7 @@ module Zugpferd
         payment_id:         "cbc:PaymentID",
         account_id:         "cac:PayeeFinancialAccount/cbc:ID",
         account_name:       "cac:PayeeFinancialAccount/cbc:Name",
+        payment_service_provider_id: "cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID",
         card_account_id:    "cac:CardAccount/cbc:PrimaryAccountNumberID",
         card_network_id:    "cac:CardAccount/cbc:NetworkID",
         card_holder_name:   "cac:CardAccount/cbc:HolderName",
