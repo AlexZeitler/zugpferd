@@ -118,6 +118,24 @@ class PdfEmbeddingTest < Minitest::Test
     end
   end
 
+  def test_embed_with_verify_passes_for_every_version
+    Dir.mktmpdir do |dir|
+      base_pdf = create_base_pdf(dir)
+      xml = Zugpferd::CII::Writer.new.write(build_sample_invoice)
+
+      [["2p1", "EN 16931"], ["2p1", "XRECHNUNG"], ["2p0", "EN 16931"], ["1p0", "BASIC"], ["rc", "EN 16931"]].each do |version, level|
+        output_pdf = File.join(dir, "verified_#{version}_#{level.tr(" ", "_")}.pdf")
+
+        result = Zugpferd::PDF::Embedder.new.embed(
+          pdf_path: base_pdf, xml: xml, output_path: output_pdf,
+          version: version, conformance_level: level, verify: true
+        )
+
+        assert_equal output_pdf, result
+      end
+    end
+  end
+
   def test_embed_with_testsuite_fixture
     fixture = testsuite_cii_fixtures.first
     skip "No CII fixtures found" unless fixture

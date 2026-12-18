@@ -19,7 +19,7 @@ embedder.embed(
 )
 ```
 
-### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931") → String`
+### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", verify: false) → String`
 
 Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 
@@ -32,6 +32,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | `output_path` | `String` | (required) | Path for the output PDF/A-3 file |
 | `version` | `String` | `"2p1"` | ZUGFeRD version: `"2p1"`, `"2p0"`, `"1p0"`, `"rc"` |
 | `conformance_level` | `String` | `"EN 16931"` | Profile level (version-dependent). Must match the invoice's CIUS — use `"XRECHNUNG"` for XRechnung invoices. |
+| `verify` | `Boolean` | `false` | Read the XML back out of the output PDF and compare it with `xml`, byte for byte. Needs the `pdf-reader` gem, as the Extractor does |
 
 **Returns:** `String` — the `output_path`
 
@@ -41,6 +42,8 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 |-----------|------|
 | `Zugpferd::PDF::Embedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
 | `Zugpferd::PDF::Embedder::EmbedError` | Ghostscript execution failed or `zugferd.ps` / ICC profile missing |
+| `Zugpferd::PDF::Embedder::NotEmbedded` | With `verify: true`: the output PDF holds no invoice XML, or another one |
+| `Zugpferd::PDF::Extractor::PdfReaderNotFound` | With `verify: true`: the `pdf-reader` gem is not installed |
 | `ArgumentError` | Invalid version, conformance level, or input file not found |
 
 ## Constants
@@ -70,6 +73,10 @@ Inherits from `Zugpferd::Error`. Raised when the `gs` binary cannot be found in 
 ### `Zugpferd::PDF::Embedder::EmbedError`
 
 Inherits from `Zugpferd::Error`. Raised when Ghostscript returns a non-zero exit code, or when required vendor files (`zugferd.ps`, `default_rgb.icc`) are missing.
+
+### `Zugpferd::PDF::Embedder::NotEmbedded`
+
+Inherits from `EmbedError`. Raised with `verify: true` when the output PDF does not hold the XML that was to be embedded. The output PDF is kept.
 
 ## Extractor
 

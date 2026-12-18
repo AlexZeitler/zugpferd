@@ -106,6 +106,16 @@ module Zugpferd
         Result.new(xml: xml, filename: filename, syntax: detect_syntax(xml))
       end
 
+      # @api private
+      # @raise [PdfReaderNotFound] if the pdf-reader gem is not installed
+      def load_pdf_reader!
+        require "pdf/reader"
+      rescue LoadError
+        raise PdfReaderNotFound,
+          "Zugpferd::PDF::Extractor needs the pdf-reader gem. Add this line to your Gemfile:\n\n" \
+          "  gem \"pdf-reader\", \"~> 2.16\""
+      end
+
       private
 
       # Kept apart from #extract: the rescue clause names pdf-reader
@@ -114,14 +124,6 @@ module Zugpferd
         Document.new(::PDF::Reader::ObjectHash.new(pdf_path), @max_xml_bytes, @max_name_tree_depth).invoice
       rescue ::PDF::Reader::MalformedPDFError, ::PDF::Reader::UnsupportedFeatureError => e
         raise ExtractError, "Cannot read #{pdf_path}: #{e.message}"
-      end
-
-      def load_pdf_reader!
-        require "pdf/reader"
-      rescue LoadError
-        raise PdfReaderNotFound,
-          "Zugpferd::PDF::Extractor needs the pdf-reader gem. Add this line to your Gemfile:\n\n" \
-          "  gem \"pdf-reader\", \"~> 2.16\""
       end
 
       def detect_syntax(xml)
