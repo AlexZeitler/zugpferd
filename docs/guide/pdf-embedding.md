@@ -101,6 +101,15 @@ embedder.embed(
 )
 ```
 
+## Modification Date of the XML
+
+The embedded file carries the date of its last modification (`ModDate`), as the Factur-X specification asks for in chapter 6.2. `embed` writes the time of embedding. To write the date of the invoice data instead, e.g. so that two runs give the same date, pass it:
+
+```ruby
+embedder.embed(pdf_path: "rechnung.pdf", xml: xml, output_path: "rechnung_zugferd.pdf",
+               xml_modified_at: invoice_created_at)
+```
+
 ## Error Handling
 
 ```ruby

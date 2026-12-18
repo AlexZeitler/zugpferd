@@ -19,7 +19,7 @@ embedder.embed(
 )
 ```
 
-### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931") → String`
+### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now) → String`
 
 Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 
@@ -32,6 +32,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | `output_path` | `String` | (required) | Path for the output PDF/A-3 file |
 | `version` | `String` | `"2p1"` | ZUGFeRD version: `"2p1"`, `"2p0"`, `"1p0"`, `"rc"` |
 | `conformance_level` | `String` | `"EN 16931"` | Profile level (version-dependent). Must match the invoice's CIUS — use `"XRECHNUNG"` for XRechnung invoices. |
+| `xml_modified_at` | `Time` | `Time.now` | When the XML was last modified. Written as `ModDate` of the embedded file |
 
 **Returns:** `String` — the `output_path`
 

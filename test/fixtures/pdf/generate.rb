@@ -26,7 +26,7 @@ Dir.mktmpdir do |tmp|
   FIXTURES.each do |name, (xml, version, level)|
     Zugpferd::PDF::Embedder.new.embed(
       pdf_path: base, xml: xml, output_path: File.join(dir, name),
-      version: version, conformance_level: level
+      version: version, conformance_level: level, xml_modified_at: Time.utc(2026, 1, 1)
     )
     puts "#{name}: #{File.size(File.join(dir, name))} bytes"
   end

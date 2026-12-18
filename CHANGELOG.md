@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `PDF::Embedder#embed` takes `xml_modified_at:`, a `Time`, for the modification date (`ModDate`) of the embedded XML. Default: the time of embedding
+
 ### Changed
 
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`
@@ -10,6 +14,7 @@
 ### Fixed
 
 - UBL and CII writers no longer write a number in scientific notation such as `1.0e-05`, which is no `xsd:decimal`. A Float is written with the 15 significant digits it is exact to
+- `PDF::Embedder#embed` writes a real modification date (`ModDate`) for the embedded XML. Before, every PDF said `D:20130121081433+01'00'`
 
 ## [0.14.0] - 2026-12-17
 
