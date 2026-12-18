@@ -52,6 +52,28 @@ class EmbedderTest < Minitest::Test
     end
   end
 
+  def test_raises_on_a_modification_date_that_is_no_time
+    Tempfile.create(["test", ".pdf"]) do |f|
+      [nil, Date.new(2024, 6, 15), "2024-06-15"].each do |xml_modified_at|
+        err = assert_raises(ArgumentError) do
+          @embedder.embed(pdf_path: f.path, xml: "<xml/>", output_path: "/tmp/out.pdf", xml_modified_at: xml_modified_at)
+        end
+        assert_match(/xml_modified_at must be a Time/, err.message)
+      end
+    end
+  end
+
+  def test_formats_a_time_as_pdf_date
+    {
+      Time.new(2024, 6, 15, 12, 30, 45, "+02:00") => "D:20240615123045+02'00'",
+      Time.new(2024, 1, 5, 8, 7, 9, "-03:30") => "D:20240105080709-03'30'",
+      Time.new(2024, 1, 1, 0, 0, 0, "-00:30") => "D:20240101000000-00'30'",
+      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'",
+    }.each do |time, pdf_date|
+      assert_equal pdf_date, @embedder.send(:pdf_date, time)
+    end
+  end
+
   def test_valid_conformance_levels_for_2p1
     expected = ["MINIMUM", "BASIC WL", "BASIC", "EN 16931", "EXTENDED", "XRECHNUNG"]
     assert_equal expected, Zugpferd::PDF::Embedder::CONFORMANCE_LEVELS["2p1"]

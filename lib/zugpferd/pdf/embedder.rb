@@ -20,14 +20,16 @@ module Zugpferd
       # @param output_path [String] Pfad zur Ausgabe-PDF
       # @param version [String] "2p1" (default), "2p0", "1p0", "rc"
       # @param conformance_level [String] "EN 16931" (default), "BASIC", etc.
+      # @param xml_modified_at [Time] when the XML was last modified, for the
+      #   ModDate of the embedded file. Default: now
       # @return [String] Pfad zur erzeugten PDF-Datei
-      def embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931")
-        validate_params!(pdf_path, version, conformance_level)
+      def embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now)
+        validate_params!(pdf_path, version, conformance_level, xml_modified_at)
         ensure_ghostscript!
 
         xml_file = write_xml_tempfile(xml)
         begin
-          run_ghostscript(pdf_path, xml_file.path, output_path, version, conformance_level)
+          run_ghostscript(pdf_path, xml_file.path, output_path, version, conformance_level, xml_modified_at)
         ensure
           xml_file.close!
         end
@@ -37,8 +39,9 @@ module Zugpferd
 
       private
 
-      def validate_params!(pdf_path, version, conformance_level)
+      def validate_params!(pdf_path, version, conformance_level, xml_modified_at)
         raise ArgumentError, "PDF file not found: #{pdf_path}" unless File.exist?(pdf_path)
+        raise ArgumentError, "xml_modified_at must be a Time, got #{xml_modified_at.class}" unless xml_modified_at.is_a?(Time)
         raise ArgumentError, "Unknown version: #{version}. Valid: #{VERSIONS.join(", ")}" unless VERSIONS.include?(version)
 
         if version != "rc"
@@ -83,7 +86,7 @@ module Zugpferd
         tmpfile
       end
 
-      def run_ghostscript(pdf_path, xml_path, output_path, version, conformance_level)
+      def run_ghostscript(pdf_path, xml_path, output_path, version, conformance_level, xml_modified_at)
         ps_path = zugferd_ps_path
         icc_path = icc_profile_path
 
@@ -95,7 +98,7 @@ module Zugpferd
           raise EmbedError, "ICC profile not found at #{icc_path}. Run bin/setup-schemas."
         end
 
-        cmd = build_command(pdf_path, xml_path, output_path, version, conformance_level, ps_path, icc_path)
+        cmd = build_command(pdf_path, xml_path, output_path, version, conformance_level, ps_path, icc_path, xml_modified_at)
         stdout, stderr, status = Open3.capture3(*cmd)
 
         unless status.success?
@@ -107,7 +110,15 @@ module Zugpferd
         end
       end
 
-      def build_command(pdf_path, xml_path, output_path, version, conformance_level, ps_path, icc_path)
+      # A date as PDF writes it (ISO 32000-1, 7.9.4), e.g. D:20240615123045+02'00'
+      def pdf_date(time)
+        hours, minutes = (time.utc_offset.abs / 60).divmod(60)
+        sign = time.utc_offset.negative? ? "-" : "+"
+
+        time.strftime("D:%Y%m%d%H%M%S") + format("%s%02d'%02d'", sign, hours, minutes)
+      end
+
+      def build_command(pdf_path, xml_path, output_path, version, conformance_level, ps_path, icc_path, xml_modified_at)
         cmd = %w[gs]
         cmd += %w[-dBATCH -dNOPAUSE -dNOOUTERSAVE]
         cmd += %w[-sDEVICE=pdfwrite]
@@ -120,6 +131,8 @@ module Zugpferd
         cmd << "-sZUGFeRDProfile=#{icc_path}"
         cmd << "-sZUGFeRDVersion=#{version}"
         cmd << "-sZUGFeRDConformanceLevel=#{conformance_level}"
+        # Without it zugferd.ps writes a fixed date of 2013 as ModDate
+        cmd << "-sZUGFeRDDateTime=#{pdf_date(xml_modified_at)}"
         cmd << "-o"
         cmd << output_path
         cmd << ps_path
