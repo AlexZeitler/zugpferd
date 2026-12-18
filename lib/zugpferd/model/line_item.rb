@@ -1,4 +1,4 @@
-require "bigdecimal"
+require_relative "decimal"
 
 module Zugpferd
   module Model
@@ -15,10 +15,10 @@ module Zugpferd
       # @return [Date, nil] BT-135 Invoice line period end date
       # @return [Item, nil] BG-31 Item information
       # @return [Price, nil] BG-29 Price details
-      attr_accessor :id, :invoiced_quantity, :unit_code,
-                    :line_extension_amount, :note, :object_identifier,
+      attr_accessor :id, :unit_code, :note, :object_identifier,
                     :object_identifier_scheme, :period_start_date,
                     :period_end_date, :item, :price
+      attr_reader :invoiced_quantity, :line_extension_amount
 
       # @param id [String] BT-126 Line identifier
       # @param invoiced_quantity [String, BigDecimal] BT-129 Quantity
@@ -28,10 +28,18 @@ module Zugpferd
       def initialize(id:, invoiced_quantity:, unit_code:,
                      line_extension_amount:, **rest)
         @id = id
-        @invoiced_quantity = BigDecimal(invoiced_quantity.to_s)
+        self.invoiced_quantity = invoiced_quantity
         @unit_code = unit_code
-        @line_extension_amount = BigDecimal(line_extension_amount.to_s)
+        self.line_extension_amount = line_extension_amount
         rest.each { |k, v| public_send(:"#{k}=", v) }
+      end
+
+      def invoiced_quantity=(value)
+        @invoiced_quantity = Decimal.coerce(:invoiced_quantity, value, required: true)
+      end
+
+      def line_extension_amount=(value)
+        @line_extension_amount = Decimal.coerce(:line_extension_amount, value, required: true)
       end
     end
   end

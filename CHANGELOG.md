@@ -8,6 +8,12 @@
 
 ### Changed
 
+**Breaking:** the models convert every amount, price, quantity and percentage to a `BigDecimal` when it is assigned: in the constructor and through a writer, for the mandatory and the optional ones. Before, only the constructor converted, and only the mandatory ones. The four entries marked as breaking are what a caller may notice.
+
+- **Breaking:** a Float or a String assigned through a writer is held as a `BigDecimal`. Before, the model kept it as it was. A Float is taken with the 15 significant digits it is exact to: `0.1 + 0.2` is `0.3`, before `0.30000000000000004`
+- **Breaking:** a value that is no decimal raises `ArgumentError` where it is assigned, e.g. `"abc"` as prepaid amount. Before, a writer and an optional attribute kept it, and it went into the XML as it was
+- **Breaking:** a String that `Kernel#BigDecimal` reads loosely raises `ArgumentError`, also in the constructor: `"1_000"`, `"1d2"`, and one with an exponent such as `"1.0e-05"`. A String is read as the readers read the text of an element: digits with a point, at most 30 of them
+- **Breaking:** `nil` raises `ArgumentError` for a mandatory attribute, also through a writer. Before, a writer kept it
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`
 - UBL and CII writers raise `ArgumentError` for NaN and infinity, for a Float and a `BigDecimal` alike. Before, they wrote `NaN` or `Infinity`
 

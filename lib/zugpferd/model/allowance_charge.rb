@@ -1,4 +1,4 @@
-require "bigdecimal"
+require_relative "decimal"
 
 module Zugpferd
   module Model
@@ -35,17 +35,32 @@ module Zugpferd
       # @return [String, nil] BT-95/BT-102 Tax category code
       # @return [BigDecimal, nil] BT-96/BT-103 Tax rate
       # @return [String, nil] Currency code
-      attr_accessor :charge_indicator, :reason, :reason_code,
-                    :amount, :base_amount, :multiplier_factor,
-                    :tax_category_code, :tax_percent, :currency_code
+      attr_accessor :charge_indicator, :reason, :reason_code, :tax_category_code, :currency_code
+      attr_reader :amount, :base_amount, :multiplier_factor, :tax_percent
 
       # @param charge_indicator [Boolean] +true+ for charge, +false+ for allowance
       # @param amount [String, BigDecimal] Allowance/charge amount
       # @param rest [Hash] additional attributes set via accessors
       def initialize(charge_indicator:, amount:, **rest)
         @charge_indicator = charge_indicator
-        @amount = BigDecimal(amount.to_s)
+        self.amount = amount
         rest.each { |k, v| public_send(:"#{k}=", v) }
+      end
+
+      def amount=(value)
+        @amount = Decimal.coerce(:amount, value, required: true)
+      end
+
+      def base_amount=(value)
+        @base_amount = Decimal.coerce(:base_amount, value)
+      end
+
+      def multiplier_factor=(value)
+        @multiplier_factor = Decimal.coerce(:multiplier_factor, value)
+      end
+
+      def tax_percent=(value)
+        @tax_percent = Decimal.coerce(:tax_percent, value)
       end
 
       # @return [Boolean] whether this is a charge
