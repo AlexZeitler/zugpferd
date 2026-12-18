@@ -524,6 +524,25 @@ class CIIWriterTest < Minitest::Test
     assert_equal %w[DueDateDateTime], child_names(terms)
   end
 
+  def test_writes_payment_terms_without_payment_instructions
+    invoice = minimal_invoice
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
+    settlement = write(invoice).at_xpath(SETTLEMENT, CII_NS)
+
+    assert_equal %w[InvoiceCurrencyCode SpecifiedTradePaymentTerms], child_names(settlement)
+    assert_equal "Zahlbar in 14 Tagen", text(settlement, "ram:SpecifiedTradePaymentTerms/ram:Description")
+  end
+
+  def test_payment_terms_without_payment_instructions_survive_roundtrip
+    invoice = full_invoice
+    invoice.payment_instructions = nil
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
+    read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice))
+
+    assert_equal "Zahlbar in 14 Tagen", read.payment_terms
+    assert_nil read.payment_instructions
+  end
+
   def test_writes_monetary_summation
     summation = write(full_invoice).at_xpath("#{SETTLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation", CII_NS)
 
@@ -800,10 +819,11 @@ class CIIWriterTest < Minitest::Test
     invoice.buyer = TradeParty.new(name: "Buyer AG")
     invoice.payment_instructions = PaymentInstructions.new(
       payment_means_code: "58", payment_id: "RE-1", account_id: "DE89370400440532013000",
-      note: "Zahlbar in 14 Tagen", card_account_id: "1234", card_holder_name: "Max Muster",
+      card_account_id: "1234", card_holder_name: "Max Muster",
       mandate_reference: "MANDATE-1", creditor_reference_id: "DE98ZZZ09999999999",
       debited_account_id: "DE02100100109307118603"
     )
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
     invoice.tax_breakdown = TaxBreakdown.new(tax_amount: "19.00", currency_code: "EUR")
     invoice.tax_breakdown.subtotals << TaxSubtotal.new(
       taxable_amount: "100.00", tax_amount: "19.00", category_code: "S", currency_code: "EUR",

@@ -85,6 +85,7 @@ module Zugpferd
           customization_id: text(root, INVOICE[:customization_id]),
           profile_id: text(root, INVOICE[:profile_id]),
           note: text(root, INVOICE[:note]),
+          payment_terms: (text(settlement, PAYMENT_TERMS_NOTE) if settlement),
           seller: build_party(root.at_xpath(SELLER, NS), seller: true),
           buyer: build_party(root.at_xpath(BUYER, NS)),
           line_items: root.xpath(INVOICE_LINE, NS).map { |n| build_line_item(n) },
@@ -165,7 +166,6 @@ module Zugpferd
           debited_account_id: text(means_node, PAYMENT[:debited_account_id]),
           creditor_reference_id: text(settlement_node, CREDITOR_REFERENCE_ID),
           mandate_reference: text(settlement_node, PAYMENT_TERMS_MANDATE),
-          note: text(settlement_node, PAYMENT_TERMS_NOTE),
         )
       end
 

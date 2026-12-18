@@ -103,6 +103,26 @@ class UBLReaderTest < Minitest::Test
     assert_equal "BT-129", error.business_term
   end
 
+  # BT-20 has its own element beside the payment means (BG-16)
+  def test_reads_payment_terms_without_payment_means
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_payment_terms)
+    doc = Zugpferd::UBL::Reader.new.read(remove_element(xml, "/ubl:Invoice/cac:PaymentMeans", UBL_NS))
+
+    assert_equal "Zahlbar in 14 Tagen", doc.payment_terms
+    assert_nil doc.payment_instructions
+  end
+
+  def test_reads_payment_terms_beside_payment_means
+    doc = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice_with_payment_terms))
+
+    assert_equal "Zahlbar in 14 Tagen", doc.payment_terms
+    assert_equal "58", doc.payment_instructions.payment_means_code
+  end
+
+  def test_reads_no_payment_terms_when_the_invoice_has_none
+    assert_nil Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(build_sample_invoice)).payment_terms
+  end
+
   # BT-9 has its own place in a credit note, which has no cbc:DueDate
   CREDIT_NOTE_DUE_DATE = "/cn:CreditNote/cac:PaymentMeans/cbc:PaymentDueDate"
 
@@ -141,6 +161,10 @@ class UBLReaderTest < Minitest::Test
 
   def new_writer
     Zugpferd::UBL::Writer.new
+  end
+
+  def invoice_with_payment_terms
+    build_sample_invoice.tap { |invoice| invoice.payment_terms = "Zahlbar in 14 Tagen" }
   end
 
   def read_date_with(business_term, value)

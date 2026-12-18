@@ -186,6 +186,26 @@ class CIIReaderTest < Minitest::Test
     assert_operator Zugpferd::CII::Reader::MissingTaxTotalError, :<, Zugpferd::Error
   end
 
+  # BT-20 has its own element beside the payment means (BG-16)
+  def test_reads_payment_terms_without_payment_means
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_payment_terms)
+    doc = read(remove_element(xml, "#{SETTLEMENT}/ram:SpecifiedTradeSettlementPaymentMeans", CII_NS))
+
+    assert_equal "Zahlbar in 14 Tagen", doc.payment_terms
+    assert_nil doc.payment_instructions
+  end
+
+  def test_reads_payment_terms_beside_payment_means
+    doc = read(Zugpferd::CII::Writer.new.write(invoice_with_payment_terms))
+
+    assert_equal "Zahlbar in 14 Tagen", doc.payment_terms
+    assert_equal "58", doc.payment_instructions.payment_means_code
+  end
+
+  def test_reads_no_payment_terms_when_the_invoice_has_none
+    assert_nil read(Zugpferd::CII::Writer.new.write(build_sample_invoice)).payment_terms
+  end
+
   def test_reads_base_quantity_from_gross_price_when_net_price_has_none
     price = read(with_gross_price(net: nil, gross: ["10", "C62"])).line_items.first.price
 
@@ -290,6 +310,10 @@ class CIIReaderTest < Minitest::Test
   end
 
   private
+
+  def invoice_with_payment_terms
+    build_sample_invoice.tap { |invoice| invoice.payment_terms = "Zahlbar in 14 Tagen" }
+  end
 
   # Writes the sample invoice with a gross price before the net price of the
   # first line. +net+ and +gross+ are [base quantity, unit code] or nil for

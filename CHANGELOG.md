@@ -4,12 +4,15 @@
 
 ### Changed
 
+**Breaking:** payment terms (BT-20) are `BillingDocument#payment_terms`. `PaymentInstructions#note` is removed. Before, the terms were the note of the payment instructions (BG-16), though BT-20 belongs to the invoice, as the due date (BT-9) does. Replace `payment_instructions.note` with `payment_terms` on the document
+
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`
 - UBL and CII writers raise `ArgumentError` for NaN and infinity, for a Float and a `BigDecimal` alike. Before, they wrote `NaN` or `Infinity`
 
 ### Fixed
 
 - UBL and CII writers no longer write a number in scientific notation such as `1.0e-05`, which is no `xsd:decimal`. A Float is written with the 15 significant digits it is exact to
+- UBL and CII readers and writers read and write the payment terms (BT-20) of an invoice without payment instructions (BG-16). Before, the readers lost them and the writers had no place for them
 
 ## [0.14.0] - 2026-12-17
 
