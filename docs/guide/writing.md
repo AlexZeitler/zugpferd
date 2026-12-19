@@ -136,6 +136,12 @@ xml = Zugpferd::CII::Writer.new.write(document)
 File.write("output_cii.xml", xml)
 ```
 
+## Decimals
+
+The models convert every amount, price, quantity and percentage to a `BigDecimal` when it is assigned, and raise `ArgumentError` for a value that is no number. A String must be a plain decimal such as `"10.50"`, with at most 30 digits; `"1_000"`, `"1,5"` and `"1.0e-05"` are none. Any other object is taken by its `to_s`. Decimals are not rounded off.
+
+A Float is taken with its first 15 significant digits, the ones it is exact to, so `0.1 + 0.2` becomes `0.3`. A Float that needs more is rounded to them without an error: `99999999999999.99` becomes `100000000000000`. Pass such a number as a String or a `BigDecimal`, of which every digit is kept.
+
 ## Format Conversion
 
 Convert between UBL and CII by reading one format and writing the other:

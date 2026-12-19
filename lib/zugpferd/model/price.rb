@@ -1,4 +1,4 @@
-require "bigdecimal"
+require_relative "decimal"
 
 module Zugpferd
   module Model
@@ -7,13 +7,22 @@ module Zugpferd
       # @return [BigDecimal] BT-146 Item net price
       # @return [BigDecimal, nil] BT-149 Item price base quantity
       # @return [String, nil] BT-150 Item price base quantity unit of measure code
-      attr_accessor :amount, :base_quantity, :base_quantity_unit_code
+      attr_accessor :base_quantity_unit_code
+      attr_reader :amount, :base_quantity
 
       # @param amount [String, BigDecimal] BT-146 Item net price
       # @param rest [Hash] additional attributes set via accessors
       def initialize(amount:, **rest)
-        @amount = BigDecimal(amount.to_s)
+        self.amount = amount
         rest.each { |k, v| public_send(:"#{k}=", v) }
+      end
+
+      def amount=(value)
+        @amount = Decimal.coerce(:amount, value, required: true)
+      end
+
+      def base_quantity=(value)
+        @base_quantity = Decimal.coerce(:base_quantity, value)
       end
     end
   end
