@@ -114,6 +114,7 @@ module Zugpferd
         payment_means_code: "ram:TypeCode",
         account_id:         "ram:PayeePartyCreditorFinancialAccount/ram:IBANID",
         account_name:       "ram:PayeePartyCreditorFinancialAccount/ram:AccountName",
+        payment_service_provider_id: "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID",
         card_account_id:    "ram:ApplicableTradeSettlementFinancialCard/ram:ID",
         card_holder_name:   "ram:ApplicableTradeSettlementFinancialCard/ram:CardholderName",
         debited_account_id: "ram:PayerPartyDebtorFinancialAccount/ram:IBANID",

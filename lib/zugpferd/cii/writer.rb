@@ -297,6 +297,11 @@ module Zugpferd
               xml["ram"].IBANID payment.account_id
               xml["ram"].AccountName payment.account_name if payment.account_name
             end
+            if payment.payment_service_provider_id
+              xml["ram"].PayeeSpecifiedCreditorFinancialInstitution do
+                xml["ram"].BICID payment.payment_service_provider_id
+              end
+            end
           end
         end
       end

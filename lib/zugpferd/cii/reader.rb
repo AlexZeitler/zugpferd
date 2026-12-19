@@ -160,6 +160,7 @@ module Zugpferd
           payment_id: text(settlement_node, PAYMENT_REFERENCE),
           account_id: text(means_node, PAYMENT[:account_id]),
           account_name: text(means_node, PAYMENT[:account_name]),
+          payment_service_provider_id: text(means_node, PAYMENT[:payment_service_provider_id]),
           card_account_id: text(means_node, PAYMENT[:card_account_id]),
           card_holder_name: text(means_node, PAYMENT[:card_holder_name]),
           debited_account_id: text(means_node, PAYMENT[:debited_account_id]),
