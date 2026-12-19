@@ -74,7 +74,7 @@ module Zugpferd
         build_customer(xml, doc.buyer) if doc.buyer
         build_delivery(xml, doc) if doc.delivery_date || doc.deliver_to_address
         build_payment_means(xml, doc.payment_instructions, doc.due_date) if doc.payment_instructions
-        build_payment_terms(xml, doc.payment_instructions) if doc.payment_instructions&.note
+        build_payment_terms(xml, doc.payment_terms) if doc.payment_terms
         doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac, doc.currency_code) }
         build_tax_total(xml, doc.tax_breakdown) if doc.tax_breakdown
         build_tax_currency_total(xml, doc) if doc.tax_currency_code && doc.tax_breakdown&.tax_amount_in_tax_currency
@@ -286,9 +286,9 @@ module Zugpferd
         end
       end
 
-      def build_payment_terms(xml, payment)
+      def build_payment_terms(xml, payment_terms)
         xml["cac"].PaymentTerms do
-          xml["cbc"].Note payment.note
+          xml["cbc"].Note payment_terms
         end
       end
 

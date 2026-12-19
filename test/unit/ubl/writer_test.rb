@@ -63,6 +63,34 @@ class UBLWriterTest < Minitest::Test
     assert_equal "Seller Clearing", payment.account_name
   end
 
+  def test_writes_payment_terms_without_payment_instructions
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
+    doc = write(invoice)
+
+    assert_equal "Zahlbar in 14 Tagen", xpath_text(doc, "/ubl:Invoice/cac:PaymentTerms/cbc:Note")
+    assert_empty doc.xpath("/ubl:Invoice/cac:PaymentMeans", UBL_NS)
+  end
+
+  def test_writes_payment_terms_after_the_payment_means
+    invoice = invoice_with_due_date
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
+    doc = write(invoice)
+    names = doc.root.element_children.map(&:name)
+
+    assert_equal "Zahlbar in 14 Tagen", xpath_text(doc, "/ubl:Invoice/cac:PaymentTerms/cbc:Note")
+    assert_equal names.index("PaymentMeans") + 1, names.index("PaymentTerms")
+  end
+
+  def test_payment_terms_without_payment_instructions_survive_roundtrip
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
+    invoice.payment_terms = "Zahlbar in 14 Tagen"
+    read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice))
+
+    assert_equal "Zahlbar in 14 Tagen", read.payment_terms
+    assert_nil read.payment_instructions
+  end
+
   def test_writes_deliver_to_address_after_delivery_date
     delivery = write(invoice_with_deliver_to_address).at_xpath("/ubl:Invoice/cac:Delivery", UBL_NS)
     address = delivery.at_xpath("cac:DeliveryLocation/cac:Address", UBL_NS)

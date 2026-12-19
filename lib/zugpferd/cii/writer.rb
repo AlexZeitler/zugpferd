@@ -238,9 +238,9 @@ module Zugpferd
 
           doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac) }
 
-          if doc.payment_instructions&.note || doc.due_date || doc.payment_instructions&.mandate_reference
+          if doc.payment_terms || doc.due_date || doc.payment_instructions&.mandate_reference
             xml["ram"].SpecifiedTradePaymentTerms do
-              xml["ram"].Description doc.payment_instructions.note if doc.payment_instructions&.note
+              xml["ram"].Description doc.payment_terms if doc.payment_terms
               if doc.due_date
                 xml["ram"].DueDateDateTime { date_time_string(xml, doc.due_date) }
               end

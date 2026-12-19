@@ -51,6 +51,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `customization_id` | BT-24 | `String` | Specification identifier |
 | `profile_id` | BT-23 | `String` | Business process type |
 | `note` | BT-22 | `String` | Invoice note |
+| `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |
 | `seller` | BG-4 | `TradeParty` | Seller party |
 | `buyer` | BG-7 | `TradeParty` | Buyer party |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
@@ -261,7 +262,6 @@ payment.account_id = "DE89370400440532013000"
 | `payment_id` | BT-83 | `String` | Payment reference |
 | `account_id` | BT-84 | `String` | IBAN |
 | `account_name` | BT-85 | `String` | Payment account name |
-| `note` | BT-20 | `String` | Payment terms |
 | `card_account_id` | BT-87 | `String` | Payment card number |
 | `card_holder_name` | BT-88 | `String` | Card holder name |
 | `card_network_id` | — | `String` | Card network (UBL only) |

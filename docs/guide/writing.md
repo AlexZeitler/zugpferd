@@ -85,6 +85,9 @@ invoice.payment_instructions = Zugpferd::Model::PaymentInstructions.new(
   payment_means_code: "58",
   account_id: "DE89370400440532013000"
 )
+
+# Payment terms (BT-20), also for an invoice without payment instructions
+invoice.payment_terms = "Zahlbar innerhalb von 14 Tagen"
 ```
 
 ## Document Types
