@@ -7,6 +7,10 @@ module Zugpferd
       class GhostscriptNotFound < Zugpferd::Error; end
       class EmbedError < Zugpferd::Error; end
 
+      # Raised with +verify: true+ if the PDF that Ghostscript wrote does not
+      # hold the given XML.
+      class NotEmbedded < EmbedError; end
+
       VERSIONS = %w[rc 1p0 2p0 2p1].freeze
 
       CONFORMANCE_LEVELS = {
@@ -20,10 +24,18 @@ module Zugpferd
       # @param output_path [String] Pfad zur Ausgabe-PDF
       # @param version [String] "2p1" (default), "2p0", "1p0", "rc"
       # @param conformance_level [String] "EN 16931" (default), "BASIC", etc.
+      # @param verify [Boolean] read the XML back out of the output PDF and
+      #   compare it with +xml+, byte for byte. Needs the pdf-reader gem, as
+      #   {Extractor} does
       # @return [String] Pfad zur erzeugten PDF-Datei
-      def embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931")
+      # @raise [NotEmbedded] with +verify: true+, if the output PDF holds no
+      #   invoice XML or another one. The output PDF is kept
+      # @raise [Extractor::PdfReaderNotFound] with +verify: true+, if the
+      #   pdf-reader gem is not installed
+      def embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", verify: false)
         validate_params!(pdf_path, version, conformance_level)
         ensure_ghostscript!
+        extractor = verifying_extractor(xml) if verify
 
         xml_file = write_xml_tempfile(xml)
         begin
@@ -31,6 +43,7 @@ module Zugpferd
         ensure
           xml_file.close!
         end
+        verify_embedded!(extractor, output_path, xml) if verify
 
         output_path
       end
@@ -49,6 +62,26 @@ module Zugpferd
               "Valid: #{valid_levels.join(", ")}"
           end
         end
+      end
+
+      # Built before Ghostscript runs, so that a missing pdf-reader gem shows
+      # before there is an output PDF.
+      def verifying_extractor(xml)
+        require_relative "extractor"
+        extractor = Extractor.new(max_xml_bytes: [xml.bytesize, Extractor::DEFAULT_MAX_XML_BYTES].max)
+        extractor.load_pdf_reader!
+        extractor
+      end
+
+      # Ghostscript exits with 0 also when zugferd.ps embedded nothing, and a
+      # hybrid document without its XML is no invoice (Factur-X 1.10,
+      # BR-HYBRID-16).
+      def verify_embedded!(extractor, output_path, xml)
+        return if extractor.extract(pdf_path: output_path).xml == xml.b
+
+        raise NotEmbedded, "#{output_path} holds another invoice XML than the one to embed"
+      rescue Extractor::ExtractError => e
+        raise NotEmbedded, "#{output_path} does not hold the invoice XML: #{e.message}"
       end
 
       def ensure_ghostscript!

@@ -101,6 +101,16 @@ embedder.embed(
 )
 ```
 
+## Verifying the Embedded XML
+
+Ghostscript exits successfully also when it embedded nothing, and `embed` then returns a PDF/A-3 without the invoice. A hybrid document without its XML is no invoice (Factur-X 1.10, BR-HYBRID-16). With `verify: true`, `embed` reads the XML back out of the output PDF and compares it with the one you passed, byte for byte:
+
+```ruby
+embedder.embed(pdf_path: "rechnung.pdf", xml: xml, output_path: "rechnung_zugferd.pdf", verify: true)
+```
+
+It raises `Zugpferd::PDF::Embedder::NotEmbedded`, an `EmbedError`, if the PDF holds no invoice XML or another one. This uses the [extractor](/guide/pdf-extraction), so it needs the `pdf-reader` gem in your Gemfile.
+
 ## Error Handling
 
 ```ruby

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `PDF::Embedder#embed` takes `verify: true`. It then reads the XML back out of the output PDF and raises `PDF::Embedder::NotEmbedded`, an `EmbedError`, if the PDF holds no invoice XML or another one. Needs the `pdf-reader` gem
+
 ### Changed
 
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`
