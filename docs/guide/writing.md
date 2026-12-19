@@ -208,6 +208,35 @@ invoice.issue_date = created_at.in_time_zone("Europe/Berlin").to_date           
 invoice.issue_date = TZInfo::Timezone.get("Europe/Berlin").to_local(created_at).to_date  # tzinfo gem
 ```
 
+## Strict Mode
+
+With `strict: true` a writer refuses what it would otherwise write so that the document fails the Schematron later. Today that is amounts with more than two decimals. A check added to strict mode in a later version is a breaking change and listed as such in the CHANGELOG. Data the target syntax cannot carry is refused with or without `strict`.
+
+EN 16931 allows at most two decimals for an amount (BR-DEC-01 to BR-DEC-28). A sum of Floats or an unrounded product easily has more, and the writers write what they get. With `strict: true` a writer raises `Zugpferd::StrictError` instead, once for all such amounts of the document:
+
+```ruby
+begin
+  xml = Zugpferd::UBL::Writer.new(strict: true).write(document)
+rescue Zugpferd::StrictError => e
+  e.findings.each { |finding| puts "#{finding.business_term}: #{finding.value}" }
+  # e.g. "BT-131: 10.005" and "BT-106: 10.005" for an unrounded line total
+end
+```
+
+Each finding is a `Zugpferd::InvalidValueError` with the business term and the value as written. The message of the error shows the first five findings and the number of the others, e.g. `... (and 412 more, see #findings)`, so that a large invoice computed with Floats does not fill a log line; `#findings` holds them all. Checked are the amounts of the lines (BT-131), of their allowances and charges (BT-136, BT-137, BT-141, BT-142), of the document level allowances and charges (BT-92, BT-93, BT-99, BT-100), the totals (BT-106 to BT-115) and the VAT breakdown (BT-116, BT-117). No business rule limits the decimals of prices, quantities and percentages, so they are not checked. Neither are business rules such as the sums of the totals: `Zugpferd::Validation::SchematronValidator` checks those.
+
+To write every document of your app strictly, create its writers in one place:
+
+```ruby
+module InvoiceXml
+  # A writer keeps state while it writes a document, so make a new one for
+  # each document instead of sharing one between threads.
+  def self.writer = Zugpferd::UBL::Writer.new(strict: true)
+end
+
+xml = InvoiceXml.writer.write(document)
+```
+
 ## Format Conversion
 
 Convert between UBL and CII by reading one format and writing the other:

@@ -9,7 +9,8 @@ module Zugpferd
 
     # @return [String] the business term, e.g. "BT-115"
     attr_reader :business_term
-    # @return [String] the raw value from the XML
+    # @return [String] the raw value from the XML, or, for a finding of a
+    #   strict writer, the value as written
     attr_reader :value
 
     # Shortens text from the XML for a message, so that a value of a million
@@ -22,12 +23,40 @@ module Zugpferd
     end
 
     # @param business_term [String] the business term, e.g. "BT-115"
-    # @param value [String] the raw value from the XML
+    # @param value [String] the raw value from the XML, or, for a finding of
+    #   a strict writer, the value as written
     # @param expected [String] what the value should have been, e.g. "decimal"
     def initialize(business_term, value, expected)
       @business_term = business_term
       @value = value
       super("#{business_term} is not a valid #{expected}: #{self.class.shorten(value).inspect}")
+    end
+  end
+
+  # Raised by a writer with +strict: true+ for the values it would otherwise
+  # write so that the document fails the Schematron, all of them at once:
+  # an invoice with three unrounded amounts raises once, with three findings.
+  class StrictError < Error
+    # Most findings repeated in the message. One unrounded line amount brings
+    # the totals and the VAT breakdown along, so an invoice of a few hundred
+    # lines would put hundreds of findings into one log line
+    MAX_SHOWN = 5
+
+    # @return [Array<InvalidValueError>] one finding per value, in the order
+    #   the writer came across them, each with its business term and value.
+    #   The findings are not raised on their own
+    attr_reader :findings
+
+    # The message shows the first {MAX_SHOWN} findings and the number of the
+    # others, e.g. "... (and 412 more, see #findings)".
+    #
+    # @param findings [Array<InvalidValueError>] at least one finding
+    def initialize(findings)
+      @findings = findings
+      message = findings.first(MAX_SHOWN).map(&:message).join("; ")
+      others = findings.size - MAX_SHOWN
+      message += " ... (and #{others} more, see #findings)" if others.positive?
+      super(message)
     end
   end
 

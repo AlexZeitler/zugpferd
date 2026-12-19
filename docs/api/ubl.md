@@ -36,6 +36,8 @@ writer = Zugpferd::UBL::Writer.new
 xml_string = writer.write(invoice)
 ```
 
+`Writer.new(strict: true)` raises `Zugpferd::StrictError` for the amounts with more than two decimals instead of writing them, see [Strict Mode](/guide/writing#strict-mode).
+
 ### `write(invoice) → String`
 
 Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note code (`381`, and `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`), the writer generates a `<CreditNote>` document. All other type codes produce an `<Invoice>` document.
@@ -47,6 +49,7 @@ Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note 
 
 **Raises:**
 - `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), or if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+- `Zugpferd::StrictError` with `strict: true`, if an amount has more than two decimals; it holds every such amount, see [Strict Mode](/guide/writing#strict-mode)
 
 ## Credit Note Support
 
