@@ -3,6 +3,8 @@ require "zugpferd/pdf"
 require "zugpferd/validation/pdf_validator"
 require "zugpferd/validation/mustang_validator"
 require "tmpdir"
+require "time"
+require "pdf-reader"
 
 class PdfEmbeddingTest < Minitest::Test
   include ValidatorHelper
@@ -118,6 +120,26 @@ class PdfEmbeddingTest < Minitest::Test
     end
   end
 
+  def test_writes_the_given_modification_date_of_the_xml
+    {
+      Time.new(2024, 6, 15, 12, 30, 45, "+02:00") => "D:20240615123045+02'00'",
+      Time.new(2024, 1, 5, 8, 7, 9, "-03:30") => "D:20240105080709-03'30'",
+      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'",
+    }.each do |xml_modified_at, mod_date|
+      assert_equal mod_date, embedded_file_mod_date(xml_modified_at: xml_modified_at)
+    end
+  end
+
+  # zugferd.ps writes D:20130121081433+01'00' if it gets no date
+  def test_writes_the_time_of_embedding_as_modification_date_by_default
+    before = Time.now.floor
+    mod_date = embedded_file_mod_date
+    after = Time.now
+
+    written = Time.strptime(mod_date.delete("'"), "D:%Y%m%d%H%M%S%z")
+    assert_includes before..after, written
+  end
+
   def test_embed_with_testsuite_fixture
     fixture = testsuite_cii_fixtures.first
     skip "No CII fixtures found" unless fixture
@@ -143,6 +165,21 @@ class PdfEmbeddingTest < Minitest::Test
   end
 
   private
+
+  # The ModDate in the Params of the embedded file, as the PDF holds it
+  def embedded_file_mod_date(**options)
+    Dir.mktmpdir do |dir|
+      output_pdf = File.join(dir, "mod_date.pdf")
+      Zugpferd::PDF::Embedder.new.embed(
+        pdf_path: create_base_pdf(dir), xml: Zugpferd::CII::Writer.new.write(build_sample_invoice),
+        output_path: output_pdf, **options
+      )
+
+      objects = PDF::Reader.new(output_pdf).objects
+      file = objects.values.find { |o| o.is_a?(PDF::Reader::Stream) && o.hash[:Type] == :EmbeddedFile }
+      objects.deref(file.hash[:Params])[:ModDate]
+    end
+  end
 
   def ghostscript_available?
     _, _, status = Open3.capture3("gs", "--version")
