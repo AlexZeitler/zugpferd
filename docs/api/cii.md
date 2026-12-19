@@ -38,6 +38,8 @@ writer = Zugpferd::CII::Writer.new
 xml_string = writer.write(invoice)
 ```
 
+`Writer.new(strict: true)` raises `Zugpferd::InvalidValueError` for an amount with more than two decimals instead of writing it, see [Strict Amounts](/guide/writing#strict-amounts).
+
 ### `write(invoice) → String`
 
 Serializes a billing document to a CII CrossIndustryInvoice XML string.

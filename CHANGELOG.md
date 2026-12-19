@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `UBL::Writer.new(strict: true)` and `CII::Writer.new(strict: true)` raise `Zugpferd::InvalidValueError` for an amount with more than two decimals (BR-DEC-01 to BR-DEC-28), e.g. an unrounded `10.005`, instead of writing it. The error names the business term. Prices, quantities and percentages are not checked: no business rule limits their decimals. Off by default
+
 ### Changed
 
 - UBL and CII writers write a Float such as `19.0` as `19`, as they write a `BigDecimal`. Before, they wrote `19.0`

@@ -12,10 +12,19 @@ module Zugpferd
       include Mapping
       include ValueFormatter
 
+      # @param strict [Boolean] raise for an amount with more than two decimals,
+      #   as from a calculation with Floats, instead of writing it. EN 16931
+      #   allows no more (BR-DEC-01 to BR-DEC-28)
+      def initialize(strict: false)
+        @strict = strict
+      end
+
       # Serializes a billing document to CII D16B XML.
       #
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
+      # @raise [Zugpferd::InvalidValueError] with +strict: true+, if an amount has
+      #   more than two decimals
       def write(document)
         builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
           xml["rsm"].CrossIndustryInvoice(
@@ -303,10 +312,10 @@ module Zugpferd
 
       def build_tax_subtotal(xml, sub)
         xml["ram"].ApplicableTradeTax do
-          xml["ram"].CalculatedAmount format_decimal(sub.tax_amount)
+          xml["ram"].CalculatedAmount format_amount(sub.tax_amount, "BT-117")
           xml["ram"].TypeCode "VAT"
           xml["ram"].ExemptionReason sub.exemption_reason if sub.exemption_reason
-          xml["ram"].BasisAmount format_decimal(sub.taxable_amount)
+          xml["ram"].BasisAmount format_amount(sub.taxable_amount, "BT-116")
           xml["ram"].CategoryCode sub.category_code
           xml["ram"].ExemptionReasonCode sub.exemption_reason_code if sub.exemption_reason_code
           xml["ram"].RateApplicablePercent format_decimal(sub.percent) if sub.percent
@@ -315,22 +324,22 @@ module Zugpferd
 
       def build_monetary_total(xml, totals, tax_breakdown, tax_currency_code)
         xml["ram"].SpecifiedTradeSettlementHeaderMonetarySummation do
-          xml["ram"].LineTotalAmount format_decimal(totals.line_extension_amount)
-          xml["ram"].ChargeTotalAmount format_decimal(totals.charge_total_amount) if totals.charge_total_amount
-          xml["ram"].AllowanceTotalAmount format_decimal(totals.allowance_total_amount) if totals.allowance_total_amount
-          xml["ram"].TaxBasisTotalAmount format_decimal(totals.tax_exclusive_amount)
+          xml["ram"].LineTotalAmount format_amount(totals.line_extension_amount, "BT-106")
+          xml["ram"].ChargeTotalAmount format_amount(totals.charge_total_amount, "BT-108") if totals.charge_total_amount
+          xml["ram"].AllowanceTotalAmount format_amount(totals.allowance_total_amount, "BT-107") if totals.allowance_total_amount
+          xml["ram"].TaxBasisTotalAmount format_amount(totals.tax_exclusive_amount, "BT-109")
           if tax_breakdown
-            xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount),
+            xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount, "BT-110"),
                                       currencyID: tax_breakdown.currency_code)
           end
           if tax_currency_code && tax_breakdown&.tax_amount_in_tax_currency
-            xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount_in_tax_currency),
+            xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount_in_tax_currency, "BT-111"),
                                       currencyID: tax_currency_code)
           end
-          xml["ram"].RoundingAmount format_decimal(totals.payable_rounding_amount) if totals.payable_rounding_amount
-          xml["ram"].GrandTotalAmount format_decimal(totals.tax_inclusive_amount)
-          xml["ram"].TotalPrepaidAmount format_decimal(totals.prepaid_amount) if totals.prepaid_amount
-          xml["ram"].DuePayableAmount format_decimal(totals.payable_amount)
+          xml["ram"].RoundingAmount format_amount(totals.payable_rounding_amount, "BT-114") if totals.payable_rounding_amount
+          xml["ram"].GrandTotalAmount format_amount(totals.tax_inclusive_amount, "BT-112")
+          xml["ram"].TotalPrepaidAmount format_amount(totals.prepaid_amount, "BT-113") if totals.prepaid_amount
+          xml["ram"].DuePayableAmount format_amount(totals.payable_amount, "BT-115")
         end
       end
 
@@ -340,8 +349,8 @@ module Zugpferd
             xml["udt"].Indicator ac.charge_indicator.to_s
           end
           xml["ram"].CalculationPercent format_decimal(ac.multiplier_factor) if ac.multiplier_factor
-          xml["ram"].BasisAmount format_decimal(ac.base_amount) if ac.base_amount
-          xml["ram"].ActualAmount format_decimal(ac.amount)
+          xml["ram"].BasisAmount format_amount(ac.base_amount, allowance_charge_term(ac, :base_amount)) if ac.base_amount
+          xml["ram"].ActualAmount format_amount(ac.amount, allowance_charge_term(ac, :amount))
           xml["ram"].ReasonCode ac.reason_code if ac.reason_code
           xml["ram"].Reason ac.reason if ac.reason
           if ac.tax_category_code
@@ -397,7 +406,7 @@ module Zugpferd
             build_period(xml, line.period_start_date, line.period_end_date) if line.period_start_date || line.period_end_date
 
             xml["ram"].SpecifiedTradeSettlementLineMonetarySummation do
-              xml["ram"].LineTotalAmount format_decimal(line.line_extension_amount)
+              xml["ram"].LineTotalAmount format_amount(line.line_extension_amount, "BT-131")
             end
 
             build_line_object_identifier(xml, line) if line.object_identifier

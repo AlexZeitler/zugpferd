@@ -136,6 +136,16 @@ xml = Zugpferd::CII::Writer.new.write(document)
 File.write("output_cii.xml", xml)
 ```
 
+## Strict Amounts
+
+EN 16931 allows at most two decimals for an amount (BR-DEC-01 to BR-DEC-28). A sum of Floats or an unrounded product easily has more, and the writers write what they get. With `strict: true` a writer raises `Zugpferd::InvalidValueError` for an amount with more than two decimals, e.g. an unrounded `10.005`, instead of writing it:
+
+```ruby
+xml = Zugpferd::UBL::Writer.new(strict: true).write(document)
+```
+
+The error names the business term, e.g. `BT-131`. No business rule limits the decimals of prices, quantities and percentages, so they are not checked.
+
 ## Format Conversion
 
 Convert between UBL and CII by reading one format and writing the other:

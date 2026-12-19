@@ -12,12 +12,21 @@ module Zugpferd
       include Mapping
       include ValueFormatter
 
+      # @param strict [Boolean] raise for an amount with more than two decimals,
+      #   as from a calculation with Floats, instead of writing it. EN 16931
+      #   allows no more (BR-DEC-01 to BR-DEC-28)
+      def initialize(strict: false)
+        @strict = strict
+      end
+
       # Serializes a billing document to UBL 2.1 XML. A document whose type
       # code (BT-3) denotes a credit note becomes a <CreditNote>, see
       # {Model::DocumentTypes::CREDIT_NOTE_CODES}; all others an <Invoice>.
       #
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
+      # @raise [Zugpferd::InvalidValueError] with +strict: true+, if an amount has
+      #   more than two decimals
       def write(document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
         builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
@@ -294,13 +303,13 @@ module Zugpferd
 
       def build_tax_total(xml, breakdown)
         xml["cac"].TaxTotal do
-          xml["cbc"].TaxAmount(format_decimal(breakdown.tax_amount),
+          xml["cbc"].TaxAmount(format_amount(breakdown.tax_amount, "BT-110"),
                                currencyID: breakdown.currency_code)
           breakdown.subtotals.each do |sub|
             xml["cac"].TaxSubtotal do
-              xml["cbc"].TaxableAmount(format_decimal(sub.taxable_amount),
+              xml["cbc"].TaxableAmount(format_amount(sub.taxable_amount, "BT-116"),
                                        currencyID: sub.currency_code)
-              xml["cbc"].TaxAmount(format_decimal(sub.tax_amount),
+              xml["cbc"].TaxAmount(format_amount(sub.tax_amount, "BT-117"),
                                    currencyID: sub.currency_code)
               xml["cac"].TaxCategory do
                 xml["cbc"].ID sub.category_code
@@ -319,36 +328,36 @@ module Zugpferd
       # BT-111, a second cac:TaxTotal without breakdown
       def build_tax_currency_total(xml, doc)
         xml["cac"].TaxTotal do
-          xml["cbc"].TaxAmount(format_decimal(doc.tax_breakdown.tax_amount_in_tax_currency),
+          xml["cbc"].TaxAmount(format_amount(doc.tax_breakdown.tax_amount_in_tax_currency, "BT-111"),
                                currencyID: doc.tax_currency_code)
         end
       end
 
       def build_monetary_total(xml, totals, currency_code)
         xml["cac"].LegalMonetaryTotal do
-          xml["cbc"].LineExtensionAmount(format_decimal(totals.line_extension_amount),
+          xml["cbc"].LineExtensionAmount(format_amount(totals.line_extension_amount, "BT-106"),
                                          currencyID: currency_code)
-          xml["cbc"].TaxExclusiveAmount(format_decimal(totals.tax_exclusive_amount),
+          xml["cbc"].TaxExclusiveAmount(format_amount(totals.tax_exclusive_amount, "BT-109"),
                                         currencyID: currency_code)
-          xml["cbc"].TaxInclusiveAmount(format_decimal(totals.tax_inclusive_amount),
+          xml["cbc"].TaxInclusiveAmount(format_amount(totals.tax_inclusive_amount, "BT-112"),
                                         currencyID: currency_code)
           if totals.allowance_total_amount
-            xml["cbc"].AllowanceTotalAmount(format_decimal(totals.allowance_total_amount),
+            xml["cbc"].AllowanceTotalAmount(format_amount(totals.allowance_total_amount, "BT-107"),
                                             currencyID: currency_code)
           end
           if totals.charge_total_amount
-            xml["cbc"].ChargeTotalAmount(format_decimal(totals.charge_total_amount),
+            xml["cbc"].ChargeTotalAmount(format_amount(totals.charge_total_amount, "BT-108"),
                                           currencyID: currency_code)
           end
           if totals.prepaid_amount
-            xml["cbc"].PrepaidAmount(format_decimal(totals.prepaid_amount),
+            xml["cbc"].PrepaidAmount(format_amount(totals.prepaid_amount, "BT-113"),
                                      currencyID: currency_code)
           end
           if totals.payable_rounding_amount
-            xml["cbc"].PayableRoundingAmount(format_decimal(totals.payable_rounding_amount),
+            xml["cbc"].PayableRoundingAmount(format_amount(totals.payable_rounding_amount, "BT-114"),
                                               currencyID: currency_code)
           end
-          xml["cbc"].PayableAmount(format_decimal(totals.payable_amount),
+          xml["cbc"].PayableAmount(format_amount(totals.payable_amount, "BT-115"),
                                    currencyID: currency_code)
         end
       end
@@ -359,8 +368,8 @@ module Zugpferd
           xml["cbc"].AllowanceChargeReasonCode ac.reason_code if ac.reason_code
           xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
           xml["cbc"].MultiplierFactorNumeric format_decimal(ac.multiplier_factor) if ac.multiplier_factor
-          xml["cbc"].Amount(format_decimal(ac.amount), currencyID: currency_code)
-          xml["cbc"].BaseAmount(format_decimal(ac.base_amount), currencyID: currency_code) if ac.base_amount
+          xml["cbc"].Amount(format_amount(ac.amount, allowance_charge_term(ac, :amount)), currencyID: currency_code)
+          xml["cbc"].BaseAmount(format_amount(ac.base_amount, allowance_charge_term(ac, :base_amount)), currencyID: currency_code) if ac.base_amount
           if ac.tax_category_code
             xml["cac"].TaxCategory do
               xml["cbc"].ID ac.tax_category_code
@@ -382,7 +391,7 @@ module Zugpferd
           xml["cbc"].Note line.note if line.note
           xml["cbc"].send(quantity_method, format_decimal(line.invoiced_quantity),
                           unitCode: line.unit_code)
-          xml["cbc"].LineExtensionAmount(format_decimal(line.line_extension_amount),
+          xml["cbc"].LineExtensionAmount(format_amount(line.line_extension_amount, "BT-131"),
                                          currencyID: currency_code)
           build_line_period(xml, line) if line.period_start_date || line.period_end_date
           build_line_object_identifier(xml, line) if line.object_identifier
