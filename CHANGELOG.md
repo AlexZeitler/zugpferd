@@ -25,6 +25,7 @@
 - UBL and CII writers name the element in the `ArgumentError` for a text that is no valid UTF-8, e.g. `Cannot write Note: its text is no valid UTF-8`. Before, the message was `invalid byte sequence in UTF-8`
 - UBL writer writes a `Time` or `DateTime` given as a date as `YYYY-MM-DD`. Before, e.g. `issue_date: Time.now` came out as `2024-06-15 12:00:00 +0200`, which is no `xsd:date`
 - `PDF::Embedder#embed` writes a real modification date (`ModDate`) for the embedded XML. Before, every PDF said `D:20130121081433+01'00'`
+- `bin/setup-schemas` checks out the XRechnung test suite at release `v2026-08-31` instead of its newest commit, whose test cases moved to `src/3/test`
 
 ## [0.14.0] - 2026-12-17
 
