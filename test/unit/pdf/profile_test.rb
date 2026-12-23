@@ -19,6 +19,36 @@ class ProfileTest < Minitest::Test
     end
   end
 
+  # Per version and conformance level: file name, namespace URI, prefix.
+  def test_names_and_namespaces
+    {
+      ["2p1", "EN 16931"] => ["factur-x.xml", "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx"],
+      ["2p1", "XRECHNUNG"] => ["xrechnung.xml", "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx"],
+      ["2p0", "BASIC"] => ["zugferd-invoice.xml", "urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#", "zf"],
+      ["2p0", "XRECHNUNG"] => ["xrechnung.xml", "urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#", "zf"],
+      ["1p0", "COMFORT"] => ["ZUGFeRD-invoice.xml", "urn:ferd:pdfa:CrossIndustryDocument:invoice:1p0#", "zf"],
+      ["rc", "anything"] => ["ZUGFeRD-invoice.xml", "urn:ferd:pdfa:invoice:rc#", "zf"],
+    }.each do |(version, level), (file_name, namespace, prefix)|
+      profile = Profile.new(version: version, conformance_level: level)
+
+      assert_equal [file_name, namespace, prefix], [profile.file_name, profile.namespace_uri, profile.prefix],
+        "#{version} #{level}"
+    end
+  end
+
+  # As zugferd.ps does, so the embedders write the same XMP.
+  def test_writes_basic_for_a_level_rc_and_1p0_do_not_have
+    assert_equal "BASIC", Profile.new(version: "rc", conformance_level: "EN 16931").xmp_conformance_level
+    assert_equal "COMFORT", Profile.new(version: "rc", conformance_level: "COMFORT").xmp_conformance_level
+    assert_equal "EXTENDED", Profile.new(version: "1p0", conformance_level: "EXTENDED").xmp_conformance_level
+    assert_equal "XRECHNUNG", Profile.new(version: "2p1", conformance_level: "XRECHNUNG").xmp_conformance_level
+  end
+
+  def test_names_the_schema_after_the_family
+    assert_equal "Factur-X PDFA Extension Schema", Profile.new(version: "2p1", conformance_level: "BASIC").schema_name
+    assert_equal "ZUGFeRD PDFA Extension Schema", Profile.new(version: "2p0", conformance_level: "BASIC").schema_name
+  end
+
   # Factur-X 1.07.2, 6.2.2.
   def test_relates_minimum_and_basic_wl_as_data
     assert_equal :Data, Profile.new(version: "2p1", conformance_level: "MINIMUM").af_relationship
