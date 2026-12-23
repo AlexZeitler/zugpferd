@@ -17,5 +17,12 @@ services:
   mustang:
     build: docker/mustang
 
+  # Makes test/fixtures/pdf/producers again; not started by "up".
+  pdf-producers:
+    build: docker/pdf-producers
+    profiles: ["fixtures"]
+    volumes:
+      - .:/app
+
 volumes:
   bundle_cache:

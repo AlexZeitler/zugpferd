@@ -1,5 +1,6 @@
 require "open3"
 require "tempfile"
+require_relative "incremental/profile"
 
 module Zugpferd
   module PDF
@@ -75,6 +76,16 @@ module Zugpferd
         File.expand_path("catalog_af.ps", __dir__)
       end
 
+      # Runs before zugferd.ps: corrects the XMP Version it writes.
+      def xmp_version_ps_path
+        File.expand_path("xmp_version.ps", __dir__)
+      end
+
+      # Runs after zugferd.ps: sets the /AFRelationship of the profile.
+      def af_relationship_ps_path
+        File.expand_path("af_relationship.ps", __dir__)
+      end
+
       def write_xml_tempfile(xml)
         tmpfile = Tempfile.new(["zugferd", ".xml"])
         tmpfile.binmode
@@ -120,10 +131,15 @@ module Zugpferd
         cmd << "-sZUGFeRDProfile=#{icc_path}"
         cmd << "-sZUGFeRDVersion=#{version}"
         cmd << "-sZUGFeRDConformanceLevel=#{conformance_level}"
+        profile = Incremental::Profile.new(version: version, conformance_level: conformance_level)
+        cmd << "-sZugpferdVersionData=#{profile.version_value}"
+        cmd << "-sZugpferdAFRelationship=#{profile.af_relationship}"
         cmd << "-o"
         cmd << output_path
+        cmd << xmp_version_ps_path
         cmd << ps_path
         cmd << catalog_af_ps_path
+        cmd << af_relationship_ps_path
         cmd << pdf_path
         cmd
       end

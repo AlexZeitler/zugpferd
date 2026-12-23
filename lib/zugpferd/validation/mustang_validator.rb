@@ -26,7 +26,18 @@ module Zugpferd
         stdout, stderr, status = Open3.capture3(*cmd)
         output = "#{stdout}#{stderr}".strip
 
-        Result.new(valid: status.success?, output: output)
+        Result.new(valid: status.success? && self.class.valid_output?(output), output: output)
+      end
+
+      # Mustang's exit code only follows the XML part: an invalid PDF/A
+      # still exits 0. The report has a summary per part (pdf, xml) and
+      # one overall; all of them must say valid.
+      #
+      # @param output [String] Mustang's report
+      # @return [Boolean]
+      def self.valid_output?(output)
+        statuses = output.scan(/<summary status="([^"]*)"/).flatten
+        statuses.any? && statuses.all?("valid")
       end
 
       # @return [Boolean] true wenn das Docker-Image vorhanden ist
