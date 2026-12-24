@@ -71,6 +71,42 @@ Inherits from `Zugpferd::Error`. Raised when the `gs` binary cannot be found in 
 
 Inherits from `Zugpferd::Error`. Raised when Ghostscript returns a non-zero exit code, or when required vendor files (`zugferd.ps`, `default_rgb.icc`) are missing.
 
+## IncrementalEmbedder
+
+Experimental: its API may change. `Embedder` with Ghostscript is and will stay the more accurate way, and this class is not meant to catch up with it; it is for setups that cannot run Ghostscript. Embeds the XML without Ghostscript, as an incremental update: the input's bytes stay as they are, and nothing is converted or repaired. The PDF must declare PDF/A-2 or PDF/A-3, or you vouch for it with `declare_pdfa: true`; it then also adds XMP metadata, an sRGB output intent and a file identifier where they are missing. Needs the `pdf-reader` gem in your Gemfile; zugpferd does not install it. See [Without Ghostscript](/guide/pdf-embedding#without-ghostscript-experimental).
+
+```ruby
+require "zugpferd/pdf"
+
+zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: FerrumPdf.render_pdf(html: html), xml: xml, declare_pdfa: true)
+```
+
+### `embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", declare_pdfa: false) → String`
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `pdf` | `String`, `IO` | (required) | PDF content, or an IO that is read |
+| `xml` | `String` | (required) | XML content to embed (UBL or CII) |
+| `version` | `String` | `"2p1"` | As for `Embedder#embed` |
+| `conformance_level` | `String` | `"EN 16931"` | As for `Embedder#embed` |
+| `declare_pdfa` | `Boolean` | `false` | `true` to vouch that a PDF which declares no PDF/A part meets PDF/A-3b. Ignored for a PDF that declares one |
+
+**Returns:** `String` — the PDF/A-3, binary encoded
+
+**Raises:**
+
+| Exception | When |
+|-----------|------|
+| `Zugpferd::PDF::IncrementalEmbedder::NotPdfA` | Nobody vouches for the PDF, it declares PDF/A-1, or it breaks a rule checked exactly, e.g. a font that is not embedded with `declare_pdfa`. `#problems` lists what was found; each problem ends with its clause of ISO 19005-3, e.g. `(ISO 19005-3, 6.2.11.4.1)` |
+| `Zugpferd::PDF::IncrementalEmbedder::Unsupported` | The PDF is encrypted, is not PDF 1.x, or has an `/EmbeddedFiles` name tree with `/Kids` |
+| `Zugpferd::PDF::IncrementalEmbedder::EmbedError` | The PDF is not readable, its XMP is not well-formed, or it already has an attachment with the invoice's file name. `NotPdfA` and `Unsupported` inherit from it |
+| `Zugpferd::PDF::IncrementalEmbedder::PdfReaderNotFound` | The `pdf-reader` gem is not installed |
+| `ArgumentError` | Invalid version or conformance level; `pdf` is empty or neither a String nor an IO |
+
+`IncrementalEmbedder::CHECKS` lists every check as an `Incremental::Check`, with `#clause`, `#rule`, `#scope` and `#applies` (`:always` or `:declare_pdfa`). `IncrementalEmbedder::NOT_CHECKED` lists what a PDF vouched for with `declare_pdfa: true` may still get wrong. The [guide](/guide/pdf-embedding#what-it-checks-and-what-it-does-not) shows both as a table.
+
 ## Extractor
 
 Reads the embedded invoice XML from a hybrid PDF. Needs the `pdf-reader` gem in your Gemfile; zugpferd does not install it. See [PDF Extraction](/guide/pdf-extraction).

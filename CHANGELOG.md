@@ -5,6 +5,7 @@
 ### Added
 
 - Payment service provider identifier (BT-86), such as the BIC, in data model, UBL and CII readers/writers
+- Experimental: `PDF::IncrementalEmbedder#embed(pdf:, xml:, version:, conformance_level:, declare_pdfa:)` embeds the XML without Ghostscript, as an incremental update, and returns the PDF/A-3 as a String; it takes a String or IO. It converts and repairs nothing, so the PDF must declare PDF/A-2 or PDF/A-3, e.g. as LibreOffice exports it, or the caller vouches for it with `declare_pdfa: true`, e.g. for Chrome (Ferrum, Grover) or Prawn output. It checks exactly what it can read off the PDF, such as embedded fonts and annotation flags, and raises `NotPdfA` otherwise; each problem names its clause of ISO 19005-3. `IncrementalEmbedder::CHECKS` lists the checks with their clause and scope, `NOT_CHECKED` what they leave out. Needs the `pdf-reader` gem. `PDF::Embedder` is unchanged. Its API may change
 
 ### Changed
 
@@ -19,6 +20,10 @@
 
 ### Fixed
 
+- `Validation::MustangValidator#validate` returns `valid: false` for a PDF that is no valid PDF/A. The 0.3.0 entry calls it "full ZUGFeRD validation", but it followed Mustangproject's exit code, which follows the XML alone, so an invalid PDF/A passed
+- `PDF::Embedder` writes the XMP Version `1.0` for Factur-X XRECHNUNG and `2p0` for ZUGFeRD 2.0 XRECHNUNG, as Mustangproject does. Since 0.3.0 it wrote `1p2`, as zugferd.ps does. Mustangproject rejects `1p2`; Factur-X 1.07.2 says the version SHOULD be `1.0` (BR-HYBRID-10)
+- `PDF::Embedder` writes `/AFRelationship /Data` for MINIMUM and BASIC WL, as Factur-X 1.07.2 (6.2.2) requires. Since 0.3.0 it wrote `/Alternative` for every profile
+- The `PDF::IncrementalEmbedder` entry above says it "checks exactly what it can read off the PDF". Its checks cover a few rules, listed in `CHECKS`, and do not validate PDF/A: a PDF with CMYK colours or an annotation without an appearance stream passes them, and its output is no PDF/A. Validate the output with veraPDF
 - UBL and CII writers no longer write a number in scientific notation such as `1.0e-05`, which is no `xsd:decimal`. A Float is written with the 15 significant digits it is exact to
 - UBL and CII writers write texts and attributes that hold a character XML does not allow. A vertical tab and a form feed, the line and page break of Word, are written as a line feed; every other such character is removed, e.g. a null byte. Before, the output was not well-formed, and a null byte raised `ArgumentError: string contains null byte`
 - UBL and CII writers name the element in the `ArgumentError` for a text that is no valid UTF-8, e.g. `Cannot write Note: its text is no valid UTF-8`. Before, the message was `invalid byte sequence in UTF-8`
