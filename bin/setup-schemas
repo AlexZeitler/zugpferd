@@ -141,14 +141,20 @@ echo "    OK"
 
 # --- XRechnung Testsuite ---
 
+# A release, not the newest commit: the paths of the test cases change
+# between releases. After v2026-08-31 they moved from src/test to
+# src/3/test, which the tests do not read.
+TESTSUITE_VERSION="v2026-08-31"
+
 echo ""
-echo "==> Downloading XRechnung test suite..."
+echo "==> Downloading XRechnung test suite $TESTSUITE_VERSION..."
 if [ ! -d "$VENDOR_DIR/testsuite" ]; then
-  git clone --depth 1 \
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$TESTSUITE_VERSION" \
     https://github.com/itplr-kosit/xrechnung-testsuite.git \
     "$VENDOR_DIR/testsuite"
 else
-  cd "$VENDOR_DIR/testsuite" && git pull --ff-only
+  git -C "$VENDOR_DIR/testsuite" fetch --quiet --depth 1 origin tag "$TESTSUITE_VERSION"
+  git -C "$VENDOR_DIR/testsuite" -c advice.detachedHead=false checkout --quiet "$TESTSUITE_VERSION"
 fi
 echo "    OK"
 
