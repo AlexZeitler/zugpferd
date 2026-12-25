@@ -1,3 +1,4 @@
+require_relative "date_value"
 require_relative "decimal"
 
 module Zugpferd
@@ -16,9 +17,9 @@ module Zugpferd
       # @return [Item, nil] BG-31 Item information
       # @return [Price, nil] BG-29 Price details
       attr_accessor :id, :unit_code, :note, :object_identifier,
-                    :object_identifier_scheme, :period_start_date,
-                    :period_end_date, :item, :price
-      attr_reader :invoiced_quantity, :line_extension_amount
+                    :object_identifier_scheme, :item, :price
+      attr_reader :invoiced_quantity, :line_extension_amount,
+                  :period_start_date, :period_end_date
 
       # @param id [String] BT-126 Line identifier
       # @param invoiced_quantity [String, BigDecimal] BT-129 Quantity
@@ -40,6 +41,14 @@ module Zugpferd
 
       def line_extension_amount=(value)
         @line_extension_amount = Decimal.coerce(:line_extension_amount, value, required: true)
+      end
+
+      def period_start_date=(value)
+        @period_start_date = DateValue.coerce(:period_start_date, value)
+      end
+
+      def period_end_date=(value)
+        @period_end_date = DateValue.coerce(:period_end_date, value)
       end
     end
   end
