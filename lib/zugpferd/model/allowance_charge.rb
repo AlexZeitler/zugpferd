@@ -21,12 +21,14 @@ module Zugpferd
 
       # Business terms of an allowance (BG-20)
       ALLOWANCE_TERMS = {
-        amount: "BT-92", base_amount: "BT-93", multiplier_factor: "BT-94", tax_percent: "BT-96",
+        amount: "BT-92", base_amount: "BT-93", multiplier_factor: "BT-94", tax_category_code: "BT-95",
+        tax_percent: "BT-96", reason_code: "BT-98",
       }.freeze
 
       # Business terms of a charge (BG-21)
       CHARGE_TERMS = {
-        amount: "BT-99", base_amount: "BT-100", multiplier_factor: "BT-101", tax_percent: "BT-103",
+        amount: "BT-99", base_amount: "BT-100", multiplier_factor: "BT-101", tax_category_code: "BT-102",
+        tax_percent: "BT-103", reason_code: "BT-105",
       }.freeze
 
       # @return [Boolean] +true+ for charge (BG-21), +false+ for allowance (BG-20)

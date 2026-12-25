@@ -22,10 +22,14 @@ module Zugpferd
       INDICATOR_TERM = "BG-27/BG-28"
 
       # Business terms of an allowance (BG-27)
-      ALLOWANCE_TERMS = { amount: "BT-136", base_amount: "BT-137", multiplier_factor: "BT-138" }.freeze
+      ALLOWANCE_TERMS = {
+        amount: "BT-136", base_amount: "BT-137", multiplier_factor: "BT-138", reason_code: "BT-140",
+      }.freeze
 
       # Business terms of a charge (BG-28)
-      CHARGE_TERMS = { amount: "BT-141", base_amount: "BT-142", multiplier_factor: "BT-143" }.freeze
+      CHARGE_TERMS = {
+        amount: "BT-141", base_amount: "BT-142", multiplier_factor: "BT-143", reason_code: "BT-145",
+      }.freeze
 
       # @return [Boolean] +true+ for charge (BG-28), +false+ for allowance (BG-27)
       # @return [String, nil] BT-139/BT-144 Allowance/charge reason

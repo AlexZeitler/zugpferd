@@ -210,7 +210,9 @@ invoice.issue_date = TZInfo::Timezone.get("Europe/Berlin").to_local(created_at).
 
 ## Strict Mode
 
-With `strict: true` a writer refuses what it would otherwise write so that the document fails the Schematron later. Today that is amounts with more than two decimals. A check added to strict mode in a later version is a breaking change and listed as such in the CHANGELOG. Data the target syntax cannot carry is refused with or without `strict`.
+With `strict: true` a writer refuses what it would otherwise write so that the document fails the Schematron later. Today that is amounts with more than two decimals and codes that are not in their code list. A check added to strict mode in a later version is a breaking change and listed as such in the CHANGELOG. Data the target syntax cannot carry is refused with or without `strict`.
+
+### Amounts
 
 EN 16931 allows at most two decimals for an amount (BR-DEC-01 to BR-DEC-28). A sum of Floats or an unrounded product easily has more, and the writers write what they get. With `strict: true` a writer raises `Zugpferd::StrictError` instead, once for all such amounts of the document:
 
@@ -236,6 +238,36 @@ end
 
 xml = InvoiceXml.writer.write(document)
 ```
+
+### Codes
+
+EN 16931 takes most codes from a code list, e.g. the unit code (BT-130) from UN/ECE Recommendation 20 (BR-CL-23). The writers write any code they get, e.g. `Stk` instead of `C62`, and only a Schematron validator would reject it. With `strict: true` each such code is a finding of the `Zugpferd::StrictError`, with the business term and the rule:
+
+```ruby
+document.line_items.first.unit_code = "Stk"
+Zugpferd::UBL::Writer.new(strict: true).write(document)
+# => Zugpferd::StrictError: BT-130 is not a valid code of BR-CL-23: "Stk"
+```
+
+These codes are checked:
+
+| Rule | Business terms |
+|------|----------------|
+| BR-CL-01 | BT-3 invoice type code |
+| BR-CL-03 | currency of an amount (`currencyID`), e.g. of BT-110 |
+| BR-CL-04, BR-CL-05 | BT-5, BT-6 currency codes |
+| BR-CL-07 | BT-128-1 invoice line object identifier scheme |
+| BR-CL-10 | BT-29-1, BT-46-1 seller and buyer identifier schemes |
+| BR-CL-14 | BT-40, BT-55, BT-80 country codes |
+| BR-CL-16 | BT-81 payment means type code |
+| BR-CL-17, BR-CL-18 | BT-95, BT-102, BT-118, BT-151 VAT category codes |
+| BR-CL-19, BR-CL-20 | BT-98, BT-105, BT-140, BT-145 allowance and charge reason codes |
+| BR-CL-22 | BT-121 VAT exemption reason code |
+| BR-CL-23 | BT-130, BT-150 unit codes |
+| BR-CL-24 | BT-125-1 attached document MIME code |
+| BR-CL-25 | BT-34-1, BT-49-1 electronic address schemes |
+
+The lists come from the CEN Schematron of the version that `bin/setup-schemas` downloads, for UBL and CII each, as they can differ. They are the lists of that version, not of the version a recipient validates with: a code that a newer list adds is refused, and one that a newer list removes is written.
 
 ## Format Conversion
 

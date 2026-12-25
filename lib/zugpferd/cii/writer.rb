@@ -1,5 +1,6 @@
 require "nokogiri"
 require_relative "mapping"
+require_relative "code_lists"
 require_relative "../value_formatter"
 require_relative "../payment_account_check"
 require_relative "../sanitizing_document"
@@ -21,9 +22,14 @@ module Zugpferd
       IBAN = /\A[A-Z]{2}\d{2}[A-Z0-9]{11,30}\z/i
       private_constant :IBAN
 
-      # @param strict [Boolean] raise for the amounts with more than two
-      #   decimals, as from a calculation with Floats, instead of writing them.
-      #   EN 16931 allows no more (BR-DEC-01 to BR-DEC-28)
+      # The code lists strict mode checks with, from the CEN Schematron of this syntax
+      CODE_LISTS = CodeLists::CODES
+
+      # @param strict [Boolean] raise for what would make the document fail
+      #   the Schematron of EN 16931, instead of writing it: amounts with more
+      #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
+      #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
+      #   as a unit code (BR-CL-01 to BR-CL-25, see {CodeLists})
       def initialize(strict: false)
         @strict = strict
       end
@@ -39,7 +45,8 @@ module Zugpferd
       #   entry (BG-23) or a document level allowance or charge (BG-20/BG-21) is in
       #   another currency than the invoice (BT-5)
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
-      #   than two decimals; it holds every such amount
+      #   than two decimals or a code is not in its code list; it holds every
+      #   such value
       def write(document)
         check_preceding_invoices(document)
         check_currencies(document)
@@ -108,7 +115,7 @@ module Zugpferd
       def build_exchanged_document(xml, doc)
         xml["rsm"].ExchangedDocument do
           xml["ram"].ID doc.number
-          xml["ram"].TypeCode doc.type_code
+          xml["ram"].TypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
           xml["ram"].IssueDateTime { date_time_string(xml, doc.issue_date) }
           if doc.note
             xml["ram"].IncludedNote do
@@ -166,7 +173,7 @@ module Zugpferd
           xml["ram"].Name ad.description if ad.description
           if ad.content
             attrs = {}
-            attrs[:mimeCode] = ad.mime_code if ad.mime_code
+            attrs[:mimeCode] = format_code(ad.mime_code, "BR-CL-24", "BT-125-1") if ad.mime_code
             attrs[:filename] = ad.filename if ad.filename
             xml["ram"].AttachmentBinaryObject([ad.content].pack("m0"), attrs)
           end
@@ -184,7 +191,10 @@ module Zugpferd
         xml["ram"].send(element_name) do
           with_scheme, without_scheme = identifiers.partition(&:scheme)
           without_scheme.each { |identifier| xml["ram"].ID identifier.value }
-          with_scheme.each { |identifier| xml["ram"].GlobalID(identifier.value, schemeID: identifier.scheme) }
+          with_scheme.each do |identifier|
+            xml["ram"].GlobalID(identifier.value,
+                                schemeID: format_code(identifier.scheme, "BR-CL-10", seller ? "BT-29-1" : "BT-46-1"))
+          end
 
           xml["ram"].Name party.name
 
@@ -199,12 +209,12 @@ module Zugpferd
 
           build_contact(xml, party.contact) if party.contact
 
-          build_postal_address(xml, party.postal_address) if party.postal_address
+          build_postal_address(xml, party.postal_address, seller ? "BT-40" : "BT-55") if party.postal_address
 
           if party.electronic_address
             xml["ram"].URIUniversalCommunication do
               attrs = {}
-              attrs[:schemeID] = party.electronic_address.scheme if party.electronic_address.scheme
+              attrs[:schemeID] = format_code(party.electronic_address.scheme, "BR-CL-25", seller ? "BT-34-1" : "BT-49-1") if party.electronic_address.scheme
               xml["ram"].URIID(party.electronic_address.value, attrs)
             end
           end
@@ -223,7 +233,7 @@ module Zugpferd
         end
       end
 
-      def build_postal_address(xml, addr)
+      def build_postal_address(xml, addr, country_term)
         xml["ram"].PostalTradeAddress do
           # Order as in the XSD
           xml["ram"].PostcodeCode addr.postal_zone if addr.postal_zone
@@ -231,7 +241,7 @@ module Zugpferd
           xml["ram"].LineTwo addr.additional_street_name if addr.additional_street_name
           xml["ram"].LineThree addr.address_line_3 if addr.address_line_3
           xml["ram"].CityName addr.city_name if addr.city_name
-          xml["ram"].CountryID addr.country_code
+          xml["ram"].CountryID format_code(addr.country_code, "BR-CL-14", country_term)
           xml["ram"].CountrySubDivisionName addr.country_subdivision if addr.country_subdivision
         end
       end
@@ -256,7 +266,7 @@ module Zugpferd
         xml["ram"].ApplicableHeaderTradeDelivery do
           if doc.deliver_to_address
             xml["ram"].ShipToTradeParty do
-              build_postal_address(xml, doc.deliver_to_address)
+              build_postal_address(xml, doc.deliver_to_address, "BT-80")
             end
           end
           if doc.delivery_date
@@ -277,8 +287,8 @@ module Zugpferd
             xml["ram"].PaymentReference doc.payment_instructions.payment_id
           end
 
-          xml["ram"].TaxCurrencyCode doc.tax_currency_code if doc.tax_currency_code
-          xml["ram"].InvoiceCurrencyCode doc.currency_code
+          xml["ram"].TaxCurrencyCode format_code(doc.tax_currency_code, "BR-CL-05", "BT-6") if doc.tax_currency_code
+          xml["ram"].InvoiceCurrencyCode format_code(doc.currency_code, "BR-CL-04", "BT-5")
 
           build_payment_means(xml, doc.payment_instructions) if doc.payment_instructions
 
@@ -334,7 +344,7 @@ module Zugpferd
 
       def build_payment_means(xml, payment)
         xml["ram"].SpecifiedTradeSettlementPaymentMeans do
-          xml["ram"].TypeCode payment.payment_means_code
+          xml["ram"].TypeCode format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
           if payment.card_account_id
             xml["ram"].ApplicableTradeSettlementFinancialCard do
               xml["ram"].ID payment.card_account_id
@@ -372,8 +382,8 @@ module Zugpferd
           xml["ram"].TypeCode "VAT"
           xml["ram"].ExemptionReason sub.exemption_reason if sub.exemption_reason
           xml["ram"].BasisAmount format_amount(sub.taxable_amount, "BT-116")
-          xml["ram"].CategoryCode sub.category_code
-          xml["ram"].ExemptionReasonCode sub.exemption_reason_code if sub.exemption_reason_code
+          xml["ram"].CategoryCode format_code(sub.category_code, "BR-CL-17", "BT-118")
+          xml["ram"].ExemptionReasonCode format_code(sub.exemption_reason_code, "BR-CL-22", "BT-121") if sub.exemption_reason_code
           xml["ram"].RateApplicablePercent format_decimal(sub.percent) if sub.percent
         end
       end
@@ -388,7 +398,7 @@ module Zugpferd
           xml["ram"].TaxBasisTotalAmount format_amount(totals.tax_exclusive_amount, "BT-109")
           if tax_breakdown
             xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount, "BT-110"),
-                                      currencyID: tax_breakdown.currency_code || currency_code)
+                                      currencyID: format_currency(tax_breakdown.currency_code, currency_code, "BT-110"))
           end
           if tax_currency_code && tax_breakdown&.tax_amount_in_tax_currency
             xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount_in_tax_currency, "BT-111"),
@@ -409,12 +419,12 @@ module Zugpferd
           xml["ram"].CalculationPercent format_decimal(ac.multiplier_factor) if ac.multiplier_factor
           xml["ram"].BasisAmount format_amount(ac.base_amount, allowance_charge_term(ac, :base_amount)) if ac.base_amount
           xml["ram"].ActualAmount format_amount(ac.amount, allowance_charge_term(ac, :amount))
-          xml["ram"].ReasonCode ac.reason_code if ac.reason_code
+          xml["ram"].ReasonCode format_code(ac.reason_code, ac.charge? ? "BR-CL-20" : "BR-CL-19", allowance_charge_term(ac, :reason_code)) if ac.reason_code
           xml["ram"].Reason ac.reason if ac.reason
           if ac.tax_category_code
             xml["ram"].CategoryTradeTax do
               xml["ram"].TypeCode "VAT"
-              xml["ram"].CategoryCode ac.tax_category_code
+              xml["ram"].CategoryCode format_code(ac.tax_category_code, "BR-CL-17", allowance_charge_term(ac, :tax_category_code))
               xml["ram"].RateApplicablePercent format_decimal(ac.tax_percent) if ac.tax_percent
             end
           end
@@ -440,7 +450,7 @@ module Zugpferd
                 xml["ram"].ChargeAmount format_decimal(line.price.amount)
                 if line.price.base_quantity
                   attrs = {}
-                  attrs[:unitCode] = line.price.base_quantity_unit_code if line.price.base_quantity_unit_code
+                  attrs[:unitCode] = format_code(line.price.base_quantity_unit_code, "BR-CL-23", "BT-150") if line.price.base_quantity_unit_code
                   xml["ram"].BasisQuantity(format_decimal(line.price.base_quantity), attrs)
                 end
               end
@@ -449,14 +459,14 @@ module Zugpferd
 
           xml["ram"].SpecifiedLineTradeDelivery do
             xml["ram"].BilledQuantity(format_decimal(line.invoiced_quantity),
-                                      unitCode: line.unit_code)
+                                      unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
           end
 
           xml["ram"].SpecifiedLineTradeSettlement do
             if line.item&.tax_category
               xml["ram"].ApplicableTradeTax do
                 xml["ram"].TypeCode "VAT"
-                xml["ram"].CategoryCode line.item.tax_category
+                xml["ram"].CategoryCode format_code(line.item.tax_category, "BR-CL-18", "BT-151")
                 xml["ram"].RateApplicablePercent format_decimal(line.item.tax_percent) if line.item.tax_percent
               end
             end
@@ -483,7 +493,7 @@ module Zugpferd
           xml["ram"].CalculationPercent format_decimal(ac.multiplier_factor) if ac.multiplier_factor
           xml["ram"].BasisAmount format_amount(ac.base_amount, allowance_charge_term(ac, :base_amount)) if ac.base_amount
           xml["ram"].ActualAmount format_amount(ac.amount, allowance_charge_term(ac, :amount))
-          xml["ram"].ReasonCode ac.reason_code if ac.reason_code
+          xml["ram"].ReasonCode format_code(ac.reason_code, ac.charge? ? "BR-CL-20" : "BR-CL-19", allowance_charge_term(ac, :reason_code)) if ac.reason_code
           xml["ram"].Reason ac.reason if ac.reason
         end
       end
@@ -492,7 +502,7 @@ module Zugpferd
         xml["ram"].AdditionalReferencedDocument do
           xml["ram"].IssuerAssignedID line.object_identifier
           xml["ram"].TypeCode LINE_OBJECT_IDENTIFIER_TYPE_CODE
-          xml["ram"].ReferenceTypeCode line.object_identifier_scheme if line.object_identifier_scheme
+          xml["ram"].ReferenceTypeCode format_code(line.object_identifier_scheme, "BR-CL-07", "BT-128-1") if line.object_identifier_scheme
         end
       end
 

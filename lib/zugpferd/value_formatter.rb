@@ -26,21 +26,58 @@ module Zugpferd
       text
     end
 
-    # Raises the findings {#format_amount} recorded, all in one error. A
-    # writer empties +@strict_findings+ before it writes a document and calls
-    # this when it has written it.
+    # Returns +code+ as it is. A writer with +strict: true+ records a finding
+    # for a code that is not in the code list of +rule+, such as "Stk" as a
+    # unit code, as the Schematron of EN 16931 would reject it, and writes it
+    # all the same; see {#raise_strict_findings}. Like the Schematron it
+    # ignores whitespace around the code, except for MIME codes (BR-CL-24),
+    # and case for VAT exemption reasons (BR-CL-22). The lists are those of
+    # the writer's syntax, in its +CODE_LISTS+.
+    #
+    # @param code [String, nil] the code; nil is not checked
+    # @param rule [String] the code list rule, e.g. "BR-CL-23"
+    # @param business_term [String] the business term, for the finding
+    def format_code(code, rule, business_term)
+      return code unless @strict && code
+
+      normalized = code.to_s
+      normalized = normalized.strip unless rule == "BR-CL-24"
+      normalized = normalized.upcase if rule == "BR-CL-22"
+      return code if self.class::CODE_LISTS.fetch(rule).include?(normalized)
+
+      @strict_findings << InvalidValueError.new(business_term, code.to_s, "code of #{rule}")
+      code
+    end
+
+    # The currency of an amount: one the model states, as a reader found it,
+    # checked like any code (BR-CL-03), else the invoice currency (BT-5).
+    # That one is checked once as BT-5 (BR-CL-04), not again at every amount
+    # that falls back to it.
+    #
+    # @param currency_code [String, nil] the currency the model states
+    # @param invoice_currency_code [String] BT-5
+    # @param business_term [String] the business term of the amount, for the finding
+    def format_currency(currency_code, invoice_currency_code, business_term)
+      return invoice_currency_code if currency_code.nil?
+
+      format_code(currency_code, "BR-CL-03", business_term)
+    end
+
+    # Raises the findings {#format_amount} and {#format_code} recorded, all
+    # in one error. A writer empties +@strict_findings+ before it writes a
+    # document and calls this when it has written it.
     #
     # @raise [StrictError] if there is at least one finding
     def raise_strict_findings
       raise StrictError.new(@strict_findings) unless @strict_findings.empty?
     end
 
-    # The business term of an amount of an allowance or charge, of the
+    # The business term of a value of an allowance or charge, of the
     # document ({Model::AllowanceCharge}) or of a line
     # ({Model::LineAllowanceCharge}); both classes name their terms
-    def allowance_charge_term(allowance_charge, amount)
+    def allowance_charge_term(allowance_charge, attribute)
       terms = allowance_charge.charge? ? allowance_charge.class::CHARGE_TERMS : allowance_charge.class::ALLOWANCE_TERMS
-      terms.fetch(amount)
+      terms.fetch(attribute)
     end
 
     # Writes a BigDecimal or a Float in plain notation without trailing zeros,
