@@ -397,6 +397,7 @@ module Zugpferd
                                          currencyID: currency_code)
           build_line_period(xml, line) if line.period_start_date || line.period_end_date
           build_line_object_identifier(xml, line) if line.object_identifier
+          line.allowance_charges.each { |ac| build_line_allowance_charge(xml, ac, currency_code) }
           build_item(xml, line.item) if line.item
           build_price(xml, line.price, currency_code) if line.price
         end
@@ -415,6 +416,19 @@ module Zugpferd
         xml["cac"].DocumentReference do
           xml["cbc"].ID(line.object_identifier, attrs)
           xml["cbc"].DocumentTypeCode LINE_OBJECT_IDENTIFIER_TYPE_CODE
+        end
+      end
+
+      # Like {#build_allowance_charge}, without the VAT category, which the
+      # line has at its item
+      def build_line_allowance_charge(xml, ac, currency_code)
+        xml["cac"].AllowanceCharge do
+          xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
+          xml["cbc"].AllowanceChargeReasonCode ac.reason_code if ac.reason_code
+          xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
+          xml["cbc"].MultiplierFactorNumeric format_decimal(ac.multiplier_factor) if ac.multiplier_factor
+          xml["cbc"].Amount(format_decimal(ac.amount), currencyID: currency_code)
+          xml["cbc"].BaseAmount(format_decimal(ac.base_amount), currencyID: currency_code) if ac.base_amount
         end
       end
 

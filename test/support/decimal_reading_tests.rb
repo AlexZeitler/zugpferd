@@ -125,6 +125,11 @@ module DecimalReadingTests
 
     invoice.allowance_charges << allowance_charge(false, "10.00", "Rabatt")
     invoice.allowance_charges << allowance_charge(true, "5.00", "Fracht")
+    [false, true].each do |charge|
+      invoice.line_items.first.allowance_charges << Zugpferd::Model::LineAllowanceCharge.new(
+        charge_indicator: charge, amount: "10.00", base_amount: "100.00", multiplier_factor: "10"
+      )
+    end
     invoice
   end
 

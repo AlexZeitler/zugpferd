@@ -152,6 +152,35 @@ line = Zugpferd::Model::LineItem.new(
 | `period_end_date` | BT-135 | `Date` | Invoice line period end date |
 | `item` | BG-31 | `Item` | Item information |
 | `price` | BG-29 | `Price` | Price details |
+| `allowance_charges` | BG-27/28 | `Array<LineAllowanceCharge>` | Allowances/charges of the line |
+
+## LineAllowanceCharge (BG-27 / BG-28)
+
+Allowance (BG-27) or charge (BG-28) of an invoice line. For 10 pieces at 100.00 with 10 % off, the line total (BT-131) is 900.00:
+
+```ruby
+line.allowance_charges << Zugpferd::Model::LineAllowanceCharge.new(
+  charge_indicator: false,
+  amount: "100.00",
+  base_amount: "1000.00",
+  multiplier_factor: "10",
+  reason_code: "95",
+  reason: "Discount"
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `charge_indicator` | — | `Boolean` | `true` = charge (BG-28), `false` = allowance (BG-27) (required) |
+| `amount` | BT-136/141 | `BigDecimal` | Amount without VAT (required) |
+| `base_amount` | BT-137/142 | `BigDecimal` | Base amount |
+| `multiplier_factor` | BT-138/143 | `BigDecimal` | Percentage |
+| `reason` | BT-139/144 | `String` | Reason |
+| `reason_code` | BT-140/145 | `String` | Reason code (allowance: UNTDID 5189, charge: UNTDID 7161) |
+
+EN 16931 asks for a reason or a reason code (BR-42, BR-44). There is no VAT category here: the one of the item (BT-151) applies. The amount is already part of `line_extension_amount` (BT-131), which the writers write as given: they do not calculate it or check it. The XRechnung rules of the Schematron validation report a line total that does not match (PEPPOL-EN16931-R120).
+
+A discount within the price (BT-147, the difference between the gross and the net price) is not read as an allowance of the line.
 
 ## Item (BG-31)
 

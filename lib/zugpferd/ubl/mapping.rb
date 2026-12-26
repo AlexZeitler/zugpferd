@@ -195,6 +195,11 @@ module Zugpferd
         end_date:   "cbc:EndDate",
       }.freeze
 
+      # Allowances (BG-27) and charges (BG-28) of the line, fields as in
+      # ALLOWANCE_CHARGE_FIELDS. The one below cac:Price is the item price
+      # discount (BT-147)
+      LINE_ALLOWANCE_CHARGE = "cac:AllowanceCharge"
+
       # Item (BG-31)
       ITEM = "cac:Item"
       ITEM_FIELDS = {

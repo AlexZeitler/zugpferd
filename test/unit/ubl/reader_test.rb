@@ -18,6 +18,8 @@ class UBLReaderTest < Minitest::Test
   LINE = "/ubl:Invoice/cac:InvoiceLine"
   ALLOWANCE = "/ubl:Invoice/cac:AllowanceCharge[cbc:ChargeIndicator='false']"
   CHARGE = "/ubl:Invoice/cac:AllowanceCharge[cbc:ChargeIndicator='true']"
+  LINE_ALLOWANCE = "#{LINE}/cac:AllowanceCharge[cbc:ChargeIndicator='false']"
+  LINE_CHARGE = "#{LINE}/cac:AllowanceCharge[cbc:ChargeIndicator='true']"
 
   DECIMAL_PATHS = {
     "BT-106" => "#{TOTALS}/cbc:LineExtensionAmount",
@@ -46,6 +48,12 @@ class UBLReaderTest < Minitest::Test
     "BT-100" => "#{CHARGE}/cbc:BaseAmount",
     "BT-101" => "#{CHARGE}/cbc:MultiplierFactorNumeric",
     "BT-103" => "#{CHARGE}/cac:TaxCategory/cbc:Percent",
+    "BT-136" => "#{LINE_ALLOWANCE}/cbc:Amount",
+    "BT-137" => "#{LINE_ALLOWANCE}/cbc:BaseAmount",
+    "BT-138" => "#{LINE_ALLOWANCE}/cbc:MultiplierFactorNumeric",
+    "BT-141" => "#{LINE_CHARGE}/cbc:Amount",
+    "BT-142" => "#{LINE_CHARGE}/cbc:BaseAmount",
+    "BT-143" => "#{LINE_CHARGE}/cbc:MultiplierFactorNumeric",
   }.freeze
 
   CHARGE_INDICATOR_PATH = "(/ubl:Invoice/cac:AllowanceCharge)[2]/cbc:ChargeIndicator"
@@ -57,6 +65,7 @@ class UBLReaderTest < Minitest::Test
 
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-110 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
+    BT-136 BT-141
   ].freeze
 
   DATE_PATHS = {
