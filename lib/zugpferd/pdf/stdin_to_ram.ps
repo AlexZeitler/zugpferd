@@ -1,0 +1,33 @@
+%!PS
+% Copies the invoice XML and the input PDF from stdin into Ghostscript's
+% in-memory file system (%ram%), so InMemoryEmbedder needs no files on disk.
+%
+% stdin holds a line with the XML size in bytes, the XML, then the PDF up to
+% the end of the input:
+%
+%   <size>\n<xml bytes><pdf bytes>
+%
+% zugferd.ps then reads -sZUGFeRDXMLFile=%ram%/zugpferd/invoice.xml. It needs
+% a file with a size (the status operator), which a pipe does not provide.
+% Ghostscript runs %ram%/zugpferd/input.pdf as the last input file.
+/zp_in (%stdin) (r) file def
+/zp_buf 65536 string def
+
+/zp_len zp_in 32 string readline pop cvi def
+/zp_out (%ram%/zugpferd/invoice.xml) (w) file def
+{
+  zp_len 0 le { exit } if
+  zp_len zp_buf length lt { zp_buf 0 zp_len getinterval } { zp_buf } ifelse
+  zp_in exch readstring
+  exch dup zp_out exch writestring
+  length zp_len exch sub /zp_len exch def
+  not zp_len 0 gt and {
+    (\nERROR - stdin ended before the end of the XML invoice\n) print
+    /readstring cvx /ioerror signalerror
+  } if
+} loop
+zp_out closefile
+
+/zp_out (%ram%/zugpferd/input.pdf) (w) file def
+{ zp_in zp_buf readstring exch zp_out exch writestring not { exit } if } loop
+zp_out closefile
