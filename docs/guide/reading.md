@@ -71,6 +71,11 @@ doc.line_items.each do |line|
   line.line_extension_amount # BT-131: Line total
   line.item.name             # BT-153: Item name
   line.price.amount          # BT-146: Item net price
+  line.allowance_charges.each do |ac|
+    ac.charge?               # true: charge (BG-28), false: allowance (BG-27)
+    ac.amount                # BT-136/BT-141: Amount, already part of the line total
+    ac.reason                # BT-139/BT-144: Reason
+  end
 end
 
 # Totals

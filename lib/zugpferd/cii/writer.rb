@@ -401,6 +401,7 @@ module Zugpferd
             end
 
             build_period(xml, line.period_start_date, line.period_end_date) if line.period_start_date || line.period_end_date
+            line.allowance_charges.each { |ac| build_line_allowance_charge(xml, ac) }
 
             xml["ram"].SpecifiedTradeSettlementLineMonetarySummation do
               xml["ram"].LineTotalAmount format_decimal(line.line_extension_amount)
@@ -408,6 +409,21 @@ module Zugpferd
 
             build_line_object_identifier(xml, line) if line.object_identifier
           end
+        end
+      end
+
+      # Like {#build_allowance_charge}, without the VAT category, which the
+      # line has in its settlement
+      def build_line_allowance_charge(xml, ac)
+        xml["ram"].SpecifiedTradeAllowanceCharge do
+          xml["ram"].ChargeIndicator do
+            xml["udt"].Indicator ac.charge_indicator.to_s
+          end
+          xml["ram"].CalculationPercent format_decimal(ac.multiplier_factor) if ac.multiplier_factor
+          xml["ram"].BasisAmount format_decimal(ac.base_amount) if ac.base_amount
+          xml["ram"].ActualAmount format_decimal(ac.amount)
+          xml["ram"].ReasonCode ac.reason_code if ac.reason_code
+          xml["ram"].Reason ac.reason if ac.reason
         end
       end
 

@@ -194,6 +194,11 @@ module Zugpferd
         end_date:   "ram:EndDateTime/udt:DateTimeString",
       }.freeze
 
+      # Allowances (BG-27) and charges (BG-28) of the line, fields as in
+      # ALLOWANCE_CHARGE_FIELDS. ram:AppliedTradeAllowanceCharge at the gross
+      # price is the item price discount (BT-147)
+      LINE_ALLOWANCE_CHARGE = "ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeAllowanceCharge"
+
       # Item (BG-31)
       ITEM = "ram:SpecifiedTradeProduct"
       ITEM_FIELDS = {

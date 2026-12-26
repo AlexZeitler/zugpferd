@@ -262,8 +262,22 @@ module Zugpferd
           object_identifier_scheme: object_identifier&.[]("schemeID"),
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
+          allowance_charges: node.xpath(LINE_ALLOWANCE_CHARGE, @ns).map { |n| build_line_allowance_charge(n) },
           item: build_item(item_node),
           price: build_price(price_node),
+        )
+      end
+
+      def build_line_allowance_charge(node)
+        charge = charge?(node, Model::LineAllowanceCharge::INDICATOR_TERM)
+        terms = charge ? Model::LineAllowanceCharge::CHARGE_TERMS : Model::LineAllowanceCharge::ALLOWANCE_TERMS
+        Model::LineAllowanceCharge.new(
+          charge_indicator: charge,
+          reason: text(node, ALLOWANCE_CHARGE_FIELDS[:reason]),
+          reason_code: text(node, ALLOWANCE_CHARGE_FIELDS[:reason_code]),
+          amount: required_decimal(node, ALLOWANCE_CHARGE_FIELDS[:amount], terms[:amount]),
+          base_amount: decimal(node, ALLOWANCE_CHARGE_FIELDS[:base_amount], terms[:base_amount]),
+          multiplier_factor: decimal(node, ALLOWANCE_CHARGE_FIELDS[:multiplier_factor], terms[:multiplier_factor]),
         )
       end
 
@@ -335,8 +349,7 @@ module Zugpferd
         @ns
       end
 
-      def charge?(node)
-        term = Model::AllowanceCharge::INDICATOR_TERM
+      def charge?(node, term = Model::AllowanceCharge::INDICATOR_TERM)
         parse_required_boolean(value(node, ALLOWANCE_CHARGE_FIELDS[:charge_indicator], term), term)
       end
 

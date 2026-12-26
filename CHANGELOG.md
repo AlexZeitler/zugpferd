@@ -5,6 +5,7 @@
 ### Added
 
 - Payment service provider identifier (BT-86), such as the BIC, in data model, UBL and CII readers/writers
+- Allowances (BG-27) and charges (BG-28) of an invoice line (`LineItem#allowance_charges`, `Model::LineAllowanceCharge`) with amount (BT-136/BT-141), base amount (BT-137/BT-142), percentage (BT-138/BT-143), reason (BT-139/BT-144) and reason code (BT-140/BT-145) in data model, UBL and CII readers/writers. Before, the readers dropped them, so a line of 10 x 100.00 with a total of 900.00 had no explanation. The readers check them like those of the document: an invalid amount or charge indicator raises `Zugpferd::InvalidValueError`, a missing one `Zugpferd::MissingValueError`
 - `PDF::Embedder#embed` takes `xml_modified_at:`, a `Time`, for the modification date (`ModDate`) of the embedded XML. Default: the time of embedding
 
 ### Changed

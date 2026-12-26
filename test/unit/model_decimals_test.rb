@@ -102,6 +102,7 @@ class ModelDecimalsTest < Minitest::Test
     TaxBreakdown => %i[tax_amount tax_amount_in_tax_currency],
     TaxSubtotal => %i[taxable_amount tax_amount percent],
     AllowanceCharge => %i[amount base_amount multiplier_factor tax_percent],
+    LineAllowanceCharge => %i[amount base_amount multiplier_factor],
   }.freeze
 
   # Mandatory in the constructor of its model
@@ -113,6 +114,7 @@ class ModelDecimalsTest < Minitest::Test
     TaxBreakdown => %i[tax_amount],
     TaxSubtotal => %i[taxable_amount tax_amount],
     AllowanceCharge => %i[amount],
+    LineAllowanceCharge => %i[amount],
   }.freeze
 
   def test_every_decimal_of_the_models_is_converted
@@ -191,6 +193,7 @@ class ModelDecimalsTest < Minitest::Test
       TaxBreakdown.new(tax_amount: 1, currency_code: "EUR"),
       TaxSubtotal.new(taxable_amount: 1, tax_amount: 1, category_code: "S", currency_code: "EUR"),
       AllowanceCharge.new(charge_indicator: true, amount: 1),
+      LineAllowanceCharge.new(charge_indicator: true, amount: 1),
     ]
   end
 end
