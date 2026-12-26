@@ -20,6 +20,9 @@ module Zugpferd
                     :period_end_date, :item, :price
       attr_reader :invoiced_quantity, :line_extension_amount
 
+      # @return [Array<LineAllowanceCharge>] BG-27/BG-28 Allowances and charges of the line
+      attr_accessor :allowance_charges
+
       # @param id [String] BT-126 Line identifier
       # @param invoiced_quantity [String, BigDecimal] BT-129 Quantity
       # @param unit_code [String] BT-130 Unit of measure code
@@ -31,6 +34,7 @@ module Zugpferd
         self.invoiced_quantity = invoiced_quantity
         @unit_code = unit_code
         self.line_extension_amount = line_extension_amount
+        @allowance_charges = []
         rest.each { |k, v| public_send(:"#{k}=", v) }
       end
 

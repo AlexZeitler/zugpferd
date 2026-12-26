@@ -87,6 +87,24 @@ invoice.payment_instructions = Zugpferd::Model::PaymentInstructions.new(
 )
 ```
 
+## Discounts and Surcharges on a Line
+
+A line carries its allowances (BG-27) and charges (BG-28). Pass the line total (BT-131) with them already applied; the writers do not calculate it. For 10 pieces at 100.00 with 10 % off:
+
+```ruby
+line.line_extension_amount = "900.00"
+line.allowance_charges << Zugpferd::Model::LineAllowanceCharge.new(
+  charge_indicator: false,   # true for a surcharge
+  amount: "100.00",
+  base_amount: "1000.00",
+  multiplier_factor: "10",
+  reason_code: "95",
+  reason: "Discount"
+)
+```
+
+The VAT breakdown and the document totals must then be based on 900.00 as well. A discount on the whole invoice belongs in `invoice.allowance_charges` (`AllowanceCharge`, BG-20).
+
 ## Document Types
 
 Each document type has its own class with a default `type_code`:

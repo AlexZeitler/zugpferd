@@ -21,6 +21,9 @@ class CIIReaderTest < Minitest::Test
   PRICE = "#{LINE}/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice"
   ALLOWANCE = "#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator='false']"
   CHARGE = "#{SETTLEMENT}/ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator='true']"
+  LINE_ENTRY = "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeAllowanceCharge"
+  LINE_ALLOWANCE = "#{LINE_ENTRY}[ram:ChargeIndicator/udt:Indicator='false']"
+  LINE_CHARGE = "#{LINE_ENTRY}[ram:ChargeIndicator/udt:Indicator='true']"
 
   DECIMAL_PATHS = {
     "BT-106" => "#{TOTALS}/ram:LineTotalAmount",
@@ -49,6 +52,12 @@ class CIIReaderTest < Minitest::Test
     "BT-100" => "#{CHARGE}/ram:BasisAmount",
     "BT-101" => "#{CHARGE}/ram:CalculationPercent",
     "BT-103" => "#{CHARGE}/ram:CategoryTradeTax/ram:RateApplicablePercent",
+    "BT-136" => "#{LINE_ALLOWANCE}/ram:ActualAmount",
+    "BT-137" => "#{LINE_ALLOWANCE}/ram:BasisAmount",
+    "BT-138" => "#{LINE_ALLOWANCE}/ram:CalculationPercent",
+    "BT-141" => "#{LINE_CHARGE}/ram:ActualAmount",
+    "BT-142" => "#{LINE_CHARGE}/ram:BasisAmount",
+    "BT-143" => "#{LINE_CHARGE}/ram:CalculationPercent",
   }.freeze
 
   CHARGE_INDICATOR_PATH =
@@ -62,6 +71,7 @@ class CIIReaderTest < Minitest::Test
   # BT-110 may be missing in CII, see the tests on MissingTaxTotalError
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
+    BT-136 BT-141
   ].freeze
 
   DATE_PATHS = {
