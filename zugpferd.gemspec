@@ -8,15 +8,15 @@ Gem::Specification.new do |spec|
                         "syntaxes with dedicated classes for Invoice, Credit Note, Corrected Invoice, " \
                         "Self-billed Invoice, Partial Invoice and Prepayment Invoice."
   spec.license       = "MIT"
-  spec.homepage      = "https://alexzeitler.github.io/zugpferd/"
+  spec.homepage      = "https://zugpferd.dev/"
   spec.required_ruby_version = ">= 3.2"
 
   spec.metadata = {
-    "source_code_uri"   => "https://github.com/alexzeitler/zugpferd",
+    "source_code_uri"   => "https://github.com/zugpferd-dev/zugpferd",
     "homepage_uri"      => spec.homepage,
-    "changelog_uri"     => "https://github.com/alexzeitler/zugpferd/blob/master/CHANGELOG.md",
+    "changelog_uri"     => "https://github.com/zugpferd-dev/zugpferd/blob/master/CHANGELOG.md",
     "documentation_uri" => "https://www.rubydoc.info/gems/zugpferd",
-    "bug_tracker_uri"   => "https://github.com/alexzeitler/zugpferd/issues",
+    "bug_tracker_uri"   => "https://github.com/zugpferd-dev/zugpferd/issues",
   }
 
   spec.files = Dir["lib/**/*.rb"] + Dir["lib/**/*.ps"] + Dir["vendor/zugferd/**/*"] + ["bin/setup-schemas"]

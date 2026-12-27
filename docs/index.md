@@ -3,7 +3,7 @@ layout: home
 head:
   - - meta
     - property: og:image
-      content: https://alexzeitler.github.io/zugpferd/og-image.png
+      content: https://zugpferd.dev/og-image.png
   - - meta
     - property: og:image:width
       content: '1280'

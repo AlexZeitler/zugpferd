@@ -2,12 +2,12 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Zugpferd',
-  base: '/zugpferd/',
-  // Deploy URL: https://alexzeitler.github.io/zugpferd/
+  base: '/',
+  // Deploy URL: https://zugpferd.dev/
   description: 'Ruby library for reading and writing EN 16931 electronic invoices (UBL 2.1 & UN/CEFACT CII)',
   head: [
-    ['link', { rel: 'icon', href: '/zugpferd/favicon.ico', sizes: 'any' }],
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/zugpferd/favicon.svg' }]
+    ['link', { rel: 'icon', href: '/favicon.ico', sizes: 'any' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
   ],
   themeConfig: {
     logo: '/logo-icon.svg',
@@ -43,7 +43,7 @@ export default defineConfig({
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/alexzeitler/zugpferd' }
+      { icon: 'github', link: 'https://github.com/zugpferd-dev/zugpferd' }
     ]
   }
 })
