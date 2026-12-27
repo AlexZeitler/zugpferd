@@ -1,0 +1,18 @@
+%!PS
+% Sets the /AFRelationship of the invoice's file specification.
+%
+% zugferd.ps always writes /Alternative. Factur-X 1.07.2, clause 6.2.2,
+% requires /Data for MINIMUM and BASIC WL, whose XML carries less than the
+% visible invoice. Ghostscript runs this file after zugferd.ps, so {FSDict}
+% exists; the guards mirror zugferd.ps, which creates it only with the XML
+% file and the ICC profile.
+/ZugpferdAFRelationship where {
+  pop
+  /ZUGFeRDXMLFile where {
+    pop
+    /ZUGFeRDProfile where {
+      pop
+      [ {FSDict} << /AFRelationship ZugpferdAFRelationship cvn >> /PUT pdfmark
+    } if
+  } if
+} if

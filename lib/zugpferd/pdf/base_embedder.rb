@@ -1,4 +1,5 @@
 require "open3"
+require_relative "profile"
 
 module Zugpferd
   module PDF
@@ -30,6 +31,16 @@ module Zugpferd
         @catalog_af_ps_path ||= File.expand_path("catalog_af.ps", __dir__)
       end
 
+      # Runs before zugferd.ps: corrects the XMP Version it writes.
+      def xmp_version_ps_path
+        @xmp_version_ps_path ||= File.expand_path("xmp_version.ps", __dir__)
+      end
+
+      # Runs after zugferd.ps: sets the /AFRelationship of the profile.
+      def af_relationship_ps_path
+        @af_relationship_ps_path ||= File.expand_path("af_relationship.ps", __dir__)
+      end
+
       def ensure_ghostscript!
         _, _, status = Open3.capture3("gs", "--version")
         raise GhostscriptNotFound, "Ghostscript (gs) not found in PATH" unless status.success?
@@ -48,16 +59,7 @@ module Zugpferd
       end
 
       def validate_version!(version, conformance_level)
-        raise ArgumentError, "Unknown version: #{version}. Valid: #{VERSIONS.join(", ")}" unless VERSIONS.include?(version)
-
-        if version != "rc"
-          valid_levels = CONFORMANCE_LEVELS[version]
-          unless valid_levels&.include?(conformance_level)
-            raise ArgumentError,
-                  "Unknown conformance level '#{conformance_level}' for version #{version}. " \
-                    "Valid: #{valid_levels.join(", ")}"
-          end
-        end
+        Profile.new(version: version, conformance_level: conformance_level)
       end
 
       def validate_xml_modified_at!(xml_modified_at)
@@ -82,6 +84,7 @@ module Zugpferd
 
       def ghostscript_command(xml_file:, input_pdf:, output:, version:, conformance_level:, xml_modified_at:,
                               options: [], preludes: [])
+        profile = Profile.new(version: version, conformance_level: conformance_level)
         [
           "gs",
           *options,
@@ -96,10 +99,14 @@ module Zugpferd
           "-sZUGFeRDConformanceLevel=#{conformance_level}",
           # Without it zugferd.ps writes a fixed date of 2013 as ModDate
           "-sZUGFeRDDateTime=#{pdf_date(xml_modified_at)}",
+          "-sZugpferdVersionData=#{profile.version_value}",
+          "-sZugpferdAFRelationship=#{profile.af_relationship}",
           "-sOutputFile=#{output}",
           *preludes,
+          xmp_version_ps_path,
           zugferd_ps_path,
           catalog_af_ps_path,
+          af_relationship_ps_path,
           input_pdf,
         ]
       end
