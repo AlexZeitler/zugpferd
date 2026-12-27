@@ -55,7 +55,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `buyer` | BG-7 | `TradeParty` | Buyer party |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
 | `allowance_charges` | BG-20/21 | `Array<AllowanceCharge>` | Document-level allowances/charges |
-| `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries only the first) |
+| `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries one, the CII writer raises for more) |
 | `additional_documents` | BG-24 | `Array<AdditionalDocument>` | Additional supporting documents and embedded attachments |
 | `tax_breakdown` | BG-23 | `TaxBreakdown` | VAT breakdown |
 | `monetary_totals` | BG-22 | `MonetaryTotals` | Document totals |
@@ -289,8 +289,8 @@ payment.account_id = "DE89370400440532013000"
 | `payment_means_code` | BT-81 | `String` | Payment means code (required) |
 | `payment_id` | BT-83 | `String` | Payment reference |
 | `account_id` | BT-84 | `String` | IBAN |
-| `account_name` | BT-85 | `String` | Payment account name |
-| `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Written with `account_id` only |
+| `account_name` | BT-85 | `String` | Payment account name. Needs `account_id`, the writers raise without it |
+| `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Needs `account_id`, the writers raise without it |
 | `note` | BT-20 | `String` | Payment terms |
 | `card_account_id` | BT-87 | `String` | Payment card number |
 | `card_holder_name` | BT-88 | `String` | Card holder name |

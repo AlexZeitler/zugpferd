@@ -154,6 +154,36 @@ xml = Zugpferd::CII::Writer.new.write(document)
 File.write("output_cii.xml", xml)
 ```
 
+## Data the Writers Refuse
+
+A writer raises `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and writes no XML if one of these values would be lost. The XML without it would still be valid, so nobody would notice:
+
+| Value | Raised by | Ways out |
+|-------|-----------|----------|
+| More than one preceding invoice (BG-3) | CII writer | Keep one and name the others in the note (BT-22), or write UBL |
+| Due date (BT-9) of a credit note without payment instructions (BG-16) | UBL writer | Add payment instructions with a payment means code (BT-81), or write CII |
+| Payment account name (BT-85) or payment service provider identifier (BT-86) without the payment account identifier (BT-84) | Both | Add BT-84, or leave BT-85 and BT-86 out |
+
+The error has the parts of its message as attributes:
+
+```ruby
+begin
+  xml = Zugpferd::CII::Writer.new.write(document)
+rescue Zugpferd::UnwritableValueError => e
+  e.message   # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
+  e.element   # => "BG-3"
+  e.syntax    # => "CII"
+  e.limit     # => "CII has a place for one preceding invoice, and the document has 2"
+  e.ways_out  # => ["keep one and name the others in the note (BT-22)", "write UBL"]
+end
+```
+
+If several values would be lost, the error names the first case found.
+
+## Characters the Writers Change
+
+XML 1.0 does not allow every character. In every text and attribute, the writers replace a vertical tab and a form feed, the line and page break of Word, with a line feed, and remove every other character XML does not allow, e.g. a null byte or U+0002. They do so without notice.
+
 ## Decimals
 
 The models convert every amount, price, quantity and percentage to a `BigDecimal` when it is assigned, and raise `ArgumentError` for a value that is no number. A String must be a plain decimal such as `"10.50"`, with at most 30 digits; `"1_000"`, `"1,5"` and `"1.0e-05"` are none. Any other object is taken by its `to_s`. Decimals are not rounded off.
@@ -189,3 +219,5 @@ ubl_xml = Zugpferd::UBL::Writer.new.write(doc)
 doc = Zugpferd::UBL::Reader.new.read(ubl_xml)
 cii_xml = Zugpferd::CII::Writer.new.write(doc)
 ```
+
+A document that is valid in one format can hold a value the other has no place for. The writer then raises, see [Data the Writers Refuse](#data-the-writers-refuse).

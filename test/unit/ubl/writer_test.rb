@@ -111,13 +111,6 @@ class UBLWriterTest < Minitest::Test
     assert_equal "COBADEFFXXX", xpath_text(account, "cac:FinancialInstitutionBranch/cbc:ID")
   end
 
-  def test_omits_payment_service_provider_identifier_without_an_account
-    invoice = invoice_with_due_date
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
-
-    assert_empty write(invoice).xpath("//cac:FinancialInstitutionBranch", UBL_NS)
-  end
-
   def test_payment_service_provider_identifier_survives_roundtrip
     invoice = invoice_with_due_date
     invoice.payment_instructions.account_id = "DE89370400440532013000"

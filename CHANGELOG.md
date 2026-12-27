@@ -11,6 +11,12 @@
 
 ### Changed
 
+**Breaking:** the writers raise `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write no XML in three cases where they left a value out without notice ([#25](https://github.com/AlexZeitler/zugpferd/issues/25)). The message names the value, the limit and the ways out, and `element`, `syntax`, `limit` and `ways_out` hold them as attributes. This also affects reading one format and writing the other.
+
+- **Breaking:** CII writer, for more than one preceding invoice (BG-3). Before, it wrote only the first. Keep one and name the others in the note (BT-22), or write UBL
+- **Breaking:** UBL writer, for the due date (BT-9) of a credit note without payment instructions (BG-16). Add them with a payment means code (BT-81), or write CII
+- **Breaking:** both writers, for a payment account name (BT-85) or payment service provider identifier (BT-86) without the payment account identifier (BT-84). Add BT-84, or leave the two out
+
 **Breaking:** the models convert every amount, price, quantity and percentage to a `BigDecimal` when it is assigned: in the constructor and through a writer, for the mandatory and the optional ones. Before, only the constructor converted, and only the mandatory ones. The four entries marked as breaking are what a caller may notice.
 
 - **Breaking:** a Float or a String assigned through a writer is held as a `BigDecimal`. Before, the model kept it as it was. A Float is taken with the 15 significant digits it is exact to: `0.1 + 0.2` is `0.3`, before `0.30000000000000004`
