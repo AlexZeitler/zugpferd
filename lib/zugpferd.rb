@@ -76,13 +76,13 @@ module Zugpferd
   #   begin
   #     Zugpferd::CII::Writer.new.write(document)
   #   rescue Zugpferd::UnwritableValueError => e
-  #     e.element  # => "BG-3"
-  #     e.ways_out # => ["keep one and name the others in the note (BT-22)", "write UBL"]
+  #     e.business_term # => "BG-3"
+  #     e.ways_out      # => ["keep one and name the others in the note (BT-22)", "write UBL"]
   #   end
   class UnwritableValueError < Error
     # @return [String] the business term or group that would be lost, e.g.
     #   "BG-3", or "BT-85 and BT-86" if both would be
-    attr_reader :element
+    attr_reader :business_term
     # @return [String] the syntax that was to be written, "UBL" or "CII"
     attr_reader :syntax
     # @return [String] why the value cannot be written
@@ -90,16 +90,16 @@ module Zugpferd
     # @return [Array<String>] what the caller can do, each on its own is enough
     attr_reader :ways_out
 
-    # @param element [String] the business term or group, e.g. "BG-3"
+    # @param business_term [String] the business term or group, e.g. "BG-3"
     # @param syntax [String] "UBL" or "CII"
     # @param limit [String] why the value cannot be written
     # @param ways_out [Array<String>] what the caller can do
-    def initialize(element, syntax:, limit:, ways_out:)
-      @element = element
+    def initialize(business_term, syntax:, limit:, ways_out:)
+      @business_term = business_term
       @syntax = syntax
       @limit = limit
       @ways_out = ways_out
-      super("Cannot write #{element} to #{syntax}: #{limit}. Either #{ways_out.join(", or ")}")
+      super("Cannot write #{business_term} to #{syntax}: #{limit}. Either #{ways_out.join(", or ")}")
     end
   end
 end

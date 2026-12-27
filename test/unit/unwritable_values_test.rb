@@ -38,7 +38,7 @@ class UnwritableValuesTest < Minitest::Test
   def test_cii_raises_for_several_preceding_invoices
     error = assert_unwritable("CII", with_two_preceding_invoices(build_sample_invoice))
 
-    assert_equal "BG-3", error.element
+    assert_equal "BG-3", error.business_term
     assert_equal "CII has a place for one preceding invoice, and the document has 2", error.limit
     assert_equal ["keep one and name the others in the note (BT-22)", "write UBL"], error.ways_out
     assert_equal "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. " \
@@ -48,7 +48,7 @@ class UnwritableValuesTest < Minitest::Test
   def test_cii_raises_for_several_preceding_invoices_read_from_ubl
     xml = write("UBL", with_two_preceding_invoices(build_sample_invoice))
 
-    assert_equal "BG-3", assert_unwritable("CII", read("UBL", xml)).element
+    assert_equal "BG-3", assert_unwritable("CII", read("UBL", xml)).business_term
   end
 
   def test_cii_writes_one_preceding_invoice_and_the_others_in_the_note
@@ -71,7 +71,7 @@ class UnwritableValuesTest < Minitest::Test
   def test_ubl_raises_for_the_due_date_of_a_credit_note_without_payment_instructions
     error = assert_unwritable("UBL", without_payment_instructions(build_sample_credit_note))
 
-    assert_equal "BT-9", error.element
+    assert_equal "BT-9", error.business_term
     assert_equal "a credit note has a place for the due date only in the payment instructions (BG-16), " \
                  "and the document has none", error.limit
     assert_equal ["add payment instructions (BG-16) with a payment means code (BT-81)", "write CII"], error.ways_out
@@ -85,7 +85,7 @@ class UnwritableValuesTest < Minitest::Test
     invoice = without_payment_instructions(build_sample_invoice)
     invoice.type_code = "396"
 
-    assert_equal "BT-9", assert_unwritable("UBL", invoice).element
+    assert_equal "BT-9", assert_unwritable("UBL", invoice).business_term
   end
 
   def test_ubl_writes_the_due_date_of_a_credit_note_with_a_payment_means_code
@@ -118,15 +118,15 @@ class UnwritableValuesTest < Minitest::Test
   # BT-85 and BT-86
 
   WRITERS.each_key do |syntax|
-    { "BT-85" => { provider: nil }, "BT-86" => { name: nil }, "BT-85 and BT-86" => {} }.each do |element, given|
-      define_method("test_#{syntax.downcase}_raises_for_#{element.tr("- ", "_").downcase}_without_an_account") do
+    { "BT-85" => { provider: nil }, "BT-86" => { name: nil }, "BT-85 and BT-86" => {} }.each do |business_term, given|
+      define_method("test_#{syntax.downcase}_raises_for_#{business_term.tr("- ", "_").downcase}_without_an_account") do
         error = assert_unwritable(syntax, without_account(build_sample_invoice, **given))
 
-        assert_equal element, error.element
+        assert_equal business_term, error.business_term
         assert_equal NO_ACCOUNT, error.limit
-        assert_equal ["add BT-84", "leave #{element} out"], error.ways_out
-        assert_equal "Cannot write #{element} to #{syntax}: #{NO_ACCOUNT}. " \
-                     "Either add BT-84, or leave #{element} out", error.message
+        assert_equal ["add BT-84", "leave #{business_term} out"], error.ways_out
+        assert_equal "Cannot write #{business_term} to #{syntax}: #{NO_ACCOUNT}. " \
+                     "Either add BT-84, or leave #{business_term} out", error.message
       end
     end
 
@@ -150,7 +150,7 @@ class UnwritableValuesTest < Minitest::Test
   def test_the_error_names_the_first_case_found
     invoice = without_account(with_two_preceding_invoices(build_sample_invoice))
 
-    assert_equal "BG-3", assert_unwritable("CII", invoice).element
+    assert_equal "BG-3", assert_unwritable("CII", invoice).business_term
   end
 
   private

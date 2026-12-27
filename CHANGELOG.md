@@ -11,7 +11,7 @@
 
 ### Changed
 
-**Breaking:** the writers raise `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write no XML in three cases where they left a value out without notice ([#25](https://github.com/AlexZeitler/zugpferd/issues/25)). The message names the value, the limit and the ways out, and `element`, `syntax`, `limit` and `ways_out` hold them as attributes. This also affects reading one format and writing the other.
+**Breaking:** the writers raise `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write no XML in three cases where they left a value out without notice ([#25](https://github.com/AlexZeitler/zugpferd/issues/25)). The message names the value, the limit and the ways out, and `business_term`, `syntax`, `limit` and `ways_out` hold them as attributes. This also affects reading one format and writing the other.
 
 - **Breaking:** CII writer, for more than one preceding invoice (BG-3). Before, it wrote only the first. Keep one and name the others in the note (BT-22), or write UBL
 - **Breaking:** UBL writer, for the due date (BT-9) of a credit note without payment instructions (BG-16). Add them with a payment means code (BT-81), or write CII

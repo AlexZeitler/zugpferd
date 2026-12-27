@@ -11,16 +11,16 @@ module Zugpferd
     def check_payment_account(payment, syntax)
       return if payment.nil? || payment.account_id
 
-      elements = []
-      elements << "BT-85" if payment.account_name
-      elements << "BT-86" if payment.payment_service_provider_id
-      return if elements.empty?
+      business_terms = []
+      business_terms << "BT-85" if payment.account_name
+      business_terms << "BT-86" if payment.payment_service_provider_id
+      return if business_terms.empty?
 
-      element = elements.join(" and ")
-      raise UnwritableValueError.new(element, syntax: syntax,
+      business_term = business_terms.join(" and ")
+      raise UnwritableValueError.new(business_term, syntax: syntax,
         limit: "EN 16931 requires the payment account identifier (BT-84) for a credit transfer (BR-50), " \
                "and the document has none",
-        ways_out: ["add BT-84", "leave #{element} out"])
+        ways_out: ["add BT-84", "leave #{business_term} out"])
     end
   end
 end

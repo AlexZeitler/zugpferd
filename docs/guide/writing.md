@@ -170,11 +170,11 @@ The error has the parts of its message as attributes:
 begin
   xml = Zugpferd::CII::Writer.new.write(document)
 rescue Zugpferd::UnwritableValueError => e
-  e.message   # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
-  e.element   # => "BG-3"
-  e.syntax    # => "CII"
-  e.limit     # => "CII has a place for one preceding invoice, and the document has 2"
-  e.ways_out  # => ["keep one and name the others in the note (BT-22)", "write UBL"]
+  e.message       # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
+  e.business_term # => "BG-3"
+  e.syntax        # => "CII"
+  e.limit         # => "CII has a place for one preceding invoice, and the document has 2"
+  e.ways_out      # => ["keep one and name the others in the note (BT-22)", "write UBL"]
 end
 ```
 
