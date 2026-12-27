@@ -206,3 +206,5 @@ else
   puts result.output
 end
 ```
+
+`result.valid` is true only when Mustangproject's report says valid for the PDF and the XML. Its exit code follows the XML alone, so an invalid PDF/A still exits 0.
