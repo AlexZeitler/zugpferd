@@ -1,0 +1,28 @@
+%!PS
+% Corrects the XMP Version property that zugferd.ps writes for XRECHNUNG.
+%
+% zugferd.ps writes 1p2, which Mustangproject's validator rejects; it writes
+% 1.0 for Factur-X and 2p0 for ZUGFeRD 2.0 otherwise. zugferd.ps hands its
+% metadata, one string, to the /Ext_Metadata pdfmark while it loads, so this
+% file runs before it and wraps pdfmark: in that one mark, "Version>1p2<"
+% becomes ZugpferdVersionData, which has the same length. Every other mark
+% passes through unchanged.
+/ZugpferdVersionData where {
+  pop
+  ZugpferdVersionData length 3 eq {
+    /ZugpferdPdfmark /pdfmark load def
+    /pdfmark {
+      dup /Ext_Metadata eq {
+        exch                              % mark /XML /Ext_Metadata metadata
+        dup (Version>1p2<) search {       % metadata post match pre
+          length 8 add 3 1 roll pop pop   % metadata offset
+          1 index exch ZugpferdVersionData putinterval
+        } {
+          pop
+        } ifelse
+        exch
+      } if
+      ZugpferdPdfmark
+    } bind def
+  } if
+} if

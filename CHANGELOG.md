@@ -28,6 +28,8 @@
 - UBL writer writes a `Time` or `DateTime` given as a date as `YYYY-MM-DD`. Before, e.g. `issue_date: Time.now` came out as `2024-06-15 12:00:00 +0200`, which is no `xsd:date`
 - `PDF::Embedder#embed` writes a real modification date (`ModDate`) for the embedded XML. Before, every PDF said `D:20130121081433+01'00'`
 - `bin/setup-schemas` checks out the XRechnung test suite at release `v2026-08-31` instead of its newest commit, whose test cases moved to `src/3/test`
+- `PDF::Embedder` writes the XMP Version `1.0` for Factur-X XRECHNUNG and `2p0` for ZUGFeRD 2.0 XRECHNUNG, as Mustangproject does. Since 0.3.0 it wrote `1p2`, as zugferd.ps does. Mustangproject rejects `1p2`; Factur-X 1.07.2 says the version SHOULD be `1.0` (BR-HYBRID-10)
+- `PDF::Embedder` writes `/AFRelationship /Data` for MINIMUM and BASIC WL, as Factur-X 1.07.2 (6.2.2) requires. Since 0.3.0 it wrote `/Alternative` for every profile
 
 ## [0.14.0] - 2026-12-17
 
