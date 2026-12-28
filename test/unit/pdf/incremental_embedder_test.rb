@@ -368,7 +368,7 @@ class IncrementalEmbedderTest < Minitest::Test
   def test_refuses_to_embed_a_second_invoice
     output = embed_fixture("libreoffice-pdfa3.pdf")
 
-    error = assert_raises(Zugpferd::PDF::IncrementalEmbedder::EmbedError) { @embedder.embed(pdf: output, xml: XML) }
+    error = assert_raises(Zugpferd::PDF::EmbedError) { @embedder.embed(pdf: output, xml: XML) }
     assert_match(/already has/, error.message)
   end
 
@@ -390,7 +390,7 @@ class IncrementalEmbedderTest < Minitest::Test
   end
 
   def test_rejects_input_that_is_not_a_pdf
-    error = assert_raises(Zugpferd::PDF::IncrementalEmbedder::EmbedError) do
+    error = assert_raises(Zugpferd::PDF::EmbedError) do
       @embedder.embed(pdf: "%!PS\nshowpage\n", xml: XML)
     end
     assert_match(/not a PDF/, error.message)
@@ -407,7 +407,7 @@ class IncrementalEmbedderTest < Minitest::Test
   def test_rejects_a_truncated_pdf
     input = File.binread(File.join(PRODUCERS, "libreoffice-pdfa3.pdf"))
 
-    assert_raises(Zugpferd::PDF::IncrementalEmbedder::EmbedError) do
+    assert_raises(Zugpferd::PDF::EmbedError) do
       @embedder.embed(pdf: input.byteslice(0, input.bytesize / 2), xml: XML)
     end
   end

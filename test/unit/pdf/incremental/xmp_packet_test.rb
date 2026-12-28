@@ -30,7 +30,7 @@ class IncrementalXmpPacketTest < Minitest::Test
   end
 
   def test_rejects_xmp_that_is_not_well_formed
-    assert_raises(Zugpferd::PDF::IncrementalEmbedder::EmbedError) { packet("<x:xmpmeta>") }
+    assert_raises(Zugpferd::PDF::EmbedError) { packet("<x:xmpmeta>") }
   end
 
   # --- Declaring PDF/A-3b for the caller ---
@@ -107,7 +107,7 @@ class IncrementalXmpPacketTest < Minitest::Test
   def test_refuses_a_packet_that_already_has_invoice_values
     existing = %(<rdf:Description rdf:about="" xmlns:fx="#{NAMESPACES["fx"]}"><fx:Version>1.0</fx:Version></rdf:Description>)
 
-    assert_raises(Zugpferd::PDF::IncrementalEmbedder::EmbedError) do
+    assert_raises(Zugpferd::PDF::EmbedError) do
       packet(PdfBuilder.xmp(extra: existing)).with_invoice(profile)
     end
   end

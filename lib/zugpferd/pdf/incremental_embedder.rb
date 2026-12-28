@@ -1,5 +1,6 @@
 require "digest"
 require_relative "base_embedder"
+require_relative "embed_error"
 require_relative "incremental/checks"
 require_relative "incremental/document_info"
 require_relative "incremental/serializer"
@@ -72,9 +73,8 @@ module Zugpferd
       #   get wrong, because it is not checked
       NOT_CHECKED = Incremental::Checks::NOT_CHECKED
 
-      class EmbedError < Zugpferd::Error; end
       class Unsupported < EmbedError; end
-      class PdfReaderNotFound < Zugpferd::Error; end
+      class PdfReaderNotFound < EmbedError; end
 
       # The input is not vouched for as PDF/A, or breaks a rule this
       # embedder checks exactly.

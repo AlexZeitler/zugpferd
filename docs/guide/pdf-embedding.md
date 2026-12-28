@@ -146,12 +146,14 @@ begin
   embedder.embed(pdf_path: "input.pdf", xml: xml, output_path: "output.pdf")
 rescue Zugpferd::PDF::Embedder::GhostscriptNotFound
   # Ghostscript is not installed or not in PATH
-rescue Zugpferd::PDF::Embedder::EmbedError => e
+rescue Zugpferd::PDF::EmbedError => e
   # Ghostscript failed — e.message contains stderr output
 rescue ArgumentError => e
   # Invalid version, conformance level, or missing input file
 end
 ```
+
+`Zugpferd::PDF::EmbedError` is the parent of every error the embedders raise when embedding fails, `GhostscriptNotFound` included, so the same `rescue` works for `InMemoryEmbedder` and `IncrementalEmbedder`. A wrong argument raises `ArgumentError`.
 
 ## How It Works
 

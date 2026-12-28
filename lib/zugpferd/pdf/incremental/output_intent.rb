@@ -25,10 +25,10 @@ module Zugpferd
         #
         # @param update [Update]
         # @return [PDF::Reader::Reference] the output intent
-        # @raise [IncrementalEmbedder::EmbedError] if the profile is missing
+        # @raise [EmbedError] if the profile is missing
         def add_srgb_to(update)
           unless File.exist?(ICC_PROFILE_PATH)
-            raise IncrementalEmbedder::EmbedError, "ICC profile not found at #{ICC_PROFILE_PATH}. Run bin/setup-schemas."
+            raise EmbedError, "ICC profile not found at #{ICC_PROFILE_PATH}. Run bin/setup-schemas."
           end
 
           profile = update.add_stream({ N: 3, Filter: :FlateDecode }, Zlib::Deflate.deflate(File.binread(ICC_PROFILE_PATH)))

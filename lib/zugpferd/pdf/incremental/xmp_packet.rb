@@ -24,11 +24,11 @@ module Zugpferd
         Declaration = Data.define(:part, :conformance)
 
         # @param xml [String] the metadata stream's content
-        # @raise [IncrementalEmbedder::EmbedError] if it is not well-formed XML
+        # @raise [EmbedError] if it is not well-formed XML
         def initialize(xml)
           @document = Nokogiri::XML(xml) { |config| config.strict.nonet }
         rescue Nokogiri::XML::SyntaxError => e
-          raise IncrementalEmbedder::EmbedError, "The PDF's XMP metadata is not well-formed: #{e.message}"
+          raise EmbedError, "The PDF's XMP metadata is not well-formed: #{e.message}"
         end
 
         # A new packet for a PDF without XMP metadata: it declares PDF/A-3b
@@ -94,7 +94,7 @@ module Zugpferd
         def with_declaration
           document = @document.dup
           rdf = document.at_xpath("//rdf:RDF", NAMESPACES)
-          raise IncrementalEmbedder::EmbedError, "The PDF's XMP metadata has no rdf:RDF element" unless rdf
+          raise EmbedError, "The PDF's XMP metadata has no rdf:RDF element" unless rdf
 
           rdf.add_child(fragment(self.class.declaration_description))
           XmpPacket.new(serialize(document))
@@ -102,14 +102,14 @@ module Zugpferd
 
         # @param profile [Profile]
         # @return [String] the packet with part 3 and the invoice metadata, UTF-8
-        # @raise [IncrementalEmbedder::EmbedError] if the packet already has
+        # @raise [EmbedError] if the packet already has
         #   metadata for this invoice namespace, or no rdf:RDF
         def with_invoice(profile)
           document = @document.dup
           rdf = document.at_xpath("//rdf:RDF", NAMESPACES)
-          raise IncrementalEmbedder::EmbedError, "The PDF's XMP metadata has no rdf:RDF element" unless rdf
+          raise EmbedError, "The PDF's XMP metadata has no rdf:RDF element" unless rdf
           if document.at_xpath("//*[namespace-uri()='#{profile.namespace_uri}']")
-            raise IncrementalEmbedder::EmbedError, "The PDF's XMP metadata already has #{profile.family} values"
+            raise EmbedError, "The PDF's XMP metadata already has #{profile.family} values"
           end
 
           set_part(document)

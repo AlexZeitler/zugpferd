@@ -29,14 +29,14 @@ class PdfInMemoryEmbeddingTest < Minitest::Test
   def test_embed_with_missing_vendor_files
     embedder.define_singleton_method(:zugferd_ps_path) { "/nonexistent/zugferd.ps" }
 
-    error = assert_raises(Zugpferd::PDF::InMemoryEmbedder::EmbedError) do
+    error = assert_raises(Zugpferd::PDF::EmbedError) do
       embedder.embed(pdf: "%PDF-", xml: xml)
     end
     assert_match(/zugferd.ps not found/, error.message)
   end
 
   def test_embed_when_pdf_building_fails
-    error = assert_raises(Zugpferd::PDF::InMemoryEmbedder::EmbedError) do
+    error = assert_raises(Zugpferd::PDF::EmbedError) do
       embedder.embed(pdf: "not a pdf", xml: xml)
     end
     assert_match(/Ghostscript failed/, error.message)

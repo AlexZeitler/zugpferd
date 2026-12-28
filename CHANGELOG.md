@@ -4,7 +4,7 @@
 
 ### Added
 
-- Experimental: `PDF::IncrementalEmbedder#embed(pdf:, xml:, version:, conformance_level:, declare_pdfa:, xml_modified_at:)` embeds the XML without Ghostscript, as an incremental update, and returns the PDF/A-3 as a String; it takes a String or IO. It converts and repairs nothing, so the PDF must declare PDF/A-2 or PDF/A-3, e.g. as LibreOffice exports it, or the caller vouches for it with `declare_pdfa: true`, e.g. for Chrome (Ferrum, Grover) or Prawn output. It checks a few rules it can read off the PDF and what its pages paint, such as embedded fonts, annotation flags and appearance streams, DeviceCMYK colours and missing glyphs, and raises `NotPdfA` otherwise; each problem names its clause of ISO 19005-3. These checks do not validate PDF/A: a PDF whose glyph widths disagree with its font programs or that uses a blend mode ISO 32000-1 does not define passes them, and its output is no PDF/A, so validate the output with veraPDF. `IncrementalEmbedder::CHECKS` lists the checks with their clause and scope, `NOT_CHECKED` what they leave out. Needs the `pdf-reader` gem. `PDF::Embedder` is unchanged. Its API may change
+- Experimental: `PDF::IncrementalEmbedder#embed(pdf:, xml:, version:, conformance_level:, declare_pdfa:, xml_modified_at:)` embeds the XML without Ghostscript, as an incremental update, and returns the PDF/A-3 as a String; it takes a String or IO. It converts and repairs nothing, so the PDF must declare PDF/A-2 or PDF/A-3, e.g. as LibreOffice exports it, or the caller vouches for it with `declare_pdfa: true`, e.g. for Chrome (Ferrum, Grover) or Prawn output. It checks a few rules it can read off the PDF and what its pages paint, such as embedded fonts, annotation flags and appearance streams, DeviceCMYK colours and missing glyphs, and raises `NotPdfA` otherwise; each problem names its clause of ISO 19005-3. These checks do not validate PDF/A: a PDF whose glyph widths disagree with its font programs or that uses a blend mode ISO 32000-1 does not define passes them, and its output is no PDF/A, so validate the output with veraPDF. `IncrementalEmbedder::CHECKS` lists the checks with their clause and scope, `NOT_CHECKED` what they leave out. Its errors inherit from `Zugpferd::PDF::EmbedError`, as `Embedder`'s do. Needs the `pdf-reader` gem. `PDF::Embedder` is unchanged. Its API may change
 
 ### Changed
 
@@ -13,6 +13,8 @@
 - **Breaking:** a `String` (read as `xsd:date`: `YYYY-MM-DD` with an optional time zone), a `Time`, a `DateTime`, a `Date` subclass, or an object responding to `#to_date` is held as a `Date` (its calendar day in its own time zone). Before, the model kept it as it was
 - **Breaking:** a value that is not a valid date (such as `"15.06.2024"`, `"20240615"`, or an `Integer`) raises `ArgumentError` where it is assigned, as does `nil` for `issue_date` on `Invoice`/`CreditNote` (also through a writer)
 - **Breaking:** `UBL::Reader#read` and `CII::Reader#read` raise `Zugpferd::MissingValueError` for a missing issue date (BT-2). Before, they returned a model with `issue_date` `nil`
+
+**Breaking:** `PDF::Embedder::EmbedError` and `PDF::InMemoryEmbedder::EmbedError` are removed. Rescue `Zugpferd::PDF::EmbedError`, the parent of every error the embedders raise when embedding fails; `GhostscriptNotFound` inherits from it too. A `rescue` that names a removed class raises `NameError` only when embedding fails, so search your code for `EmbedError`. A wrong argument still raises `ArgumentError`.
 
 ### Fixed
 

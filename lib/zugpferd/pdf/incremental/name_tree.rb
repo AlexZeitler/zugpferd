@@ -14,7 +14,7 @@ module Zugpferd
         # @param value [PDF::Reader::Reference] the file specification
         # @return [Hash] a copy of names with the entry added
         # @raise [IncrementalEmbedder::Unsupported] for a tree with /Kids
-        # @raise [IncrementalEmbedder::EmbedError] if the name is taken
+        # @raise [EmbedError] if the name is taken
         def with_embedded_file(names, key, value)
           tree = @source.dictionary(names[:EmbeddedFiles])
           if tree.key?(:Kids)
@@ -23,7 +23,7 @@ module Zugpferd
 
           pairs = @source.array(tree[:Names]).each_slice(2).map { |name, spec| [@source.resolve(name), spec] }
           if pairs.any? { |name, _| name.is_a?(String) && name.b == key.b }
-            raise IncrementalEmbedder::EmbedError, "The PDF already has an attachment named #{key}"
+            raise EmbedError, "The PDF already has an attachment named #{key}"
           end
 
           # Keys of a name tree are sorted by their bytes (ISO 32000-1, 7.9.6).

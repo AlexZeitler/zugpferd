@@ -1,5 +1,6 @@
 require "open3"
 require_relative "profile"
+require_relative "embed_error"
 
 module Zugpferd
   module PDF
@@ -11,8 +12,7 @@ module Zugpferd
         "1p0" => ["BASIC", "COMFORT", "EXTENDED"]
       }.freeze
 
-      class EmbedError < Zugpferd::Error; end
-      class GhostscriptNotFound < Zugpferd::Error; end
+      class GhostscriptNotFound < EmbedError; end
 
       private
 

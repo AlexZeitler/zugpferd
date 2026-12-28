@@ -41,7 +41,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::Embedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::Embedder::EmbedError` | Ghostscript execution failed or `zugferd.ps` / ICC profile missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed or `zugferd.ps` / ICC profile missing |
 | `ArgumentError` | Invalid version, conformance level, or input file not found |
 
 ## InMemoryEmbedder
@@ -78,7 +78,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::InMemoryEmbedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::InMemoryEmbedder::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` / ICC profile missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` / ICC profile missing |
 | `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 
 ## Constants
@@ -103,11 +103,11 @@ Valid conformance levels per version:
 
 ### `Zugpferd::PDF::Embedder::GhostscriptNotFound`
 
-Inherits from `Zugpferd::Error`. Raised when the `gs` binary cannot be found in PATH.
+Inherits from `Zugpferd::PDF::EmbedError`. Raised when the `gs` binary cannot be found in PATH.
 
-### `Zugpferd::PDF::Embedder::EmbedError`
+### `Zugpferd::PDF::EmbedError`
 
-Inherits from `Zugpferd::Error`. Raised when Ghostscript returns a non-zero exit code, or when required vendor files (`zugferd.ps`, `default_rgb.icc`) are missing.
+Inherits from `Zugpferd::Error`. The parent of every error an embedder raises when embedding fails, for `Embedder`, `InMemoryEmbedder` and `IncrementalEmbedder`, so one `rescue` keeps working when you switch embedders. Raised itself when Ghostscript returns a non-zero exit code, or when required vendor files (`zugferd.ps`, `default_rgb.icc`) are missing. A wrong argument raises `ArgumentError`, not `EmbedError`.
 
 ## IncrementalEmbedder
 
@@ -140,7 +140,7 @@ zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: FerrumPdf.render
 |-----------|------|
 | `Zugpferd::PDF::IncrementalEmbedder::NotPdfA` | Nobody vouches for the PDF, it declares PDF/A-1, or it breaks a rule checked exactly, e.g. a font that is not embedded with `declare_pdfa`. `#problems` lists what was found; each problem ends with its clause of ISO 19005-3, e.g. `(ISO 19005-3, 6.2.11.4.1)` |
 | `Zugpferd::PDF::IncrementalEmbedder::Unsupported` | The PDF is encrypted, is not PDF 1.x, or has an `/EmbeddedFiles` name tree with `/Kids` |
-| `Zugpferd::PDF::IncrementalEmbedder::EmbedError` | The PDF is not readable, its XMP is not well-formed, or it already has an attachment with the invoice's file name. `NotPdfA` and `Unsupported` inherit from it |
+| `Zugpferd::PDF::EmbedError` | The PDF is not readable, its XMP is not well-formed, or it already has an attachment with the invoice's file name. `NotPdfA`, `Unsupported` and `PdfReaderNotFound` inherit from it |
 | `Zugpferd::PDF::IncrementalEmbedder::PdfReaderNotFound` | The `pdf-reader` gem is not installed |
 | `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 

@@ -20,12 +20,12 @@ module Zugpferd
         attr_reader :startxref
 
         # @param bytes [String]
-        # @raise [IncrementalEmbedder::EmbedError] if the input is not a PDF
+        # @raise [EmbedError] if the input is not a PDF
         # @raise [IncrementalEmbedder::Unsupported] if it is encrypted or not PDF 1.x
         def initialize(bytes)
           @bytes = bytes.b
           # Only a PDF must reach pdf-reader, and PDF/A requires the header at byte 0.
-          raise IncrementalEmbedder::EmbedError, "Input is not a PDF (no %PDF- header)" unless @bytes.start_with?("%PDF-")
+          raise EmbedError, "Input is not a PDF (no %PDF- header)" unless @bytes.start_with?("%PDF-")
           unless @bytes.match?(HEADER)
             raise IncrementalEmbedder::Unsupported,
               Checks::HEADER.problem("file header", "#{@bytes[/\A%PDF-[\d.]+/]} is no PDF 1.x, which PDF/A requires")
@@ -61,7 +61,7 @@ module Zugpferd
 
             value = @objects[value]
           end
-          raise IncrementalEmbedder::EmbedError, "Reference chain longer than #{MAX_REFERENCE_HOPS} hops"
+          raise EmbedError, "Reference chain longer than #{MAX_REFERENCE_HOPS} hops"
         end
 
         # @return [Hash] the dictionary, a stream's dictionary, or {} for anything else
@@ -138,7 +138,7 @@ module Zugpferd
         def find_startxref
           tail = @bytes.byteslice([@bytes.bytesize - 1024, 0].max..)
           match = tail.match(/startxref\s+(\d+)\s+%%EOF\s*\z/)
-          raise IncrementalEmbedder::EmbedError, "No startxref at the end of the PDF" unless match
+          raise EmbedError, "No startxref at the end of the PDF" unless match
 
           match[1].to_i
         end
