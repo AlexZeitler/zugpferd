@@ -30,7 +30,7 @@ Then download the required PDF artifacts:
 bin/setup-schemas
 ```
 
-This downloads `zugferd.ps` and the sRGB ICC color profile into `vendor/zugferd/`.
+This downloads `zugferd.ps` into `vendor/zugferd/`.
 
 ## Basic Usage
 
@@ -164,7 +164,9 @@ Under the hood, the embedder:
 3. Ghostscript converts the input PDF to PDF/A-3, embeds the XML with correct AF arrays, AFRelationship, XMP metadata, and ICC color profile
 4. Cleans up temporary files
 
-The vendored `zugferd.ps` and `default_rgb.icc` files are sourced from the Ghostscript project, ensuring consistent behavior independent of the installed Ghostscript version.
+The vendored `zugferd.ps` is sourced from the Ghostscript project, ensuring consistent behavior independent of the installed Ghostscript version.
+
+The ICC color profile is the International Color Consortium's `sRGB2014.icc`, shipped with the gem. Its license allows embedding it without restriction, so the output PDF carries no Ghostscript (AGPL) file. All embedders, including `IncrementalEmbedder`, write this profile into the output intent.
 
 ## Without Ghostscript (experimental)
 

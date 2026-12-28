@@ -174,13 +174,6 @@ if [ ! -f "$ZUGFERD_DIR/zugferd.ps" ]; then
 else
   echo "    zugferd.ps already present"
 fi
-
-if [ ! -f "$ZUGFERD_DIR/default_rgb.icc" ]; then
-  echo "    Downloading default_rgb.icc..."
-  curl -fsSL -A "$CURL_UA" "$GS_RAW/iccprofiles/default_rgb.icc" -o "$ZUGFERD_DIR/default_rgb.icc"
-else
-  echo "    default_rgb.icc already present"
-fi
 echo "    OK"
 
 echo ""

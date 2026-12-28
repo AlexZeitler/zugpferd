@@ -28,6 +28,7 @@
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
 - CII writer writes a payment account identifier (BT-84) that does not have the form of an IBAN as `ram:ProprietaryID`. Before, it wrote every account as `ram:IBANID`
 - UBL and CII writers write the VAT amounts (BT-110, BT-116, BT-117) of a breakdown without a currency of its own in the invoice currency (BT-5). Before, `TaxBreakdown` and `TaxSubtotal` required one, and an invoice whose `currency_code` changed after its breakdown was built kept its VAT in the old currency, which fails BR-CO-15
+- All PDF embedders write the International Color Consortium's `sRGB2014.icc` into the output intent instead of Ghostscript's `default_rgb.icc`, which is AGPL-licensed. The profile ships with the gem, so `bin/setup-schemas` no longer downloads it, and a Gemfile pointing at a git ref works with `IncrementalEmbedder`
 
 ## [0.15.0] - 2026-12-28
 

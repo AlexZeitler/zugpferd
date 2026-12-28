@@ -164,6 +164,16 @@ class IncrementalEmbedderTest < Minitest::Test
     assert_equal 2, objects.trailer[:ID].size
   end
 
+  # The ICC's freely licensed profile, not Ghostscript's AGPL default_rgb.icc.
+  def test_adds_the_icc_srgb_profile_as_output_intent
+    objects = objects(embed_fixture("chrome.pdf", declare_pdfa: true))
+    intent = objects.deref_hash(objects.deref_array(objects.deref_hash(objects.trailer[:Root])[:OutputIntents]).first)
+
+    assert_equal "sRGB IEC61966-2.1", intent[:Info]
+    assert_equal File.binread(Zugpferd::PDF::BaseEmbedder::SRGB_PROFILE_PATH),
+      objects.deref_stream(intent[:DestOutputProfile]).unfiltered_data
+  end
+
   def test_declares_a_prawn_pdf_whose_link_has_the_print_flag
     assert_equal XML, extract(embed_fixture("prawn.pdf", declare_pdfa: true)).xml
   end

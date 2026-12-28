@@ -6,7 +6,8 @@ require "stringio"
 require "tmpdir"
 
 # What both Ghostscript embedders write in place of what zugferd.ps writes:
-# the XMP Version property and the file specification's /AFRelationship.
+# the XMP Version property and the file specification's /AFRelationship;
+# and the ICC profile they hand it for the output intent.
 module EmbeddedMetadataTests
   include SampleInvoice
   include RequiredTools
@@ -43,6 +44,16 @@ module EmbeddedMetadataTests
     }.each do |(version, level), relationship|
       assert_equal relationship, af_relationship(embed_sample(version, level)), "#{version} #{level}"
     end
+  end
+
+  # The ICC's freely licensed profile, not Ghostscript's AGPL default_rgb.icc.
+  def test_writes_the_icc_srgb_profile_into_the_output_intent
+    objects = PDF::Reader::ObjectHash.new(StringIO.new(embed_sample("2p1", "EN 16931")))
+    intents = objects.deref_array!(objects.deref_hash!(objects.trailer[:Root])[:OutputIntents])
+
+    assert_equal 1, intents.size
+    assert_equal File.binread(Zugpferd::PDF::BaseEmbedder::SRGB_PROFILE_PATH),
+      intents.first[:DestOutputProfile].unfiltered_data
   end
 
   private
