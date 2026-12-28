@@ -97,6 +97,46 @@ module Zugpferd
     end
   end
 
+  # Raised when data for an outgoing document breaks a business rule of
+  # EN 16931, where the data is given and before anything is written, for
+  # example a line net amount of 10.005 (BR-DEC-23). It names the rule, so
+  # that the caller can look it up, and the business term.
+  #
+  # @example
+  #   begin
+  #     Zugpferd::Outgoing::Line.new(net_amount: "10.005", ...)
+  #   rescue Zugpferd::BusinessRuleError => e
+  #     e.rules         # => ["BR-DEC-23"]
+  #     e.business_term # => "BT-131"
+  #   end
+  class BusinessRuleError < Error
+    # @return [Array<String>] the rules, e.g. ["BR-DEC-23"]. More than one if
+    #   EN 16931 states the same rule for several places, e.g. the rate of a
+    #   VAT category for a line, an allowance and a charge. Empty if EN 16931
+    #   requires the value by its cardinality only, which has no rule number,
+    #   e.g. the card number (BT-87) in the payment card information (BG-18)
+    attr_reader :rules
+    # @return [String] the business term or group, e.g. "BT-131"
+    attr_reader :business_term
+    # @return [String, nil] the value as given, if the rule is about one
+    attr_reader :value
+
+    # @param rules [Array<String>] the rules, e.g. ["BR-DEC-23"]
+    # @param business_term [String] the business term or group, e.g. "BT-131"
+    # @param requirement [String] what the rule requires, e.g. "an amount
+    #   has at most two decimals"
+    # @param value [String, nil] the value as given
+    def initialize(rules, business_term, requirement, value = nil)
+      @rules = rules
+      @business_term = business_term
+      @value = value
+      message = "#{business_term}: #{requirement}"
+      message += " (#{rules.join(", ")})" unless rules.empty?
+      message += ", got #{InvalidValueError.shorten(value).inspect}" if value
+      super(message)
+    end
+  end
+
   # Raised when a writer has no place for a value, for example a second
   # preceding invoice (BG-3) in CII. Without the value the XML would still be
   # valid, so nobody would notice that it is missing. No XML is written.
@@ -161,6 +201,8 @@ require_relative "zugpferd/model/payment_instructions"
 require_relative "zugpferd/model/allowance_charge"
 require_relative "zugpferd/model/preceding_invoice"
 require_relative "zugpferd/model/additional_document"
+require_relative "zugpferd/outgoing/billing_document"
+require_relative "zugpferd/outgoing/billing_document_builder"
 require_relative "zugpferd/ubl/reader"
 require_relative "zugpferd/ubl/writer"
 require_relative "zugpferd/cii/reader"
