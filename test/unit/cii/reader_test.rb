@@ -355,6 +355,14 @@ class CIIReaderTest < Minitest::Test
     Zugpferd::CII::Writer.new
   end
 
+  def test_missing_issue_date_raises_missing_value_error
+    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
+    err = assert_raises(Zugpferd::MissingValueError) do
+      read(remove_element(xml, DATE_PATHS.fetch("BT-2"), CII_NS))
+    end
+    assert_equal "BT-2", err.business_term
+  end
+
   def read_date_with(business_term, value)
     xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
     read(replace_text(xml, DATE_PATHS.fetch(business_term), value, CII_NS))

@@ -1,4 +1,5 @@
 require "bigdecimal"
+require_relative "date_value"
 
 module Zugpferd
   module Model
@@ -41,9 +42,8 @@ module Zugpferd
       # @return [String, nil] BT-12 Contract reference
       # @return [String, nil] BT-14 Sales order reference
       # @return [String, nil] BT-19 Buyer accounting reference
-      attr_accessor :number, :issue_date, :due_date, :type_code,
-                    :currency_code, :tax_currency_code, :delivery_date, :deliver_to_address,
-                    :invoicing_period_start_date, :invoicing_period_end_date,
+      attr_accessor :number, :type_code,
+                    :currency_code, :tax_currency_code, :deliver_to_address,
                     :buyer_reference, :purchase_order_reference,
                     :customization_id, :profile_id, :note, :seller, :buyer,
                     :line_items, :tax_breakdown, :monetary_totals,
@@ -51,16 +51,18 @@ module Zugpferd
                     :additional_documents,
                     :contract_reference, :seller_order_reference, :project_reference,
                     :buyer_accounting_reference
+      attr_reader :issue_date, :due_date, :delivery_date,
+                  :invoicing_period_start_date, :invoicing_period_end_date
 
       # @param number [String] BT-1 Invoice number
-      # @param issue_date [Date] BT-2 Issue date
+      # @param issue_date [Date, Time, DateTime, String] BT-2 Issue date
       # @param type_code [String] BT-3 Invoice type code (defaults to the class's TYPE_CODE)
       # @param currency_code [String] BT-5 Document currency code
       # @param rest [Hash] additional attributes set via accessors
       def initialize(number:, issue_date:, type_code: self.class::TYPE_CODE,
                      currency_code: "EUR", **rest)
         @number = number
-        @issue_date = issue_date
+        self.issue_date = issue_date
         @type_code = type_code
         @currency_code = currency_code
         @line_items = []
@@ -69,6 +71,26 @@ module Zugpferd
         @additional_documents = []
         @tax_breakdown = nil
         rest.each { |k, v| public_send(:"#{k}=", v) }
+      end
+
+      def issue_date=(value)
+        @issue_date = DateValue.coerce(:issue_date, value, required: true)
+      end
+
+      def due_date=(value)
+        @due_date = DateValue.coerce(:due_date, value)
+      end
+
+      def delivery_date=(value)
+        @delivery_date = DateValue.coerce(:delivery_date, value)
+      end
+
+      def invoicing_period_start_date=(value)
+        @invoicing_period_start_date = DateValue.coerce(:invoicing_period_start_date, value)
+      end
+
+      def invoicing_period_end_date=(value)
+        @invoicing_period_end_date = DateValue.coerce(:invoicing_period_end_date, value)
       end
     end
   end
