@@ -64,7 +64,7 @@ module Zugpferd
 
         model_class.new(
           number: text(root, INVOICE[:number]),
-          issue_date: date(root, INVOICE[:issue_date], "BT-2"),
+          issue_date: required_date(root, INVOICE[:issue_date], "BT-2"),
           due_date: date(root, due_date_element, "BT-9"),
           delivery_date: date(delivery_node, DELIVERY_DATE, "BT-72"),
           deliver_to_address: build_deliver_to_address(delivery_node),
@@ -355,6 +355,10 @@ module Zugpferd
 
       def date(node, xpath, business_term)
         parse_xsd_date(value(node, xpath, business_term), business_term)
+      end
+
+      def required_date(node, xpath, business_term)
+        date(node, xpath, business_term) || raise(MissingValueError.new(business_term))
       end
     end
   end

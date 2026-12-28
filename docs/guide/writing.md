@@ -192,7 +192,7 @@ A Float is taken with its first 15 significant digits, the ones it is exact to, 
 
 ## Dates
 
-Pass dates as `Date` objects. A `Time` or `DateTime` is written as its day in its own time zone; the writers convert it to no other zone:
+The models convert every date attribute to a `Date` when it is assigned (in the constructor and through a writer), and raise `ArgumentError` for anything else (such as `"15.06.2024"`, an `Integer`, or `nil` for a mandatory `issue_date`). Accepted are `Date`, a `String` in `YYYY-MM-DD` format (with an optional time zone), and `Time`, `DateTime`, or any object responding to `#to_date` — each taken as its calendar day in its own time zone, without converting to another zone:
 
 ```ruby
 Time.new(2024, 6, 15, 0, 30, 0, "+02:00")  # written as 2024-06-15
