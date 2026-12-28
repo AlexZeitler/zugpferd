@@ -14,6 +14,11 @@
 - **Breaking:** a value that is not a valid date (such as `"15.06.2024"`, `"20240615"`, or an `Integer`) raises `ArgumentError` where it is assigned, as does `nil` for `issue_date` on `Invoice`/`CreditNote` (also through a writer)
 - **Breaking:** `UBL::Reader#read` and `CII::Reader#read` raise `Zugpferd::MissingValueError` for a missing issue date (BT-2). Before, they returned a model with `issue_date` `nil`
 
+### Fixed
+
+- CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
+- CII writer writes a payment account identifier (BT-84) that does not have the form of an IBAN as `ram:ProprietaryID`. Before, it wrote every account as `ram:IBANID`
+
 ## [0.15.0] - 2026-12-28
 
 ### Added

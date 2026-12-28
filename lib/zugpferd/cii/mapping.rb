@@ -112,7 +112,9 @@ module Zugpferd
       PAYMENT_MEANS = "ram:SpecifiedTradeSettlementPaymentMeans"
       PAYMENT = {
         payment_means_code: "ram:TypeCode",
-        account_id:         "ram:PayeePartyCreditorFinancialAccount/ram:IBANID",
+        # An IBAN, or any other account. The IBAN comes first where a document has both.
+        account_id:         "ram:PayeePartyCreditorFinancialAccount/ram:IBANID" \
+                            " | ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID",
         account_name:       "ram:PayeePartyCreditorFinancialAccount/ram:AccountName",
         payment_service_provider_id: "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID",
         card_account_id:    "ram:ApplicableTradeSettlementFinancialCard/ram:ID",

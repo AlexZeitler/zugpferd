@@ -101,6 +101,24 @@ class CIIMissingTaxTotalRoundtripTest < Minitest::Test
   end
 end
 
+class CIIProprietaryAccountRoundtripTest < Minitest::Test
+  include ValidatorHelper
+
+  # Its payment account identifier (BT-84) is in ram:ProprietaryID
+  def test_the_payment_account_is_read_and_written
+    path = Dir.glob(File.join(testsuite_path, "**/01.02_comprehensive_test_uncefact.xml")).first
+    skip "Testsuite not available" unless path
+
+    invoice = Zugpferd::CII::Reader.new.read(File.read(path))
+    payment = invoice.payment_instructions
+    assert_equal "DE79000000001234567890", payment.account_id
+
+    again = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
+    assert_equal ["DE79000000001234567890", payment.account_name, payment.payment_service_provider_id],
+      [again.account_id, again.account_name, again.payment_service_provider_id]
+  end
+end
+
 class CIIRoundtripTest < Minitest::Test
   include ValidatorHelper
 

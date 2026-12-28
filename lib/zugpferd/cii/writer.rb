@@ -15,6 +15,12 @@ module Zugpferd
       include ValueFormatter
       include PaymentAccountCheck
 
+      # Country code, check digits and up to 30 letters and digits, e.g. in groups of four.
+      # The check digits are not verified: an IBAN with a typo is still meant as one, and
+      # validators report it.
+      IBAN = /\A[A-Z]{2}\d{2}[A-Z0-9]{11,30}\z/i
+      private_constant :IBAN
+
       # Serializes a billing document to CII D16B XML.
       #
       # @param document [Model::BillingDocument] the document to serialize
@@ -313,8 +319,10 @@ module Zugpferd
           end
           if payment.account_id
             xml["ram"].PayeePartyCreditorFinancialAccount do
-              xml["ram"].IBANID payment.account_id
+              iban = iban?(xml.doc.clean(payment.account_id, "the payment account identifier (BT-84)"))
+              xml["ram"].IBANID payment.account_id if iban
               xml["ram"].AccountName payment.account_name if payment.account_name
+              xml["ram"].ProprietaryID payment.account_id unless iban
             end
             if payment.payment_service_provider_id
               xml["ram"].PayeeSpecifiedCreditorFinancialInstitution do
@@ -323,6 +331,10 @@ module Zugpferd
             end
           end
         end
+      end
+
+      def iban?(account_id)
+        account_id.to_s.gsub(/\s/, "").match?(IBAN)
       end
 
       def build_tax_subtotal(xml, sub)
