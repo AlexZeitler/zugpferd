@@ -74,6 +74,17 @@ send_data zugferd_pdf, filename: "rechnung.pdf", type: "application/pdf"
 `version:`, `conformance_level:`, `xml_modified_at:` and the exceptions work as for `Embedder#embed`; `ArgumentError` is also raised when `pdf` is empty or neither a String nor an IO.
 `InMemoryEmbedder` writes no temporary files: it passes the XML and the PDF to Ghostscript on stdin and reads the result from stdout. Ghostscript is still required.
 
+## Choosing an Embedder
+
+| | `Embedder` | `InMemoryEmbedder` | `IncrementalEmbedder` (experimental) |
+|---|---|---|---|
+| Needs Ghostscript | yes | yes | no, but the `pdf-reader` gem |
+| Input and output | file paths | String or IO in, String out | String or IO in, String out |
+| Temporary files | the XML | none | none |
+| Converts the PDF to PDF/A-3 | yes | yes | no: the PDF must already meet PDF/A-2 or PDF/A-3, declared by its producer or vouched for by you |
+
+Where you can run Ghostscript, use `Embedder` or `InMemoryEmbedder`: they convert the PDF to PDF/A-3 instead of relying on it. `IncrementalEmbedder` is for setups that cannot; see [Without Ghostscript](#without-ghostscript-experimental).
+
 ## Versions and Conformance Levels
 
 The `version` parameter controls which ZUGFeRD/Factur-X version metadata is written:
@@ -126,6 +137,8 @@ embedder.embed(pdf_path: "rechnung.pdf", xml: xml, output_path: "rechnung_zugfer
                xml_modified_at: invoice_created_at)
 ```
 
+`IncrementalEmbedder#embed` takes `xml_modified_at:` as well.
+
 ## Error Handling
 
 ```ruby
@@ -150,6 +163,91 @@ Under the hood, the embedder:
 4. Cleans up temporary files
 
 The vendored `zugferd.ps` and `default_rgb.icc` files are sourced from the Ghostscript project, ensuring consistent behavior independent of the installed Ghostscript version.
+
+## Without Ghostscript (experimental)
+
+`Zugpferd::PDF::IncrementalEmbedder` embeds the XML without Ghostscript. It is experimental: its API may change.
+
+`Embedder` with Ghostscript is and will stay the more accurate way: it converts the PDF to PDF/A-3, so it produces a valid result from input `IncrementalEmbedder` has to reject or take on trust. `IncrementalEmbedder` is not meant to catch up with it and never will be. It is for setups that cannot run Ghostscript and whose PDFs already meet PDF/A.
+
+It takes the PDF as a String or an IO and returns the PDF/A-3 as a String, so nothing touches the file system. It needs the `pdf-reader` gem:
+
+```ruby
+# Gemfile
+gem "pdf-reader", "~> 2.16"
+```
+
+It appends the XML, its file specification and the updated XMP metadata as an incremental update. The input's bytes stay as they are; nothing is converted or repaired. So someone has to vouch that the PDF meets PDF/A: the producer, or you.
+
+### A PDF/A export: the producer vouches
+
+A PDF that declares PDF/A-2 or PDF/A-3 in its XMP metadata, e.g. exported as PDF/A by LibreOffice, is taken as it is. The embedder raises the declaration to part 3 and keeps the conformance level (B, U or A):
+
+```ruby
+zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: File.binread("rechnung-pdfa.pdf"), xml: xml)
+```
+
+### A PDF from Chrome or Prawn: you vouch
+
+Chrome (and so Ferrum, ferrum_pdf and Grover) and Prawn declare no PDF/A. With `declare_pdfa: true` you vouch that the PDF meets PDF/A-3b, and the embedder adds what such a PDF lacks: XMP metadata that declares PDF/A-3b and repeats the Info dictionary, an sRGB output intent and a file identifier.
+
+```ruby
+pdf = FerrumPdf.render_pdf(html: html)
+zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: pdf, xml: xml, declare_pdfa: true)
+```
+
+The checks below then run on it as well. For a PDF from Prawn, the common problems are the built-in Helvetica, which is not embedded (register a TrueType font), inline links (`<link href>` with `inline_format`), which write no Print flag (`link_annotation(rect, F: 4, A: {...})` does), and `local:` links, which are Launch actions.
+
+### What it checks, and what it does not
+
+It checks only what it can decide exactly from the PDF's structure and from what its pages paint: each check answers yes or no and never guesses. Each problem in `NotPdfA#problems` ends with the clause of ISO 19005-3 (PDF/A-3) it breaks. `IncrementalEmbedder::CHECKS` holds this list; this table follows it:
+
+| Checked | How far | ISO 19005-3 | When |
+|---|---|---|---|
+| the file header is %PDF-1.n | the first bytes of the file | 6.1.2 | always |
+| the PDF is not encrypted | the newest trailer | 6.1.3 | always |
+| every embedded file has a file specification with /F, /UF and /AFRelationship, a MIME type (/Subtype), and is listed in an /AF array | every file specification in the file, written inline or as an object of its own | 6.8 | always |
+| every font has an embedded font program | every font in the file, used or not, so it may reject a valid PDF; PDF/A asks only for the fonts used. Type 3 fonts need no program. It does not check that the program has every glyph the text uses | 6.2.11.4.1 | `declare_pdfa: true` |
+| every annotation but a Popup has /F with the Print flag set and Invisible, Hidden, NoView and ToggleNoView not set | the annotations in each page's /Annots | 6.3.2 | `declare_pdfa: true` |
+| every annotation but a Popup or Link has an appearance stream (/AP) | the annotations in each page's /Annots; one whose /Rect has neither width nor height needs none | 6.3.3 | `declare_pdfa: true` |
+| no action of a type PDF/A forbids, such as Launch or JavaScript | every dictionary in the file whose /S names such a type and whose /Type, if any, is /Action; used or not | 6.5.1 | `declare_pdfa: true` |
+| no image XObject has /Interpolate true | image XObjects; inline images inside content streams are not read | 6.2.8 | `declare_pdfa: true` |
+| the PDF has no output intent, or a PDF/A one (/S /GTS_PDFA1) | the catalog's /OutputIntents. Without one, the embedder adds the sRGB intent. Next to another kind, e.g. a PDF/X intent, it adds none, since PDF/A requires all output intents to share one profile | 6.2.3 | `declare_pdfa: true` |
+| /CreationDate and /ModDate in the Info dictionary are PDF dates | the Info dictionary. The XMP metadata written repeats its dates and cannot repeat one that is no date. veraPDF does not test this for PDF/A-3 | – | `declare_pdfa: true` |
+| nothing is painted in DeviceCMYK unless the output intent is CMYK | what each page paints, the form XObjects it paints included, and the annotations' appearance streams: the k and K operators, colour spaces set with cs and CS, images, inline images and shadings; an Indexed colour space counts by its base. Not read: patterns, Type 3 glyphs, soft masks, and the alternate space of Separation and DeviceN. A DefaultCMYK colour space anywhere in the file turns the check off | 6.2.4.3 | `declare_pdfa: true` |
+| no text shows the .notdef glyph | text in the same content streams, in a Type 0 font with Identity-H or Identity-V encoding, as Chrome writes it: its glyph is found through /CIDToGIDMap. Text in other fonts is not checked | 6.2.11.8 | `declare_pdfa: true` |
+| every character shown has a glyph in its embedded font program | text in the same content streams, in a symbolic TrueType font without /Encoding, as Prawn writes it: a code the font program's (3,0) or (1,0) cmap maps to no glyph. Text in other fonts is not checked | 6.2.11.4.1 | `declare_pdfa: true` |
+
+It also refuses a PDF that already has an attachment with the invoice's file name.
+
+For a PDF you vouch for with `declare_pdfa: true`, nothing checks the following; `IncrementalEmbedder::NOT_CHECKED` lists them. You answer for them:
+
+- every character shown has a glyph in its font, in fonts the glyph checks do not read
+- colours beyond the DeviceCMYK check, e.g. DeviceRGB next to a CMYK output intent (ISO 19005-3, 6.2.4.3)
+- transparency and blend modes
+- inline images, but for their colour space
+- the font dictionaries agree with their font programs, e.g. glyph widths
+- every other rule of ISO 19005-3
+
+CSS colours in Chrome and RGB colours in Prawn suit the sRGB output intent. The checks above reject what Prawn commonly gets wrong beyond that: CMYK colours and CMYK JPEGs, `text_annotation`, which writes no appearance stream, and characters missing from a font, e.g. in a customer's name; Prawn's `fallback_fonts` helps with those. Chrome draws such a character with the font's `.notdef` glyph when no installed font has it, so install fonts for the scripts your customers' names use.
+
+A check that fails raises `NotPdfA`, as does a PDF/A-1 or a PDF nobody vouches for. An encrypted PDF or one that is no PDF 1.x raises `Unsupported`:
+
+```ruby
+begin
+  Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: pdf, xml: xml, declare_pdfa: true)
+rescue Zugpferd::PDF::IncrementalEmbedder::NotPdfA => e
+  e.problems # e.g. ["object 12: font Helvetica is not embedded (in Prawn: ...) (ISO 19005-3, 6.2.11.4.1)"]
+end
+```
+
+For a PDF that needs a conversion, use `Embedder` with Ghostscript.
+
+### Verifying the output
+
+A PDF vouched for that does not meet PDF/A gives an output that does not either. Validate the output with veraPDF, which checks the PDF/A, and Mustangproject, which checks the invoice and its metadata; see [Validating the Output](#validating-the-output) below. Do so in your own CI, with the same producer and version you use in production: a new Chrome version can change its output, and the checks above do not replace a validation.
+
+The test suite checks the output with veraPDF and Mustangproject for LibreOffice's PDF/A-3 export, a PDF/A-3 that qpdf rewrote with object streams, Ghostscript's PDF/A-2 export, and, with `declare_pdfa: true`, Chromium and Prawn. It also embeds the same input with both embedders and compares the attachment, its file specification and the ZUGFeRD / Factur-X metadata.
 
 ## Validating the Output
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Experimental: `PDF::IncrementalEmbedder#embed(pdf:, xml:, version:, conformance_level:, declare_pdfa:, xml_modified_at:)` embeds the XML without Ghostscript, as an incremental update, and returns the PDF/A-3 as a String; it takes a String or IO. It converts and repairs nothing, so the PDF must declare PDF/A-2 or PDF/A-3, e.g. as LibreOffice exports it, or the caller vouches for it with `declare_pdfa: true`, e.g. for Chrome (Ferrum, Grover) or Prawn output. It checks a few rules it can read off the PDF and what its pages paint, such as embedded fonts, annotation flags and appearance streams, DeviceCMYK colours and missing glyphs, and raises `NotPdfA` otherwise; each problem names its clause of ISO 19005-3. These checks do not validate PDF/A: a PDF whose glyph widths disagree with its font programs or that uses a blend mode ISO 32000-1 does not define passes them, and its output is no PDF/A, so validate the output with veraPDF. `IncrementalEmbedder::CHECKS` lists the checks with their clause and scope, `NOT_CHECKED` what they leave out. Needs the `pdf-reader` gem. `PDF::Embedder` is unchanged. Its API may change
+
 ## [0.15.0] - 2026-12-28
 
 ### Added
