@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
 ### Added
 
 - Payment service provider identifier (BT-86), such as the BIC, in data model, UBL and CII readers/writers
