@@ -45,7 +45,7 @@ xml_string = writer.write(invoice)
 Serializes a billing document to a CII CrossIndustryInvoice XML string.
 
 **Parameters:**
-- `invoice` (`Zugpferd::Model::BillingDocument`) — The document to serialize
+- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Outgoing::BillingDocument`](/api/outgoing)) — The document to serialize
 
 **Returns:** `String` — UTF-8 encoded XML
 

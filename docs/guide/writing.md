@@ -153,6 +153,92 @@ xml = Zugpferd::CII::Writer.new.write(document)
 File.write("output_cii.xml", xml)
 ```
 
+## Outgoing Documents
+
+Use `Zugpferd::Outgoing` for an invoice or credit note you issue, and `Zugpferd::Model` for a document a reader returned, e.g. to convert it from CII to UBL.
+
+`Zugpferd::Outgoing::BillingDocument` builds the document from its lines, allowances and charges, and derives what follows from them: the totals (BT-106 to BT-115) and the VAT breakdown (BG-23). Each of these values then has one source and cannot contradict the values it follows from. Every value is of a class of `Outgoing`, none of `Model`, and wrong data raises `Zugpferd::BusinessRuleError` where it is given, before anything is written, with the rule it breaks.
+
+```ruby
+document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-2024-001", issue_date: Date.today) do |invoice|
+  invoice.due_date = Date.today + 14
+  invoice.payment_terms = "Payable within 14 days"
+
+  invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
+    seller.electronic_address(value: "billing@seller.example", scheme: "EM")
+    seller.postal_address(country_code: "DE", city_name: "Berlin", postal_zone: "10115")
+    seller.contact(name: "Max Mustermann", email: "billing@seller.example")
+  end
+  invoice.buyer(name: "Buyer AG") do |buyer|
+    buyer.postal_address(country_code: "DE", city_name: "Munich", postal_zone: "80331")
+  end
+
+  standard = Zugpferd::Outgoing::VatCategory.standard(19)
+  invoice.line(id: "1", quantity: 10, unit_code: "HUR", net_amount: "1000.00", net_price: "100.00",
+               item_name: "Consulting Services", vat_category: standard) do |line|
+    line.period(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30))
+  end
+  invoice.allowance(amount: "50.00", vat_category: standard, reason: "Discount")
+
+  invoice.payment_instructions(payment_means_code: "58", account_id: "DE89370400440532013000")
+end
+
+document.total_without_vat  # => BigDecimal("950")
+document.vat_total          # => BigDecimal("180.5")
+document.amount_due         # => BigDecimal("1130.5")
+
+xml = Zugpferd::UBL::Writer.new.write(document)
+```
+
+The writers take the outgoing document as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
+
+```ruby
+lines = order.items.map do |order_item|
+  Zugpferd::Outgoing::Line.new(id: order_item.position, quantity: order_item.quantity, unit_code: "C62",
+                               net_amount: order_item.net, net_price: order_item.price,
+                               item_name: order_item.name, vat_category: standard)
+end
+document = Zugpferd::Outgoing::BillingDocument.new(number: "RE-2024-001", issue_date: Date.today,
+                                                   seller: seller, buyer: buyer, lines: lines)
+```
+
+A VAT category is best given by its name, which says what the code means: `VatCategory.standard(19)`, `.zero_rated`, `.exempt(reason_code: "VATEX-EU-132")`, `.reverse_charge(reason: "Reverse charge")`, `.intra_community(...)`, `.export(...)`, `.not_subject(reason: "Not subject to VAT")`, `.canary_islands(7)` and `.ceuta_and_melilla(4)`. `VatCategory.new(code: "S", rate: 19)` is the same as `VatCategory.standard(19)`. B (split payment) is refused: BR-B-01 allows it in domestic Italian invoices only, which `Outgoing` does not support.
+
+What each value guards:
+
+| Value | Rule | Example it refuses |
+|-------|------|--------------------|
+| Every amount | At most two decimals (BR-DEC-01 to BR-DEC-28) | A line net amount of `3.335 * 3`, which is `10.005` |
+| Net price (BT-146) | 0 or more, any number of decimals (BR-27) | A discount written as a negative price |
+| Line net amount (BT-131) | At most 0.02 from quantity × price + charges − allowances (PEPPOL-EN16931-R120) | 10 pieces at 100.00 with a net amount of 900.00 and no allowance |
+| `VatCategory` | Rate and exemption reason as the code requires (x-05 to x-07, x-10 of S, Z, E, AE, K, G, O, L, M); no B (BR-B-01) | S with 0 %, E without an exemption reason, O with a rate |
+| `Seller` | A name, a postal address and a seller identifier, legal registration identifier or VAT identifier (BR-06, BR-08, BR-CO-26) | A seller with only a tax number (BT-32) |
+| `Buyer` | A name and a postal address (BR-07, BR-10) | A buyer name of `""` |
+| `SellerAddress`, `BuyerAddress`, `DeliverToAddress` | A country code (BR-09, BR-11, BR-57) | An address without a country code |
+| `PaymentInstructions` | BT-85 and BT-86 with BT-84 (BR-50), BT-88 with BT-87 | An account name without the account |
+| `InvoicingPeriod`, `InvoiceLinePeriod` | A start, an end or both (BR-CO-19, BR-CO-20), the end not before the start (BR-29, BR-30) | An invoicing period ending before it starts |
+| `BillingDocument` | At least one line (BR-16); one exemption reason per category and rate (x-01); a given VAT amount within BR-CO-17 | Two lines of E with different exemption reasons |
+
+```ruby
+begin
+  Zugpferd::Outgoing::VatCategory.standard(0)
+rescue Zugpferd::BusinessRuleError => e
+  e.message       # => "BT-152/BT-96/BT-103: VAT category S has a rate above 0 (BR-S-05, BR-S-06, BR-S-07), got \"0.0\""
+  e.rules         # => ["BR-S-05", "BR-S-06", "BR-S-07"]
+  e.business_term # => "BT-152/BT-96/BT-103"
+end
+```
+
+What the document derives, and what stays yours:
+
+- The totals: BT-106 is the sum of the line net amounts, BT-107 and BT-108 the sums of the allowances and charges, BT-109, BT-112 and BT-115 follow from them (BR-CO-10 to BR-CO-16). You give the paid amount (BT-113) and the rounding amount (BT-114).
+- The VAT breakdown: one entry per category and rate, the taxable amount (BT-116) as the sum of lines, charges and allowances of the category, the VAT amount (BT-117) as the taxable amount times the rate, rounded to two decimals half up (BR-CO-17). The rate of O is written as 0 in the breakdown, as XRechnung requires (BR-DE-14).
+- If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00 (BR-CO-17), and is 0 for a category at 0 % or without a rate.
+- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It may lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120).
+- Every amount is in the invoice currency (BT-5). The unit of the price base quantity (BT-150) is the unit of the line (BT-130).
+
+The outgoing classes do not check everything the Schematron checks, e.g. code lists or the rules of XRechnung. Validate before you send, see [Validation](/guide/validation).
+
 ## Data the Writers Refuse
 
 A writer raises `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and writes no XML if one of these values would be lost. The XML without it would still be valid, so nobody would notice:

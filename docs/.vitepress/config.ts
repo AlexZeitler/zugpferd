@@ -34,6 +34,7 @@ export default defineConfig({
         text: 'API Reference',
         items: [
           { text: 'Data Model', link: '/api/models' },
+          { text: 'Outgoing Documents', link: '/api/outgoing' },
           { text: 'UBL Reader / Writer', link: '/api/ubl' },
           { text: 'CII Reader / Writer', link: '/api/cii' },
           { text: 'Validation', link: '/api/validation' },

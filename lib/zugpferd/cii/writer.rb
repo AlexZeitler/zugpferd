@@ -36,7 +36,9 @@ module Zugpferd
 
       # Serializes a billing document to CII D16B XML.
       #
-      # @param document [Model::BillingDocument] the document to serialize
+      # @param document [Model::BillingDocument, #to_billing_document] the
+      #   document to serialize, or one that converts to it, such as an
+      #   {Outgoing::BillingDocument}
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
       #   (BG-3), if the payment account name (BT-85) or the payment service provider
@@ -48,6 +50,7 @@ module Zugpferd
       #   than two decimals or a code is not in its code list; it holds every
       #   such value
       def write(document)
+        document = document.to_billing_document if document.respond_to?(:to_billing_document)
         check_preceding_invoices(document)
         check_currencies(document)
         check_payment_account(document.payment_instructions, "CII")

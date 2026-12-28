@@ -32,7 +32,9 @@ module Zugpferd
       # code (BT-3) denotes a credit note becomes a <CreditNote>, see
       # {Model::DocumentTypes::CREDIT_NOTE_CODES}; all others an <Invoice>.
       #
-      # @param document [Model::BillingDocument] the document to serialize
+      # @param document [Model::BillingDocument, #to_billing_document] the
+      #   document to serialize, or one that converts to it, such as an
+      #   {Outgoing::BillingDocument}
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
       #   no payment instructions (BG-16), if the payment account name (BT-85) or the
@@ -43,6 +45,7 @@ module Zugpferd
       #   than two decimals or a code is not in its code list; it holds every
       #   such value
       def write(document)
+        document = document.to_billing_document if document.respond_to?(:to_billing_document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
         check_due_date(document)
         check_payment_account(document.payment_instructions, "UBL")
