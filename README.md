@@ -236,6 +236,7 @@ The model maps to the Business Groups of EN 16931:
 bundle install
 bin/setup-schemas    # Downloads XSD schemas, CEN Schematron, XRechnung test suite
 bundle exec rake test
+bundle exec rake standard:fix   # Applies Standard Ruby, the style CI checks
 ```
 
 ## License
