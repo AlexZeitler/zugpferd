@@ -1,6 +1,7 @@
 require "nokogiri"
 require_relative "mapping"
 require_relative "../value_formatter"
+require_relative "../payment_account_check"
 require_relative "../sanitizing_document"
 
 module Zugpferd
@@ -12,6 +13,7 @@ module Zugpferd
     class Writer
       include Mapping
       include ValueFormatter
+      include PaymentAccountCheck
 
       # Serializes a billing document to UBL 2.1 XML. A document whose type
       # code (BT-3) denotes a credit note becomes a <CreditNote>, see
@@ -19,8 +21,14 @@ module Zugpferd
       #
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
+      # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
+      #   no payment instructions (BG-16), or if the payment account name (BT-85) or the
+      #   payment service provider identifier (BT-86) comes without the account (BT-84)
       def write(document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
+        check_due_date(document)
+        check_payment_account(document.payment_instructions, "UBL")
+
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
           if @credit_note
             xml.CreditNote(xmlns: CN_NS["cn"],
@@ -40,6 +48,16 @@ module Zugpferd
       end
 
       private
+
+      # A credit note has no cbc:DueDate, see {#build_payment_means}
+      def check_due_date(doc)
+        return unless @credit_note && doc.due_date && doc.payment_instructions.nil?
+
+        raise UnwritableValueError.new("BT-9", syntax: "UBL",
+          limit: "a credit note has a place for the due date only in the payment instructions (BG-16), " \
+                 "and the document has none",
+          ways_out: ["add payment instructions (BG-16) with a payment means code (BT-81)", "write CII"])
+      end
 
       def build_document(xml, doc)
         xml["cbc"].CustomizationID doc.customization_id if doc.customization_id

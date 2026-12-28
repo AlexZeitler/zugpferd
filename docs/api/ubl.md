@@ -45,6 +45,9 @@ Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note 
 
 **Returns:** `String` — UTF-8 encoded XML
 
+**Raises:**
+- `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), or if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+
 ## Credit Note Support
 
 Credit Notes (a credit note `type_code`, usually `"381"`) use a different UBL structure:

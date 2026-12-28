@@ -401,15 +401,6 @@ class CIIWriterTest < Minitest::Test
     assert_equal "4217:65000", read.buyer_accounting_reference
   end
 
-  def test_writes_only_first_preceding_invoice
-    invoice = minimal_invoice
-    invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0")
-    invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-00")
-    refs = write(invoice).xpath("#{SETTLEMENT}/ram:InvoiceReferencedDocument/ram:IssuerAssignedID", CII_NS)
-
-    assert_equal %w[RE-0], refs.map(&:text)
-  end
-
   def test_omits_preceding_invoice_without_references
     assert_nil write(minimal_invoice).at_xpath("#{SETTLEMENT}/ram:InvoiceReferencedDocument", CII_NS)
   end
@@ -480,14 +471,6 @@ class CIIWriterTest < Minitest::Test
 
     assert_equal %w[PayeePartyCreditorFinancialAccount PayeeSpecifiedCreditorFinancialInstitution], child_names(means).last(2)
     assert_equal "COBADEFFXXX", text(means, "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID")
-  end
-
-  def test_omits_payment_service_provider_identifier_without_an_account
-    invoice = full_invoice
-    invoice.payment_instructions.account_id = nil
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
-
-    assert_empty write(invoice).xpath("//ram:PayeeSpecifiedCreditorFinancialInstitution", CII_NS)
   end
 
   def test_payment_service_provider_identifier_survives_roundtrip

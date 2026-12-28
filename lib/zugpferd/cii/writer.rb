@@ -1,6 +1,7 @@
 require "nokogiri"
 require_relative "mapping"
 require_relative "../value_formatter"
+require_relative "../payment_account_check"
 require_relative "../sanitizing_document"
 
 module Zugpferd
@@ -12,12 +13,19 @@ module Zugpferd
     class Writer
       include Mapping
       include ValueFormatter
+      include PaymentAccountCheck
 
       # Serializes a billing document to CII D16B XML.
       #
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
+      # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
+      #   (BG-3), or if the payment account name (BT-85) or the payment service provider
+      #   identifier (BT-86) comes without the account (BT-84)
       def write(document)
+        check_preceding_invoices(document)
+        check_payment_account(document.payment_instructions, "CII")
+
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
           xml["rsm"].CrossIndustryInvoice(
             "xmlns:rsm" => NS["rsm"],
@@ -34,6 +42,16 @@ module Zugpferd
       end
 
       private
+
+      # The schema allows a single ram:InvoiceReferencedDocument
+      def check_preceding_invoices(doc)
+        count = doc.preceding_invoices.size
+        return if count <= 1
+
+        raise UnwritableValueError.new("BG-3", syntax: "CII",
+          limit: "CII has a place for one preceding invoice, and the document has #{count}",
+          ways_out: ["keep one and name the others in the note (BT-22)", "write UBL"])
+      end
 
       def build_document_context(xml, doc)
         xml["rsm"].ExchangedDocumentContext do
@@ -251,7 +269,7 @@ module Zugpferd
 
           build_monetary_total(xml, doc.monetary_totals, doc.tax_breakdown, doc.tax_currency_code) if doc.monetary_totals
 
-          # CII allows a single InvoiceReferencedDocument, so only the first BG-3 is written
+          # At most one, see #check_preceding_invoices
           build_preceding_invoice(xml, doc.preceding_invoices.first) if doc.preceding_invoices.any?
 
           if doc.buyer_accounting_reference

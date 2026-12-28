@@ -47,6 +47,9 @@ Serializes a billing document to a CII CrossIndustryInvoice XML string.
 
 **Returns:** `String` — UTF-8 encoded XML
 
+**Raises:**
+- `Zugpferd::UnwritableValueError` if there is more than one preceding invoice (BG-3), or if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+
 ## CII Namespaces
 
 | Prefix | URI |
