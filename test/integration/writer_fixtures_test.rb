@@ -23,6 +23,18 @@ class WriterFixturesTest < Minitest::Test
     assert_match_fixture "cii/invoice.xml", Zugpferd::CII::Writer.new.write(build_sample_invoice), schema_key: :cii, rule_set: :cen_cii
   end
 
+  def test_cii_with_an_account_that_is_no_iban
+    invoice = build_sample_invoice
+    invoice.payment_instructions.payment_means_code = "30"
+    invoice.payment_instructions.account_id = "0123456789"
+    invoice.payment_instructions.account_name = "Seller Clearing"
+    xml = Zugpferd::CII::Writer.new.write(invoice)
+
+    assert_includes xml, "<ram:ProprietaryID>0123456789</ram:ProprietaryID>"
+    assert_empty schema_validator.validate(xml, schema_key: :cii)
+    assert_empty schematron_validator.validate(xml, rule_set: :cen_cii).select { |e| e.flag == "fatal" }
+  end
+
   private
 
   def assert_match_fixture(filename, xml, schema_key:, rule_set:)

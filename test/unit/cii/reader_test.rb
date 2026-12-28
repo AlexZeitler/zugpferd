@@ -299,6 +299,20 @@ class CIIReaderTest < Minitest::Test
     assert_equal "1e3", error.value
   end
 
+  def test_reads_an_account_that_is_no_iban
+    assert_equal "0123456789", read(with_creditor_account("ProprietaryID" => "0123456789")).payment_instructions.account_id
+  end
+
+  def test_reads_the_iban_of_an_account_with_both_identifiers
+    xml = with_creditor_account("IBANID" => "DE89370400440532013000", "ProprietaryID" => "0123456789")
+
+    assert_equal "DE89370400440532013000", read(xml).payment_instructions.account_id
+  end
+
+  def test_reads_no_account_without_an_identifier
+    assert_nil read(with_creditor_account({})).payment_instructions.account_id
+  end
+
   # Read from the fixtures, not from what the writer wrote
   def test_reads_payment_service_provider_identifier
     self.class::FIXTURES.each do |path|
@@ -317,6 +331,21 @@ class CIIReaderTest < Minitest::Test
   end
 
   private
+
+  # The fixture with +identifiers+, element name to text, around the name of
+  # the account to be paid, in the order of the schema
+  def with_creditor_account(identifiers)
+    doc = parse_xml(File.read(FIXTURES.first))
+    account = doc.at_xpath("//ram:PayeePartyCreditorFinancialAccount", CII_NS)
+    account.children.unlink
+    { "IBANID" => identifiers["IBANID"], "AccountName" => "Seller Clearing",
+      "ProprietaryID" => identifiers["ProprietaryID"] }.compact.each do |name, value|
+      element = doc.create_element(name, value)
+      element.namespace = account.namespace
+      account.add_child(element)
+    end
+    doc.to_xml
+  end
 
   # Writes the sample invoice with a gross price before the net price of the
   # first line. +net+ and +gross+ are [base quantity, unit code] or nil for

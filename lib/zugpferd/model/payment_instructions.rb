@@ -5,7 +5,7 @@ module Zugpferd
     class PaymentInstructions
       # @return [String] BT-81 Payment means type code
       # @return [String, nil] BT-83 Remittance information
-      # @return [String, nil] BT-84 Payment account identifier (IBAN)
+      # @return [String, nil] BT-84 Payment account identifier: an IBAN, or any other account
       # @return [String, nil] BT-85 Payment account name. The writers raise if
       #   the payment account (BT-84) is missing
       # @return [String, nil] BT-86 Payment service provider identifier, such

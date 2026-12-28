@@ -482,6 +482,49 @@ class CIIWriterTest < Minitest::Test
     assert_equal "COBADEFFXXX", payment.payment_service_provider_id
   end
 
+  def test_writes_what_has_the_form_of_an_iban_as_iban
+    ["DE89370400440532013000", "DE89 3704 0044 0532 0130 00", "de89370400440532013000",
+     "DE00370400440532013000", "NO9386011117947", "MT84MALT011000012345MTLCAST001S"].each do |iban|
+      account = written_account(iban)
+
+      assert_equal %w[IBANID AccountName], child_names(account), iban
+      assert_equal iban, text(account, "ram:IBANID")
+    end
+  end
+
+  def test_recognizes_an_iban_by_the_text_that_is_written
+    assert_equal "DE89370400440532013000", text(written_account("DE89\u00023704\u000000440532013000"), "ram:IBANID")
+    assert_equal "DE89370400440532013000", text(written_account("DE89370400440532013000".encode("UTF-16LE")), "ram:IBANID")
+  end
+
+  def test_names_the_account_that_is_no_valid_text
+    error = assert_raises(ArgumentError) { written_account("DE89\xFF") }
+
+    assert_equal "Cannot write the payment account identifier (BT-84): its text is no valid UTF-8", error.message
+  end
+
+  def test_writes_any_other_account_after_the_account_name
+    ["0123456789", "12-3456-7890123-00", "GIRO 4711", "DE8937040044", "DEXX370400440532013000",
+     "DE89#{"1" * 31}"].each do |other|
+      account = written_account(other)
+
+      assert_equal %w[AccountName ProprietaryID], child_names(account), other
+      assert_equal other, text(account, "ram:ProprietaryID")
+    end
+  end
+
+  def test_an_account_that_is_no_iban_survives_roundtrip
+    invoice = full_invoice
+    invoice.payment_instructions.account_id = "0123456789"
+    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    payment = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
+
+    assert_equal "0123456789", payment.account_id
+    assert_equal "Seller Clearing", payment.account_name
+    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+  end
+
   def test_payment_account_name_survives_roundtrip
     invoice = full_invoice
     invoice.payment_instructions.account_name = "Seller Clearing"
@@ -752,6 +795,13 @@ class CIIWriterTest < Minitest::Test
 
   def write(document)
     parse_xml(Zugpferd::CII::Writer.new.write(document))
+  end
+
+  def written_account(account_id)
+    invoice = full_invoice
+    invoice.payment_instructions.account_id = account_id
+    invoice.payment_instructions.account_name = "Seller Clearing"
+    write(invoice).at_xpath("//ram:PayeePartyCreditorFinancialAccount", CII_NS)
   end
 
   def text(node, xpath)

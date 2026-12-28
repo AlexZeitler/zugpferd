@@ -288,7 +288,7 @@ payment.account_id = "DE89370400440532013000"
 |-----------|-----|------|-------------|
 | `payment_means_code` | BT-81 | `String` | Payment means code (required) |
 | `payment_id` | BT-83 | `String` | Payment reference |
-| `account_id` | BT-84 | `String` | IBAN |
+| `account_id` | BT-84 | `String` | IBAN, or any other account. The CII writer writes what has the form of an IBAN as `ram:IBANID`, anything else as `ram:ProprietaryID` |
 | `account_name` | BT-85 | `String` | Payment account name. Needs `account_id`, the writers raise without it |
 | `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Needs `account_id`, the writers raise without it |
 | `note` | BT-20 | `String` | Payment terms |

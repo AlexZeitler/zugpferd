@@ -49,13 +49,18 @@ module Zugpferd
       super(clean(string.to_s, "a CDATA section"), &block)
     end
 
-    private
-
+    # The text as it is written, for a decision that depends on it.
+    #
+    # @param value [Object] anything but a String is returned as it is
+    # @param place [String] what the error names
+    # @raise [ArgumentError] if the text is no valid text in its encoding
     def clean(value, place)
       return value unless value.is_a?(String)
 
       utf8(value, place).gsub(LINE_BREAKS, "\n").gsub(INVALID_CHARACTERS, "")
     end
+
+    private
 
     def utf8(value, place)
       text = value.encoding == Encoding::UTF_8 ? value : value.encode(Encoding::UTF_8)
