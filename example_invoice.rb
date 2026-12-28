@@ -99,14 +99,12 @@ steuer = BigDecimal("1273.00")
 brutto = BigDecimal("7973.00")
 
 invoice.tax_breakdown = Zugpferd::Model::TaxBreakdown.new(
-  tax_amount: steuer.to_s("F"),
-  currency_code: "EUR"
+  tax_amount: steuer.to_s("F")
 )
 invoice.tax_breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(
   taxable_amount: netto.to_s("F"),
   tax_amount: steuer.to_s("F"),
   category_code: "S",
-  currency_code: "EUR",
   percent: BigDecimal("19")
 )
 

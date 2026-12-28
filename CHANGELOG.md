@@ -16,10 +16,17 @@
 
 **Breaking:** `PDF::Embedder::EmbedError` and `PDF::InMemoryEmbedder::EmbedError` are removed. Rescue `Zugpferd::PDF::EmbedError`, the parent of every error the embedders raise when embedding fails; `GhostscriptNotFound` inherits from it too. A `rescue` that names a removed class raises `NameError` only when embedding fails, so search your code for `EmbedError`. A wrong argument still raises `ArgumentError`.
 
+**Breaking:** the VAT breakdown and the document level allowances and charges need no currency of their own: without one, their amounts are in the invoice currency (BT-5), the one EN 16931 has for them. A currency a reader found is still written where the syntax has a place for it.
+
+- **Breaking:** CII writer raises `Zugpferd::UnwritableValueError` for a VAT breakdown entry (BG-23) or a document level allowance or charge (BG-20/BG-21) whose `currency_code` is not the invoice currency (BT-5): CII has a place for the currency of the VAT totals only. Before, it wrote the amount as if it were in BT-5. Convert the amount to BT-5, or write UBL
+- `TaxBreakdown.new` and `TaxSubtotal.new` no longer require `currency_code:`. Without one, the writers write the amounts in the invoice currency (BT-5)
+- UBL writer writes the amounts of a document level allowance or charge (BG-20/BG-21) in its `currency_code`, if it has one, as a reader found it. Before, it wrote them in BT-5
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
 - CII writer writes a payment account identifier (BT-84) that does not have the form of an IBAN as `ram:ProprietaryID`. Before, it wrote every account as `ram:IBANID`
+- UBL and CII writers write the VAT amounts (BT-110, BT-116, BT-117) of a breakdown without a currency of its own in the invoice currency (BT-5). Before, `TaxBreakdown` and `TaxSubtotal` required one, and an invoice whose `currency_code` changed after its breakdown was built kept its VAT in the old currency, which fails BR-CO-15
 
 ## [0.15.0] - 2026-12-28
 
