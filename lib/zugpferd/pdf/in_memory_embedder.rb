@@ -33,7 +33,7 @@ module Zugpferd
       end
 
       def run_ghostscript(pdf, xml, version, conformance_level, xml_modified_at)
-        ensure_vendor_files!
+        ensure_zugferd_ps!
 
         cmd = build_command(version, conformance_level, xml_modified_at)
 

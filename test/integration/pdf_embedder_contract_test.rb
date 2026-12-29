@@ -12,8 +12,7 @@ class GhostscriptEmbedderContractTest < Minitest::Test
   include EmbedderContract
 
   def setup
-    require_tool File.exist?(File.expand_path("../../vendor/zugferd/zugferd.ps", __dir__)),
-      "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool GhostscriptCheck.available?, "Ghostscript not available"
   end
 
@@ -24,7 +23,7 @@ class GhostscriptEmbedderContractTest < Minitest::Test
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
-      Zugpferd::PDF::Embedder.new.embed(pdf_path: input, xml: xml, output_path: output,
+      Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
         version: version, conformance_level: level, xml_modified_at: xml_modified_at)
       File.binread(output)
     end
@@ -37,15 +36,14 @@ class InMemoryEmbedderContractTest < Minitest::Test
   include EmbedderContract
 
   def setup
-    require_tool File.exist?(File.expand_path("../../vendor/zugferd/zugferd.ps", __dir__)),
-      "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool GhostscriptCheck.available?, "Ghostscript not available"
   end
 
   private
 
   def embed(pdf, xml, version, level, xml_modified_at: Time.now)
-    Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: pdf, xml: xml, version: version, conformance_level: level,
+    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, version: version, conformance_level: level,
       xml_modified_at: xml_modified_at)
   end
 end
@@ -72,8 +70,7 @@ class EmbedderParityTest < Minitest::Test
   include RequiredTools
 
   def setup
-    require_tool File.exist?(File.expand_path("../../vendor/zugferd/zugferd.ps", __dir__)),
-      "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool GhostscriptCheck.available?, "Ghostscript not available"
   end
 
@@ -110,7 +107,7 @@ class EmbedderParityTest < Minitest::Test
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
-      Zugpferd::PDF::Embedder.new.embed(pdf_path: input, xml: xml, output_path: output,
+      Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
         version: version, conformance_level: level, xml_modified_at: MODIFIED_AT)
       File.binread(output)
     end

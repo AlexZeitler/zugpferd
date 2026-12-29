@@ -6,17 +6,16 @@ module InMemoryEmbeddingHelper
   include SampleInvoice
   include RequiredTools
 
-  VENDOR_ZUGFERD = File.expand_path("../../vendor/zugferd", __dir__)
   FIXTURE_PDF = File.expand_path("../fixtures/pdf/ghostscript-2p1.pdf", __dir__)
 
   def setup
     super
     require_tool ghostscript_available?, "Ghostscript not available"
-    require_tool File.exist?(File.join(VENDOR_ZUGFERD, "zugferd.ps")), "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
   end
 
   def embedder
-    @embedder ||= Zugpferd::PDF::InMemoryEmbedder.new
+    @embedder ||= Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH)
   end
 
   def xml
