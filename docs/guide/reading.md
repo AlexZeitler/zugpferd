@@ -143,3 +143,39 @@ All three inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII 
 ## Dates
 
 All dates are `Date` objects. The UBL reader accepts only `xsd:date` (`2024-01-15`, optionally with a time zone such as `2024-01-15+01:00`, which it drops). The CII reader accepts only format 102, exactly eight digits (`20240115`). Any other notation, and days that do not exist such as `2024-02-30`, raise a `Zugpferd::InvalidValueError` with the business term, for example `BT-2`.
+
+## Hash and JSON
+
+Every document and every part of it has `to_h`, `as_json` and `to_json`. Both readers give the same model, so a document gives the same keys whether it was read from UBL or from CII.
+
+```ruby
+doc = Zugpferd::CII::Reader.new.read(xml)
+
+doc.to_h[:monetary_totals][:payable_amount]  # => 0.119e3 (BigDecimal)
+doc.to_json
+# => {"additional_documents":[],"allowance_charges":[],"buyer":{...},...,
+#     "issue_date":"2024-01-15",...,"monetary_totals":{...,"payable_amount":"119",...},...}
+JSON.pretty_generate(doc)
+```
+
+The keys are the attribute names of the [data model](/api/models), sorted. Every attribute is there, an unset one as `nil` (`null` in JSON), so every document has the same keys.
+
+The JSON follows the data model and is no stable exchange format: a breaking change of the model, such as a renamed or replaced attribute, changes the JSON as well. Keep that in mind before you store it or hand it to another system.
+
+`to_h` keeps the values of the model: amounts are `BigDecimal`, dates are `Date`, an attached document (BT-125) is its bytes. `as_json` and `to_json` write what JSON has a type for. JSON has no decimal, date or binary type, so:
+
+| Model | JSON | Example |
+|-------|------|---------|
+| `BigDecimal` (amounts, prices, quantities, percentages) | String of its digits, as the writers write it | `"119"`, `"100.5"` |
+| `Date` | String in ISO 8601 | `"2024-01-15"` |
+| `AdditionalDocument#content` (BT-125) | String in Base64, as in the XML | `"JVBERi0xLjcK..."` |
+| `String`, `true`, `false`, `nil` | as they are | `"01067"`, `false`, `null` |
+
+Amounts are strings on purpose: most JSON parsers, among them JavaScript's and Ruby's default, read a JSON number as a binary floating point number, so `12345678901234567.89` would come back as `12345678901234568`. RFC 7493 (I-JSON) recommends a string for numbers that must stay exact. To read them back as decimals:
+
+```ruby
+data = JSON.parse(json)
+BigDecimal(data["monetary_totals"]["payable_amount"])  # => 0.119e3
+```
+
+Rails calls `as_json` for `render json: doc`.

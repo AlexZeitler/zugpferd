@@ -1,9 +1,12 @@
 require_relative "date_value"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # Reference to a preceding invoice (BG-3).
     class PrecedingInvoice
+      include Serializable
+
       # @return [String] BT-25 Preceding invoice number
       # @return [Date, nil] BT-26 Preceding invoice issue date
       attr_accessor :number

@@ -1,7 +1,11 @@
+require_relative "serializable"
+
 module Zugpferd
   module Model
     # Postal address (BG-5 / BG-8 / BG-15).
     class PostalAddress
+      include Serializable
+
       # @return [String, nil] BT-35/BT-50/BT-75 Street name (address line 1)
       # @return [String, nil] BT-36/BT-51/BT-76 Additional street name (address line 2)
       # @return [String, nil] BT-162/BT-163/BT-165 Address line 3

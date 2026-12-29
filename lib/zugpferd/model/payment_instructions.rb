@@ -1,8 +1,12 @@
+require_relative "serializable"
+
 module Zugpferd
   module Model
     # Payment instructions (BG-16) including payment card (BG-18)
     # and direct debit (BG-19) information.
     class PaymentInstructions
+      include Serializable
+
       # @return [String] BT-81 Payment means type code
       # @return [String, nil] BT-83 Remittance information
       # @return [String, nil] BT-84 Payment account identifier: an IBAN, or any other account

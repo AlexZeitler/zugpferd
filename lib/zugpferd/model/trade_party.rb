@@ -1,3 +1,5 @@
+require_relative "serializable"
+
 module Zugpferd
   module Model
     # A seller (BG-4) or buyer (BG-7) party.
@@ -6,6 +8,8 @@ module Zugpferd
     #   party = TradeParty.new(name: "Seller GmbH")
     #   party.vat_identifier = "DE123456789"
     class TradeParty
+      include Serializable
+
       # @return [String] BT-27/BT-44 Legal name
       # @return [String, nil] BT-28/BT-45 Trading name
       # @return [String, nil] BT-29/BT-46 Party identifier

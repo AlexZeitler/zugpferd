@@ -1,9 +1,12 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # Document level monetary totals (BG-22).
     class MonetaryTotals
+      include Serializable
+
       # @return [BigDecimal] BT-106 Sum of invoice line net amounts
       # @return [BigDecimal] BT-109 Invoice total without VAT
       # @return [BigDecimal] BT-112 Invoice total with VAT
