@@ -350,7 +350,48 @@ class CIIReaderTest < Minitest::Test
     end
   end
 
+  def test_reads_department_name_as_contact_point_for_seller_and_buyer
+    xml = with_contact("SellerTradeParty", "DepartmentName" => "Buchhaltung")
+    xml = with_contact("BuyerTradeParty", { "DepartmentName" => "Kreditorenbuchhaltung" }, xml)
+    invoice = read(xml)
+
+    assert_equal "Buchhaltung", invoice.seller.contact.name
+    assert_equal "Kreditorenbuchhaltung", invoice.buyer.contact.name
+  end
+
+  def test_prefers_person_name_over_department_name
+    xml = with_contact("SellerTradeParty", "PersonName" => "Erika Mustermann", "DepartmentName" => "Buchhaltung")
+
+    assert_equal "Erika Mustermann", read(xml).seller.contact.name
+  end
+
+  def test_roundtrip_writes_department_contact_point_as_person_name
+    xml = with_contact("SellerTradeParty", "DepartmentName" => "Buchhaltung")
+    written = new_writer.write(read(xml))
+    doc = parse_xml(written)
+
+    assert_equal "Buchhaltung", doc.at_xpath("//ram:SellerTradeParty/ram:DefinedTradeContact/ram:PersonName", CII_NS)&.text
+    assert_nil doc.at_xpath("//ram:SellerTradeParty/ram:DefinedTradeContact/ram:DepartmentName", CII_NS)
+  end
+
   private
+
+  def with_contact(party_element, fields, xml = File.read(FIXTURES.first))
+    doc = parse_xml(xml)
+    party = doc.at_xpath("//ram:#{party_element}", CII_NS)
+    contact = party.at_xpath("ram:DefinedTradeContact", CII_NS)
+    unless contact
+      contact = doc.create_element("ram:DefinedTradeContact")
+      party.at_xpath("ram:Name", CII_NS).add_next_sibling(contact)
+    end
+    contact.xpath("ram:PersonName | ram:DepartmentName", CII_NS).each(&:remove)
+    fields.reverse_each do |name, value|
+      el = doc.create_element("ram:#{name}")
+      el.content = value
+      contact.children.first ? contact.children.first.add_previous_sibling(el) : contact.add_child(el)
+    end
+    doc.to_xml
+  end
 
   # The fixture with +identifiers+, element name to text, around the name of
   # the account to be paid, in the order of the schema

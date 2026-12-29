@@ -102,7 +102,9 @@ module Zugpferd
       # Seller contact (BG-6) and buyer contact (BG-9)
       CONTACT = "ram:DefinedTradeContact"
       CONTACT_FIELDS = {
-        name: "ram:PersonName",
+        # PersonName and DepartmentName both map to BT-41 / BT-56 (CII-SR-465 / CII-SR-466);
+        # PersonName comes first in TradeContactType document order.
+        name: "ram:PersonName | ram:DepartmentName",
         telephone: "ram:TelephoneUniversalCommunication/ram:CompleteNumber",
         email: "ram:EmailURIUniversalCommunication/ram:URIID"
       }.freeze
