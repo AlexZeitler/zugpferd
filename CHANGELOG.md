@@ -25,6 +25,8 @@
 
 **Breaking:** `PDF::Extractor::Result` and the `Result` of `Validation::MustangValidator`, `Validation::PdfValidator` and `Validation::SchematronValidator` are frozen value objects (`Data.define`) instead of a `Struct` with `keyword_init: true`. A missing member raises `ArgumentError`; before, it was `nil`. They no longer have setters, `[]`, `to_a` or `each` ([#81](https://github.com/zugpferd-dev/zugpferd/issues/81))
 
+**Breaking:** the collections of the models (`line_items`, `allowance_charges`, `preceding_invoices` and `additional_documents` of a document, `TaxBreakdown#subtotals`, `LineItem#allowance_charges`) raise `ArgumentError` where anything but an Array is assigned, `nil` included. Before, the model kept any value, and the UBL and CII writers raised `NoMethodError` when they wrote the document, e.g. for `nil` or a single line without brackets ([#82](https://github.com/zugpferd-dev/zugpferd/issues/82))
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)

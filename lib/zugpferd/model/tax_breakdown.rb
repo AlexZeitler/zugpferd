@@ -1,3 +1,4 @@
+require_relative "collection"
 require_relative "decimal"
 require_relative "serializable"
 
@@ -13,8 +14,8 @@ module Zugpferd
       # @return [Array<TaxSubtotal>] Individual VAT category breakdowns
       # @return [BigDecimal, nil] BT-111 Invoice total VAT amount in the VAT
       #   accounting currency (BT-6). Written only if the document has BT-6
-      attr_accessor :currency_code, :subtotals
-      attr_reader :tax_amount, :tax_amount_in_tax_currency
+      attr_accessor :currency_code
+      attr_reader :tax_amount, :tax_amount_in_tax_currency, :subtotals
 
       # @param tax_amount [String, BigDecimal] BT-110 Total VAT amount
       # @param rest [Hash] additional attributes set via accessors
@@ -30,6 +31,10 @@ module Zugpferd
 
       def tax_amount_in_tax_currency=(value)
         @tax_amount_in_tax_currency = Decimal.coerce(:tax_amount_in_tax_currency, value)
+      end
+
+      def subtotals=(value)
+        @subtotals = Collection.check(:subtotals, value)
       end
     end
   end

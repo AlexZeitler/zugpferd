@@ -1,4 +1,5 @@
 require "bigdecimal"
+require_relative "collection"
 require_relative "date_value"
 require_relative "serializable"
 
@@ -49,13 +50,12 @@ module Zugpferd
                     :currency_code, :tax_currency_code, :deliver_to_address,
                     :buyer_reference, :purchase_order_reference,
                     :customization_id, :profile_id, :note, :seller, :buyer,
-                    :line_items, :tax_breakdown, :monetary_totals,
-                    :payment_instructions, :allowance_charges, :preceding_invoices,
-                    :additional_documents,
+                    :tax_breakdown, :monetary_totals, :payment_instructions,
                     :contract_reference, :seller_order_reference, :project_reference,
                     :buyer_accounting_reference
       attr_reader :issue_date, :due_date, :delivery_date,
-                  :invoicing_period_start_date, :invoicing_period_end_date
+                  :invoicing_period_start_date, :invoicing_period_end_date,
+                  :line_items, :allowance_charges, :preceding_invoices, :additional_documents
 
       # @param number [String] BT-1 Invoice number
       # @param issue_date [Date, Time, DateTime, String] BT-2 Issue date
@@ -94,6 +94,22 @@ module Zugpferd
 
       def invoicing_period_end_date=(value)
         @invoicing_period_end_date = DateValue.coerce(:invoicing_period_end_date, value)
+      end
+
+      def line_items=(value)
+        @line_items = Collection.check(:line_items, value)
+      end
+
+      def allowance_charges=(value)
+        @allowance_charges = Collection.check(:allowance_charges, value)
+      end
+
+      def preceding_invoices=(value)
+        @preceding_invoices = Collection.check(:preceding_invoices, value)
+      end
+
+      def additional_documents=(value)
+        @additional_documents = Collection.check(:additional_documents, value)
       end
     end
   end

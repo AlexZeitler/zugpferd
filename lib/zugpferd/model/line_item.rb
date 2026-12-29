@@ -1,3 +1,4 @@
+require_relative "collection"
 require_relative "date_value"
 require_relative "decimal"
 require_relative "serializable"
@@ -25,7 +26,7 @@ module Zugpferd
                   :period_start_date, :period_end_date
 
       # @return [Array<LineAllowanceCharge>] BG-27/BG-28 Allowances and charges of the line
-      attr_accessor :allowance_charges
+      attr_reader :allowance_charges
 
       # @param id [String] BT-126 Line identifier
       # @param invoiced_quantity [String, BigDecimal] BT-129 Quantity
@@ -56,6 +57,10 @@ module Zugpferd
 
       def period_end_date=(value)
         @period_end_date = DateValue.coerce(:period_end_date, value)
+      end
+
+      def allowance_charges=(value)
+        @allowance_charges = Collection.check(:allowance_charges, value)
       end
     end
   end
