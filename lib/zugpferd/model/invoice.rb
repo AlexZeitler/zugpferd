@@ -4,7 +4,7 @@ module Zugpferd
     #
     # @example
     #   invoice = Invoice.new(number: "INV-001", issue_date: Date.today)
-    #   invoice.seller = TradeParty.new(name: "Seller GmbH")
+    #   invoice.seller = Seller.new(name: "Seller GmbH")
     class Invoice
       include BillingDocument
 

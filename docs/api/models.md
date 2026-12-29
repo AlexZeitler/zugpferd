@@ -39,7 +39,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `type_code` | BT-3 | `String` | Invoice type code (see [supported types](#supported-type-codes)) |
 | `currency_code` | BT-5 | `String` | Document currency |
 | `tax_currency_code` | BT-6 | `String` | VAT accounting currency, if it differs from BT-5 |
-| `deliver_to_address` | BG-15 | `PostalAddress` | Deliver to address |
+| `deliver_to_address` | BG-15 | `DeliverToAddress` | Deliver to address |
 | `invoicing_period_start_date` | BT-73 | `Date` | Invoicing period start date |
 | `invoicing_period_end_date` | BT-74 | `Date` | Invoicing period end date |
 | `buyer_reference` | BT-10 | `String` | Buyer reference |
@@ -52,8 +52,8 @@ invoice = Zugpferd::Model::Invoice.new(
 | `profile_id` | BT-23 | `String` | Business process type |
 | `note` | BT-22 | `String` | Invoice note |
 | `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |
-| `seller` | BG-4 | `TradeParty` | Seller party |
-| `buyer` | BG-7 | `TradeParty` | Buyer party |
+| `seller` | BG-4 | `Seller` | Seller |
+| `buyer` | BG-7 | `Buyer` | Buyer |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
 | `allowance_charges` | BG-20/21 | `Array<AllowanceCharge>` | Document-level allowances/charges |
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries one, the CII writer raises for more) |
@@ -76,58 +76,136 @@ All document types share the same attributes (see table above). When using UBL, 
 
 `Zugpferd::Model::DocumentTypes.class_for(type_code)` returns the model class the readers use for a type code.
 
-## TradeParty (BG-4 / BG-7)
-
-Seller or buyer party.
+## Seller (BG-4)
 
 ```ruby
-party = Zugpferd::Model::TradeParty.new(name: "Company GmbH")
+seller = Zugpferd::Model::Seller.new(name: "Company GmbH")
+seller.identifiers << Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
+seller.electronic_address = Zugpferd::Model::Identifier.new(value: "billing@example.com", scheme: "EM")
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
-| `name` | BT-27/44 | `String` | Legal name (required) |
-| `trading_name` | BT-28/45 | `String` | Trading name |
-| `identifier` | BT-29/46 | `String` | Party identifier |
-| `legal_registration_id` | BT-30/47 | `String` | Legal registration ID |
-| `legal_form` | BT-33 | `String` | Company legal form (seller only) |
-| `vat_identifier` | BT-31/48 | `String` | VAT identifier |
-| `tax_registration_identifier` | BT-32 | `String` | Seller tax registration identifier, e.g. the German tax number (seller only) |
-| `electronic_address` | BT-34/49 | `String` | Electronic address |
-| `electronic_address_scheme` | BT-34-1/49-1 | `String` | Scheme ID (e.g. "EM") |
-| `postal_address` | BG-5/8 | `PostalAddress` | Postal address |
-| `contact` | BG-6/9 | `Contact` | Contact information |
+| `name` | BT-27 | `String` | Seller name (required) |
+| `trading_name` | BT-28 | `String` | Seller trading name |
+| `identifiers` | BT-29 | `Array<Identifier>` | Seller identifiers, each with its scheme (BT-29-1) |
+| `legal_registration_id` | BT-30 | `String` | Seller legal registration identifier |
+| `vat_identifier` | BT-31 | `String` | Seller VAT identifier |
+| `tax_registration_identifier` | BT-32 | `String` | Seller tax registration identifier, e.g. the German tax number |
+| `legal_form` | BT-33 | `String` | Seller additional legal information |
+| `electronic_address` | BT-34 | `Identifier` | Seller electronic address with its scheme (BT-34-1), e.g. "EM" |
+| `postal_address` | BG-5 | `SellerAddress` | Seller postal address |
+| `contact` | BG-6 | `SellerContact` | Seller contact |
 
-## PostalAddress (BG-5 / BG-8 / BG-15)
+The UBL writer raises for a seller identifier with the scheme `SEPA`, see [UBL-Specific Notes](/api/ubl#ubl-specific-notes).
+
+## Buyer (BG-7)
 
 ```ruby
-addr = Zugpferd::Model::PostalAddress.new(country_code: "DE")
+buyer = Zugpferd::Model::Buyer.new(name: "Customer AG")
+buyer.identifier = Zugpferd::Model::Identifier.new(value: "4000001987658", scheme: "0088")
+buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "04011000-1234512345-06", scheme: "0204")
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
-| `country_code` | BT-40/55/80 | `String` | Country code (required) |
-| `street_name` | BT-35/50/75 | `String` | Street (address line 1) |
-| `additional_street_name` | BT-36/51/76 | `String` | Address line 2 |
-| `address_line_3` | BT-162/163/165 | `String` | Address line 3 |
-| `city_name` | BT-37/52/77 | `String` | City |
-| `postal_zone` | BT-38/53/78 | `String` | Postal code |
-| `country_subdivision` | BT-39/54/79 | `String` | Country subdivision, such as a federal state |
+| `name` | BT-44 | `String` | Buyer name (required) |
+| `trading_name` | BT-45 | `String` | Buyer trading name |
+| `identifier` | BT-46 | `Identifier` | Buyer identifier with its scheme (BT-46-1) |
+| `legal_registration_id` | BT-47 | `String` | Buyer legal registration identifier |
+| `vat_identifier` | BT-48 | `String` | Buyer VAT identifier |
+| `electronic_address` | BT-49 | `Identifier` | Buyer electronic address with its scheme (BT-49-1) |
+| `postal_address` | BG-8 | `BuyerAddress` | Buyer postal address |
+| `contact` | BG-9 | `BuyerContact` | Buyer contact |
 
-## Contact (BG-6 / BG-9)
+EN 16931 allows one buyer identifier, the schemas of UBL and CII allow more. The readers take the first.
+
+## Identifier
+
+The data type "Identifier" of EN 16931-1, section 6.5.6: an identifier with the scheme it belongs to.
 
 ```ruby
-contact = Zugpferd::Model::Contact.new
-contact.name = "Max Mustermann"
-contact.telephone = "+49 30 12345"
-contact.email = "max@example.com"
+Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
+```
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `value` | `String` | The identifier (required) |
+| `scheme` | `String` | Identification scheme identifier, e.g. an ISO 6523 ICD code such as "0088", or "EM" |
+
+## SellerAddress (BG-5)
+
+```ruby
+seller.postal_address = Zugpferd::Model::SellerAddress.new(country_code: "DE", city_name: "Berlin")
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
-| `name` | BT-41/56 | `String` | Contact name |
-| `telephone` | BT-42/57 | `String` | Telephone |
-| `email` | BT-43/58 | `String` | Email |
+| `country_code` | BT-40 | `String` | Seller country code (required) |
+| `street_name` | BT-35 | `String` | Seller address line 1 |
+| `additional_street_name` | BT-36 | `String` | Seller address line 2 |
+| `address_line_3` | BT-162 | `String` | Seller address line 3 |
+| `city_name` | BT-37 | `String` | Seller city |
+| `postal_zone` | BT-38 | `String` | Seller post code |
+| `country_subdivision` | BT-39 | `String` | Seller country subdivision, such as a federal state |
+
+## BuyerAddress (BG-8)
+
+```ruby
+buyer.postal_address = Zugpferd::Model::BuyerAddress.new(country_code: "DE", city_name: "Munich")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `country_code` | BT-55 | `String` | Buyer country code (required) |
+| `street_name` | BT-50 | `String` | Buyer address line 1 |
+| `additional_street_name` | BT-51 | `String` | Buyer address line 2 |
+| `address_line_3` | BT-163 | `String` | Buyer address line 3 |
+| `city_name` | BT-52 | `String` | Buyer city |
+| `postal_zone` | BT-53 | `String` | Buyer post code |
+| `country_subdivision` | BT-54 | `String` | Buyer country subdivision, such as a federal state |
+
+## DeliverToAddress (BG-15)
+
+```ruby
+invoice.deliver_to_address = Zugpferd::Model::DeliverToAddress.new(country_code: "AT", city_name: "Wien")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `country_code` | BT-80 | `String` | Deliver to country code (required) |
+| `street_name` | BT-75 | `String` | Deliver to address line 1 |
+| `additional_street_name` | BT-76 | `String` | Deliver to address line 2 |
+| `address_line_3` | BT-165 | `String` | Deliver to address line 3 |
+| `city_name` | BT-77 | `String` | Deliver to city |
+| `postal_zone` | BT-78 | `String` | Deliver to post code |
+| `country_subdivision` | BT-79 | `String` | Deliver to country subdivision, such as a federal state |
+
+## SellerContact (BG-6)
+
+```ruby
+seller.contact = Zugpferd::Model::SellerContact.new(
+  name: "Max Mustermann", telephone: "+49 30 12345", email: "max@example.com"
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-41 | `String` | Seller contact point |
+| `telephone` | BT-42 | `String` | Seller contact telephone number |
+| `email` | BT-43 | `String` | Seller contact email address |
+
+## BuyerContact (BG-9)
+
+```ruby
+buyer.contact = Zugpferd::Model::BuyerContact.new(name: "Erika Musterfrau", email: "erika@example.com")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-56 | `String` | Buyer contact point |
+| `telephone` | BT-57 | `String` | Buyer contact telephone number |
+| `email` | BT-58 | `String` | Buyer contact email address |
 
 ## LineItem (BG-25)
 

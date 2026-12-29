@@ -34,26 +34,24 @@ module SampleInvoice
     invoice.contract_reference = "C-98765"
     invoice.project_reference = "PROJ-4711"
     invoice.buyer_accounting_reference = "4217:65000"
-    invoice.seller = Zugpferd::Model::TradeParty.new(name: "Test Seller GmbH")
+    invoice.seller = Zugpferd::Model::Seller.new(name: "Test Seller GmbH")
     invoice.seller.vat_identifier = "DE123456789"
-    invoice.seller.electronic_address = "seller@example.com"
-    invoice.seller.electronic_address_scheme = "EM"
-    invoice.seller.postal_address = Zugpferd::Model::PostalAddress.new(
+    invoice.seller.electronic_address = Zugpferd::Model::Identifier.new(value: "seller@example.com", scheme: "EM")
+    invoice.seller.postal_address = Zugpferd::Model::SellerAddress.new(
       country_code: "DE",
       city_name: "Berlin",
       postal_zone: "10115",
       street_name: "Teststr. 1"
       )
-    invoice.seller.contact = Zugpferd::Model::Contact.new(
+    invoice.seller.contact = Zugpferd::Model::SellerContact.new(
       name: "Sample contact",
       telephone: "+49 12345678",
       email: "seller@example.com",
     )
 
-    invoice.buyer = Zugpferd::Model::TradeParty.new(name: "Test Buyer AG")
-    invoice.buyer.electronic_address = "buyer@example.com"
-    invoice.buyer.electronic_address_scheme = "EM"
-    invoice.buyer.postal_address = Zugpferd::Model::PostalAddress.new(
+    invoice.buyer = Zugpferd::Model::Buyer.new(name: "Test Buyer AG")
+    invoice.buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "buyer@example.com", scheme: "EM")
+    invoice.buyer.postal_address = Zugpferd::Model::BuyerAddress.new(
       country_code: "DE",
       city_name: "Munich",
       postal_zone: "80331"

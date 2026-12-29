@@ -4,6 +4,9 @@ require_relative "date_value"
 require_relative "serializable"
 
 module Zugpferd
+  # The semantic data model of EN 16931-1: the business terms of a document
+  # as written, without enforcing the business rules. To issue an invoice,
+  # use Zugpferd::Outgoing.
   module Model
     # Shared behaviour for all billing document types (BG-0).
     #
@@ -25,7 +28,7 @@ module Zugpferd
       # @return [String] BT-5 Document currency code (default: "EUR")
       # @return [String, nil] BT-6 VAT accounting currency code
       # @return [Date, nil] BT-72 Actual delivery date
-      # @return [PostalAddress, nil] BG-15 Deliver to address
+      # @return [DeliverToAddress, nil] BG-15 Deliver to address
       # @return [Array<PrecedingInvoice>] BG-3 Preceding invoice references
       # @return [Date, nil] BT-73 Invoicing period start date
       # @return [Date, nil] BT-74 Invoicing period end date
@@ -35,8 +38,8 @@ module Zugpferd
       # @return [String, nil] BT-23 Business process type
       # @return [String, nil] BT-22 Invoice note
       # @return [String, nil] BT-20 Payment terms
-      # @return [TradeParty, nil] BG-4 Seller party
-      # @return [TradeParty, nil] BG-7 Buyer party
+      # @return [Seller, nil] BG-4 Seller
+      # @return [Buyer, nil] BG-7 Buyer
       # @return [Array<LineItem>] BG-25 Invoice lines
       # @return [TaxBreakdown, nil] BG-23 VAT breakdown
       # @return [MonetaryTotals, nil] BG-22 Document totals

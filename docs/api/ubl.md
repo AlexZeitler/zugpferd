@@ -48,7 +48,7 @@ Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note 
 **Returns:** `String` — UTF-8 encoded XML
 
 **Raises:**
-- `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), or if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+- `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), or if a seller identifier (BT-29) has the scheme `SEPA`, see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
 - `Zugpferd::StrictError` with `strict: true`, if an amount has more than two decimals; it holds every such amount, see [Strict Mode](/guide/writing#strict-mode)
 
 ## Credit Note Support
@@ -96,5 +96,6 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 ## UBL-Specific Notes
 
 - Dates are formatted as ISO 8601 (`YYYY-MM-DD`)
-- The creditor reference identifier (BT-90) is mapped to `cac:PartyIdentification/cbc:ID[@schemeID='SEPA']` on the seller party
+- The creditor reference identifier (BT-90) is mapped to `cac:PartyIdentification/cbc:ID[@schemeID='SEPA']` on the seller party. The reader leaves this entry out of the seller identifiers (BT-29), and the writer raises for a seller identifier with the scheme `SEPA`, as a recipient would read it as BT-90
+- Each seller identifier (BT-29) is a `cac:PartyIdentification`, its scheme (BT-29-1) the `schemeID`
 - `cac:CardAccount/cbc:NetworkID` is required by the UBL schema; when converting from CII (which lacks this field), it defaults to `"mapped-from-cii"`

@@ -76,11 +76,10 @@ module Zugpferd
       # Buyer (BG-7)
       BUYER = "#{AGREEMENT}/ram:BuyerTradeParty"
 
-      # TradeParty fields
       PARTY = {
         name:                  "ram:Name",
         trading_name:          "ram:SpecifiedLegalOrganization/ram:TradingBusinessName",
-        identifier:            "ram:ID",
+        identifiers:           "ram:ID | ram:GlobalID",
         legal_registration_id: "ram:SpecifiedLegalOrganization/ram:ID",
         legal_form:            "ram:Description",
         vat_identifier:        "ram:SpecifiedTaxRegistration/ram:ID[@schemeID='VA']",
@@ -88,7 +87,7 @@ module Zugpferd
         electronic_address:    "ram:URIUniversalCommunication/ram:URIID",
       }.freeze
 
-      # PostalAddress (BG-5 / BG-8)
+      # Postal address (BG-5 / BG-8)
       POSTAL_ADDRESS = "ram:PostalTradeAddress"
       ADDRESS = {
         street_name:  "ram:LineOne",
@@ -100,7 +99,7 @@ module Zugpferd
         country_code: "ram:CountryID",
       }.freeze
 
-      # Contact (BG-6 / BG-9)
+      # Seller contact (BG-6) and buyer contact (BG-9)
       CONTACT = "ram:DefinedTradeContact"
       CONTACT_FIELDS = {
         name:      "ram:PersonName",

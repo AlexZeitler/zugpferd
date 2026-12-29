@@ -35,6 +35,21 @@ class WriterFixturesTest < Minitest::Test
     assert_empty schematron_validator.validate(xml, rule_set: :cen_cii).select { |e| e.flag == "fatal" }
   end
 
+  { Zugpferd::UBL::Writer => %i[ubl_invoice cen_ubl], Zugpferd::CII::Writer => %i[cii cen_cii] }.each do |writer, (schema_key, rule_set)|
+    define_method("test_#{schema_key}_with_seller_and_buyer_identifiers") do
+      invoice = build_sample_invoice
+      invoice.seller.identifiers = [
+        Zugpferd::Model::Identifier.new(value: "S-1"),
+        Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088"),
+      ]
+      invoice.buyer.identifier = Zugpferd::Model::Identifier.new(value: "4000001987658", scheme: "0088")
+      xml = writer.new.write(invoice)
+
+      assert_empty schema_validator.validate(xml, schema_key:)
+      assert_empty schematron_validator.validate(xml, rule_set:).select { |e| e.flag == "fatal" }
+    end
+  end
+
   private
 
   def assert_match_fixture(filename, xml, schema_key:, rule_set:)

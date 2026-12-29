@@ -165,7 +165,7 @@ class CIIWriterTest < Minitest::Test
     seller = write(full_invoice).at_xpath(SELLER, CII_NS)
 
     assert_equal %w[
-      ID Name Description SpecifiedLegalOrganization DefinedTradeContact
+      ID GlobalID Name Description SpecifiedLegalOrganization DefinedTradeContact
       PostalTradeAddress URIUniversalCommunication SpecifiedTaxRegistration
     ], child_names(seller)
   end
@@ -174,6 +174,9 @@ class CIIWriterTest < Minitest::Test
     doc = write(full_invoice)
 
     assert_equal "S-1", text(doc, "#{SELLER}/ram:ID")
+    global_id = doc.at_xpath("#{SELLER}/ram:GlobalID", CII_NS)
+    assert_equal "4000001123452", global_id.text
+    assert_equal "0088", global_id["schemeID"]
     assert_equal "Seller GmbH", text(doc, "#{SELLER}/ram:Name")
     assert_equal "GmbH", text(doc, "#{SELLER}/ram:Description")
     assert_equal "HRB 1234", text(doc, "#{SELLER}/ram:SpecifiedLegalOrganization/ram:ID")
@@ -206,12 +209,64 @@ class CIIWriterTest < Minitest::Test
     assert_equal "DE123456789", seller.vat_identifier
   end
 
-  def test_omits_tax_registration_identifier_of_buyer
-    invoice = full_invoice
-    invoice.buyer.tax_registration_identifier = "99/999/99999"
-    ids = write(invoice).xpath("//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID", CII_NS)
+  def test_writes_every_id_before_the_first_global_id_as_the_schema_demands
+    invoice = minimal_invoice
+    invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
+      Identifier.new(value: "4000001123452", scheme: "0088"), Identifier.new(value: "S-1"),
+      Identifier.new(value: "123456789", scheme: "0060"), Identifier.new(value: "S-2"),
+    ])
+    seller = write(invoice).at_xpath(SELLER, CII_NS)
 
-    refute_includes ids.map { |id| id["schemeID"] }, "FC"
+    assert_equal %w[ID ID GlobalID GlobalID Name], child_names(seller)
+    assert_equal %w[S-1 S-2 4000001123452 123456789], seller.element_children.first(4).map(&:text)
+    assert_equal [nil, nil, "0088", "0060"], seller.element_children.first(4).map { |id| id["schemeID"] }
+  end
+
+  def test_seller_identifiers_survive_roundtrip
+    invoice = full_invoice
+    invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
+      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088"),
+    ])
+    read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).seller
+
+    assert_equal [["S-1", nil], ["4000001123452", "0088"]], read.identifiers.map { |id| [id.value, id.scheme] }
+  end
+
+  def test_writes_buyer_identifier_with_scheme_as_global_id
+    invoice = minimal_invoice
+    invoice.buyer = Buyer.new(name: "Buyer AG", identifier: Identifier.new(value: "4000001987658", scheme: "0088"))
+    buyer = write(invoice).at_xpath("//ram:BuyerTradeParty", CII_NS)
+
+    assert_equal %w[GlobalID Name], child_names(buyer)
+    assert_equal "0088", buyer.at_xpath("ram:GlobalID", CII_NS)["schemeID"]
+  end
+
+  def test_writes_buyer_identifier_without_scheme_as_id
+    invoice = minimal_invoice
+    invoice.buyer = Buyer.new(name: "Buyer AG", identifier: Identifier.new(value: "B-1"))
+    buyer = write(invoice).at_xpath("//ram:BuyerTradeParty", CII_NS)
+
+    assert_equal %w[ID Name], child_names(buyer)
+    assert_equal "B-1", text(buyer, "ram:ID")
+  end
+
+  def test_buyer_identifier_and_electronic_address_survive_roundtrip
+    invoice = full_invoice
+    invoice.buyer.identifier = Identifier.new(value: "4000001987658", scheme: "0088")
+    invoice.buyer.electronic_address = Identifier.new(value: "04011000-1234512345-06", scheme: "0204")
+    read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).buyer
+
+    assert_equal %w[4000001987658 0088], [read.identifier.value, read.identifier.scheme]
+    assert_equal %w[04011000-1234512345-06 0204], [read.electronic_address.value, read.electronic_address.scheme]
+  end
+
+  def test_reads_the_first_of_several_buyer_identifiers_that_the_schema_allows
+    xml = Zugpferd::CII::Writer.new.write(full_invoice).sub(
+      "<ram:BuyerTradeParty>",
+      '<ram:BuyerTradeParty><ram:ID>B-1</ram:ID><ram:GlobalID schemeID="0088">4000001987658</ram:GlobalID>'
+    )
+
+    assert_equal "B-1", Zugpferd::CII::Reader.new.read(xml).buyer.identifier.value
   end
 
   def test_ignores_tax_registration_identifier_of_buyer_when_reading
@@ -223,7 +278,7 @@ class CIIWriterTest < Minitest::Test
     )
     read = Zugpferd::CII::Reader.new.read(xml)
 
-    assert_nil read.buyer.tax_registration_identifier
+    refute_includes read.buyer.to_h.values, "99/999/99999"
     assert_equal "201/113/40209", read.seller.tax_registration_identifier
   end
 
@@ -251,7 +306,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_minimal_party_with_name_only
     invoice = minimal_invoice
-    invoice.buyer = TradeParty.new(name: "Buyer AG")
+    invoice.buyer = Buyer.new(name: "Buyer AG")
     buyer = write(invoice).at_xpath("//ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty", CII_NS)
 
     assert_equal %w[Name], child_names(buyer)
@@ -263,22 +318,17 @@ class CIIWriterTest < Minitest::Test
     assert_empty agreement.element_children
   end
 
-  def test_writes_legal_form_of_seller_only
-    invoice = full_invoice
-    invoice.buyer.legal_form = "AG"
-    doc = write(invoice)
-
-    assert_equal "GmbH", text(doc, "//ram:SellerTradeParty/ram:Description")
-    assert_nil doc.at_xpath("//ram:BuyerTradeParty/ram:Description", CII_NS)
+  def test_writes_legal_form_of_seller
+    assert_equal "GmbH", text(write(full_invoice), "//ram:SellerTradeParty/ram:Description")
   end
 
   def test_ignores_legal_form_of_buyer_when_reading
     xml = Zugpferd::CII::Writer.new.write(full_invoice).sub(
-      "</ram:BuyerTradeParty>", "<ram:Description>AG</ram:Description></ram:BuyerTradeParty>"
+      "<ram:Name>Buyer AG</ram:Name>", "<ram:Name>Buyer AG</ram:Name><ram:Description>AG</ram:Description>"
     )
     read = Zugpferd::CII::Reader.new.read(xml)
 
-    assert_nil read.buyer.legal_form
+    refute_includes read.buyer.to_h.values, "AG"
     assert_equal "GmbH", read.seller.legal_form
   end
 
@@ -878,7 +928,7 @@ class CIIWriterTest < Minitest::Test
   end
 
   def deliver_to_address
-    PostalAddress.new(street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT")
+    DeliverToAddress.new(street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT")
   end
 
   def full_invoice
@@ -886,16 +936,17 @@ class CIIWriterTest < Minitest::Test
     invoice.buyer_reference = "04011000-12345-34"
     invoice.delivery_date = Date.new(2024, 6, 10)
     invoice.due_date = Date.new(2024, 6, 29)
-    invoice.seller = TradeParty.new(
-      name: "Seller GmbH", identifier: "S-1", legal_form: "GmbH",
+    invoice.seller = Seller.new(
+      name: "Seller GmbH", legal_form: "GmbH",
+      identifiers: [Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")],
       legal_registration_id: "HRB 1234", trading_name: "Seller", vat_identifier: "DE123456789",
-      electronic_address: "seller@example.com", electronic_address_scheme: "EM",
-      contact: Contact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
-      postal_address: PostalAddress.new(
+      electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"),
+      contact: SellerContact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
+      postal_address: SellerAddress.new(
         street_name: "Hauptstr. 1", city_name: "Berlin", postal_zone: "10115", country_code: "DE"
       )
     )
-    invoice.buyer = TradeParty.new(name: "Buyer AG")
+    invoice.buyer = Buyer.new(name: "Buyer AG")
     invoice.payment_instructions = PaymentInstructions.new(
       payment_means_code: "58", payment_id: "RE-1", account_id: "DE89370400440532013000",
       card_account_id: "1234", card_holder_name: "Max Muster",

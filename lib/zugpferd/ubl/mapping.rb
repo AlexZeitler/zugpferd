@@ -83,11 +83,14 @@ module Zugpferd
       # Buyer (BG-7)
       BUYER = "cac:AccountingCustomerParty/cac:Party"
 
-      # TradeParty fields
+      CREDITOR_REFERENCE_SCHEME = "SEPA"
+      CREDITOR_REFERENCE = "cac:PartyIdentification/cbc:ID[@schemeID='#{CREDITOR_REFERENCE_SCHEME}']"
+
       PARTY = {
         name:                    "cac:PartyLegalEntity/cbc:RegistrationName",
         trading_name:            "cac:PartyName/cbc:Name",
-        identifier:              "cac:PartyIdentification/cbc:ID",
+        identifiers:             "cac:PartyIdentification/cbc:ID",
+        seller_identifiers:      "cac:PartyIdentification/cbc:ID[not(@schemeID='#{CREDITOR_REFERENCE_SCHEME}')]",
         legal_registration_id:   "cac:PartyLegalEntity/cbc:CompanyID",
         legal_form:              "cac:PartyLegalEntity/cbc:CompanyLegalForm",
         vat_identifier:          "cac:PartyTaxScheme[cac:TaxScheme/cbc:ID='VAT']/cbc:CompanyID",
@@ -95,7 +98,7 @@ module Zugpferd
         electronic_address:      "cbc:EndpointID",
       }.freeze
 
-      # PostalAddress (BG-5 / BG-8)
+      # Postal address (BG-5 / BG-8)
       POSTAL_ADDRESS = "cac:PostalAddress"
       ADDRESS = {
         street_name:  "cbc:StreetName",
@@ -107,7 +110,7 @@ module Zugpferd
         country_code: "cac:Country/cbc:IdentificationCode",
       }.freeze
 
-      # Contact (BG-6 / BG-9)
+      # Seller contact (BG-6) and buyer contact (BG-9)
       CONTACT = "cac:Contact"
       CONTACT_FIELDS = {
         name:      "cbc:Name",

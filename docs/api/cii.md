@@ -66,6 +66,7 @@ Serializes a billing document to a CII CrossIndustryInvoice XML string.
 
 - Dates use format code `102` (YYYYMMDD), e.g. `20240115`
 - The creditor reference identifier (BT-90) is at the settlement level as `ram:CreditorReferenceID`
+- A seller (BT-29) or buyer identifier (BT-46) without a scheme is `ram:ID`, one with a scheme `ram:GlobalID` with `schemeID`. The schema puts every `ram:ID` before the first `ram:GlobalID`, so the writer writes the seller identifiers without a scheme first
 - The mandate reference (BT-89) is inside `ram:SpecifiedTradePaymentTerms/ram:DirectDebitMandateID`
 - Tax information on line items is in `ram:SpecifiedLineTradeSettlement/ram:ApplicableTradeTax`, not in `ram:SpecifiedTradeProduct`
 - The charge indicator uses `udt:Indicator` with string values `"true"` / `"false"`

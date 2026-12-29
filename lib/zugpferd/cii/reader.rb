@@ -86,8 +86,8 @@ module Zugpferd
           profile_id: text(root, INVOICE[:profile_id]),
           note: text(root, INVOICE[:note]),
           payment_terms: (text(settlement, PAYMENT_TERMS_NOTE) if settlement),
-          seller: build_party(root.at_xpath(SELLER, NS), seller: true),
-          buyer: build_party(root.at_xpath(BUYER, NS)),
+          seller: build_seller(root.at_xpath(SELLER, NS)),
+          buyer: build_buyer(root.at_xpath(BUYER, NS)),
           line_items: root.xpath(INVOICE_LINE, NS).map { |n| build_line_item(n) },
           allowance_charges: settlement ? build_allowance_charges(settlement) : [],
           preceding_invoices: settlement ? build_preceding_invoices(settlement) : [],
@@ -98,35 +98,54 @@ module Zugpferd
         )
       end
 
-      # Seller-only terms are read only for the seller
-      def build_party(node, seller: false)
+      def build_seller(node)
         return nil unless node
 
-        party = Model::TradeParty.new(
+        Model::Seller.new(
           name: text(node, PARTY[:name]),
           trading_name: text(node, PARTY[:trading_name]),
-          identifier: text(node, PARTY[:identifier]),
+          identifiers: node.xpath(PARTY[:identifiers], NS).map { |element| build_identifier(element) },
           legal_registration_id: text(node, PARTY[:legal_registration_id]),
-          legal_form: (text(node, PARTY[:legal_form]) if seller),
           vat_identifier: text(node, PARTY[:vat_identifier]),
-          tax_registration_identifier: (text(node, PARTY[:tax_registration_identifier]) if seller),
-          electronic_address: text(node, PARTY[:electronic_address]),
+          tax_registration_identifier: text(node, PARTY[:tax_registration_identifier]),
+          legal_form: text(node, PARTY[:legal_form]),
+          electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], NS)),
+          postal_address: build_party_address(node, Model::SellerAddress),
+          contact: build_party_contact(node, Model::SellerContact),
         )
-
-        endpoint = node.at_xpath(PARTY[:electronic_address], NS)
-        party.electronic_address_scheme = endpoint["schemeID"] if endpoint
-
-        addr_node = node.at_xpath(POSTAL_ADDRESS, NS)
-        party.postal_address = build_postal_address(addr_node) if addr_node
-
-        contact_node = node.at_xpath(CONTACT, NS)
-        party.contact = build_contact(contact_node) if contact_node
-
-        party
       end
 
-      def build_postal_address(node)
-        Model::PostalAddress.new(
+      def build_buyer(node)
+        return nil unless node
+
+        Model::Buyer.new(
+          name: text(node, PARTY[:name]),
+          trading_name: text(node, PARTY[:trading_name]),
+          identifier: build_identifier(node.at_xpath(PARTY[:identifiers], NS)),
+          legal_registration_id: text(node, PARTY[:legal_registration_id]),
+          vat_identifier: text(node, PARTY[:vat_identifier]),
+          electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], NS)),
+          postal_address: build_party_address(node, Model::BuyerAddress),
+          contact: build_party_contact(node, Model::BuyerContact),
+        )
+      end
+
+      def build_identifier(element)
+        Model::Identifier.new(value: element.text, scheme: element["schemeID"]) if element
+      end
+
+      def build_party_address(party_node, address_class)
+        addr_node = party_node.at_xpath(POSTAL_ADDRESS, NS)
+        build_address(addr_node, address_class) if addr_node
+      end
+
+      def build_party_contact(party_node, contact_class)
+        contact_node = party_node.at_xpath(CONTACT, NS)
+        build_contact(contact_node, contact_class) if contact_node
+      end
+
+      def build_address(node, address_class)
+        address_class.new(
           country_code: text(node, ADDRESS[:country_code]),
           street_name: text(node, ADDRESS[:street_name]),
           additional_street_name: text(node, ADDRESS[:additional_street_name]),
@@ -139,11 +158,11 @@ module Zugpferd
 
       def build_deliver_to_address(delivery_node)
         addr_node = delivery_node&.at_xpath(DELIVER_TO_ADDRESS, NS)
-        build_postal_address(addr_node) if addr_node
+        build_address(addr_node, Model::DeliverToAddress) if addr_node
       end
 
-      def build_contact(node)
-        Model::Contact.new(
+      def build_contact(node, contact_class)
+        contact_class.new(
           name: text(node, CONTACT_FIELDS[:name]),
           telephone: text(node, CONTACT_FIELDS[:telephone]),
           email: text(node, CONTACT_FIELDS[:email]),
