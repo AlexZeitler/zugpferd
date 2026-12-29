@@ -131,6 +131,38 @@ class UBLWriterTest < Minitest::Test
     assert_equal "Seller Clearing", payment.account_name
   end
 
+  def test_writes_debited_account_without_mandate_reference
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
+    mandate = write(invoice).at_xpath("/ubl:Invoice/cac:PaymentMeans/cac:PaymentMandate", UBL_NS)
+
+    assert_equal %w[PayerFinancialAccount], mandate.element_children.map(&:name)
+    assert_equal "DE02100100109307118603", xpath_text(mandate, "cac:PayerFinancialAccount/cbc:ID")
+  end
+
+  def test_debited_account_without_mandate_reference_survives_roundtrip
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
+    payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
+
+    assert_equal "DE02100100109307118603", payment.debited_account_id
+    assert_nil payment.mandate_reference
+  end
+
+  def test_debited_account_with_mandate_reference_survives_roundtrip
+    invoice = invoice_with_due_date
+    invoice.payment_instructions.mandate_reference = "MANDATE-1"
+    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
+    payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
+
+    assert_equal "MANDATE-1", payment.mandate_reference
+    assert_equal "DE02100100109307118603", payment.debited_account_id
+  end
+
+  def test_omits_payment_mandate_without_mandate_reference_and_debited_account
+    assert_nil write(invoice_with_due_date).at_xpath("//cac:PaymentMandate", UBL_NS)
+  end
+
   def test_writes_payment_terms_without_payment_instructions
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
     invoice.payment_terms = "Zahlbar in 14 Tagen"
