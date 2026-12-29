@@ -33,6 +33,8 @@
 
 **Breaking:** `zugferd.ps`, which `PDF::Embedder` and `PDF::InMemoryEmbedder` run, is no longer part of the gem. It belongs to Ghostscript and comes under Ghostscript's licence (AGPL). Both take `zugferd_ps_path:` in `new`, by default from `Zugpferd.configure` (see Added); a path given either way is used as it is. Without one they use Ghostscript's own copy on its search path, as Homebrew's Ghostscript installs it, looked up once per process. Debian's and Ubuntu's Ghostscript has no `zugferd.ps`: there set the path to one of your choice (zugpferd is tested with Ghostscript 10.08.1's). If none is found, `embed` raises `Zugpferd::PDF::EmbedError` and names the ways out. `PDF::IncrementalEmbedder` needs no `zugferd.ps`. `bin/setup-schemas` downloads it for the tests only, from Ghostscript 10.08.1 instead of the master branch, and checks its SHA-256
 
+`PDF::Extractor#extract` takes the attachment that `fx:DocumentFileName` in the XMP metadata names when more than one attachment has an invoice file name, e.g. a `factur-x.xml` next to a ZUGFeRD 1.0 `ZUGFeRD-invoice.xml`. Before, it raised `AmbiguousInvoice`. It still does when the metadata is missing, has no `fx:DocumentFileName`, or does not name exactly one of them ([#37](https://github.com/zugpferd-dev/zugpferd/issues/37))
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)

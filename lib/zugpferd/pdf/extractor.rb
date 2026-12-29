@@ -95,7 +95,8 @@ module Zugpferd
       # @return [Result]
       # @raise [PdfReaderNotFound] if the pdf-reader gem is not installed
       # @raise [InvoiceNotFound] if no attachment has an invoice file name
-      # @raise [AmbiguousInvoice] if more than one has
+      # @raise [AmbiguousInvoice] if more than one has and fx:DocumentFileName
+      #   in the XMP metadata does not name exactly one of them
       # @raise [LimitExceeded] if a limit is hit
       # @raise [ExtractError] if the PDF or the attachment cannot be read
       def extract(pdf_path:)
@@ -138,6 +139,11 @@ module Zugpferd
         INFLATE_CHUNK_BYTES = 512
         MAX_REFERENCE_HOPS = 16
 
+        XMP_NAMESPACES = {
+          "rdf" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+          "fx" => "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#",
+        }.freeze
+
         def initialize(objects, max_xml_bytes, max_name_tree_depth)
           @objects = objects
           @max_xml_bytes = max_xml_bytes
@@ -162,8 +168,28 @@ module Zugpferd
           case matches.size
           when 0 then raise InvoiceNotFound, "No invoice attachment (#{INVOICE_FILENAMES.join(", ")}) found"
           when 1 then matches.first
-          else raise AmbiguousInvoice, "More than one invoice attachment: #{matches.map(&:first).join(", ")}"
+          else named_match(matches, catalog[:Metadata])
           end
+        end
+
+        def named_match(matches, metadata)
+          name = document_file_name(metadata)
+          named = matches.select { |filename, _spec| filename == name }
+          return named.first if named.size == 1
+
+          raise AmbiguousInvoice, "More than one invoice attachment: #{matches.map(&:first).join(", ")}; " \
+                                  "fx:DocumentFileName in the XMP metadata does not name exactly one of them"
+        end
+
+        def document_file_name(metadata)
+          stream = resolve(metadata)
+          return unless stream.is_a?(::PDF::Reader::Stream)
+
+          xmp = Nokogiri::XML(decode_stream(stream, "XMP metadata")) { |config| config.strict.nonet }
+          xmp.at_xpath("//rdf:Description/fx:DocumentFileName | //rdf:Description/@fx:DocumentFileName",
+                       XMP_NAMESPACES)&.text
+        rescue Nokogiri::XML::SyntaxError
+          nil
         end
 
         def invoice_specs(refs)
