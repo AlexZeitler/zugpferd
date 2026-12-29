@@ -4,6 +4,9 @@ require_relative "date_value"
 require_relative "serializable"
 
 module Zugpferd
+  # The semantic data model of EN 16931-1: the business terms of a document
+  # as written, without enforcing the business rules. To issue an invoice,
+  # use Zugpferd::Outgoing.
   module Model
     # Shared behaviour for all billing document types (BG-0).
     #

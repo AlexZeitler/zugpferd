@@ -62,7 +62,13 @@ doc.payment_terms     # BT-20: Payment terms
 doc.seller.name                    # BT-27: Seller name
 doc.seller.vat_identifier          # BT-31: Seller VAT identifier
 doc.seller.postal_address.city_name  # BT-37: Seller city
+doc.seller.identifiers.each do |identifier|
+  identifier.value                 # BT-29: Seller identifier
+  identifier.scheme                # BT-29-1: its scheme, e.g. "0088"
+end
+doc.seller.electronic_address.value  # BT-34: Seller electronic address
 doc.buyer.name                     # BT-44: Buyer name
+doc.buyer.identifier&.value        # BT-46: Buyer identifier
 
 # Line items
 doc.line_items.each do |line|
