@@ -48,7 +48,7 @@ Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note 
 **Returns:** `String` — UTF-8 encoded XML
 
 **Raises:**
-- `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), or if a seller identifier (BT-29) has the scheme `SEPA`, see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+- `Zugpferd::UnwritableValueError` if a credit note has a due date (BT-9) but no payment instructions (BG-16), if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), or if a seller identifier (BT-29) or the payee identifier (BT-60) has the scheme `SEPA`, see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
 - `Zugpferd::StrictError` with `strict: true`, if an amount has more than two decimals or a code is not in its code list; it holds every such value, see [Strict Mode](/guide/writing#strict-mode)
 
 ## Credit Note Support
@@ -96,6 +96,6 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 ## UBL-Specific Notes
 
 - Dates are formatted as ISO 8601 (`YYYY-MM-DD`)
-- The creditor reference identifier (BT-90) is mapped to `cac:PartyIdentification/cbc:ID[@schemeID='SEPA']` on the seller party. The reader leaves this entry out of the seller identifiers (BT-29), and the writer raises for a seller identifier with the scheme `SEPA`, as a recipient would read it as BT-90
+- The creditor reference identifier (BT-90, `DirectDebit#creditor_reference_id`) is mapped to `cac:PartyIdentification/cbc:ID[@schemeID='SEPA']` on the payee party if there is one, else on the seller party (BR-CL-10, UBL-SR-29). The reader reads it from either and leaves it out of the seller and payee identifiers (BT-29, BT-60), and the writer raises for a seller or payee identifier with the scheme `SEPA`, as a recipient would read it as BT-90
 - Each seller identifier (BT-29) is a `cac:PartyIdentification`, its scheme (BT-29-1) the `schemeID`
 - `cac:CardAccount/cbc:NetworkID` is required by the UBL schema; when converting from CII (which lacks this field), it defaults to `"mapped-from-cii"`

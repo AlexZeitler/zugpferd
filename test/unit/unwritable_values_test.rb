@@ -59,11 +59,11 @@ class UnwritableValuesTest < Minitest::Test
 
   def test_cii_writes_one_preceding_invoice_and_the_others_in_the_note
     invoice = with_two_preceding_invoices(build_sample_invoice)
-    invoice.note = "Also corrects #{invoice.preceding_invoices.pop.number}"
+    invoice.notes << Zugpferd::Model::InvoiceNote.new(content: "Also corrects #{invoice.preceding_invoices.pop.number}")
     written = roundtrip("CII", invoice)
 
     assert_equal ["RE-0001"], written.preceding_invoices.map(&:number)
-    assert_equal "Also corrects RE-0002", written.note
+    assert_equal ["Also corrects RE-0002"], written.notes.map(&:content)
   end
 
   def test_ubl_writes_several_preceding_invoices
@@ -138,12 +138,12 @@ class UnwritableValuesTest < Minitest::Test
 
     define_method("test_#{syntax.downcase}_writes_the_account_name_and_the_provider_with_an_account") do
       invoice = without_account(build_sample_invoice)
-      invoice.payment_instructions.account_id = "DE89370400440532013000"
+      invoice.payment_instructions.credit_transfers.first.account_id = "DE89370400440532013000"
       payment = roundtrip(syntax, invoice).payment_instructions
 
-      assert_equal "DE89370400440532013000", payment.account_id
-      assert_equal "Test Seller Clearing", payment.account_name
-      assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+      assert_equal "DE89370400440532013000", payment.credit_transfers.first.account_id
+      assert_equal "Test Seller Clearing", payment.credit_transfers.first.account_name
+      assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id
     end
 
     define_method("test_#{syntax.downcase}_writes_payment_instructions_without_account_name_and_provider") do
@@ -166,15 +166,15 @@ class UnwritableValuesTest < Minitest::Test
     define_method("test_#{syntax.downcase}_writes_the_card_holder_name_with_a_card_number") do
       payment = roundtrip(syntax, with_card(build_sample_invoice)).payment_instructions
 
-      assert_equal "1234", payment.card_account_id
-      assert_equal "Max Muster", payment.card_holder_name
+      assert_equal "1234", payment.payment_card.account_id
+      assert_equal "Max Muster", payment.payment_card.holder_name
     end
 
     define_method("test_#{syntax.downcase}_writes_a_card_number_without_holder_name") do
       payment = roundtrip(syntax, with_card(build_sample_invoice, holder: nil)).payment_instructions
 
-      assert_equal "1234", payment.card_account_id
-      assert_nil payment.card_holder_name
+      assert_equal "1234", payment.payment_card.account_id
+      assert_nil payment.payment_card.holder_name
     end
   end
 
@@ -216,17 +216,16 @@ class UnwritableValuesTest < Minitest::Test
 
   def without_account(document, name: "Test Seller Clearing", provider: "COBADEFFXXX")
     payment = document.payment_instructions
-    payment.account_id = nil
-    payment.account_name = name
-    payment.payment_service_provider_id = provider
+    payment.credit_transfers.first.account_id = nil
+    payment.credit_transfers.first.account_name = name
+    payment.credit_transfers.first.payment_service_provider_id = provider
     document
   end
 
   def with_card(document, account: "1234", holder: "Max Muster")
     payment = document.payment_instructions
     payment.payment_means_code = "48"
-    payment.card_account_id = account
-    payment.card_holder_name = holder
+    payment.payment_card = PaymentCard.new(account_id: account, holder_name: holder)
     document
   end
 

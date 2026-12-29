@@ -12,7 +12,7 @@ class UnwritableValuesIntegrationTest < Minitest::Test
   def test_cii_with_one_preceding_invoice_and_the_other_in_the_note_is_valid
     invoice = build_sample_invoice
     invoice.preceding_invoices << preceding_invoice("RE-0001")
-    invoice.note = "Also corrects RE-0002"
+    invoice.notes << InvoiceNote.new(content: "Also corrects RE-0002")
 
     assert_valid Zugpferd::CII::Writer.new.write(invoice), :cii, %i[cen_cii xrechnung_cii]
   end

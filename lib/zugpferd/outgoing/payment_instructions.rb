@@ -59,15 +59,36 @@ module Zugpferd
       # @return [Model::PaymentInstructions]
       def to_payment_instructions
         Model::PaymentInstructions.new(
-          payment_means_code: payment_means_code, payment_id: payment_id, account_id: account_id,
-          account_name: account_name, payment_service_provider_id: payment_service_provider_id,
-          card_account_id: card_account_id, card_holder_name: card_holder_name, card_network_id: card_network_id,
-          mandate_reference: mandate_reference, creditor_reference_id: creditor_reference_id,
-          debited_account_id: debited_account_id
+          payment_means_code: payment_means_code, payment_id: payment_id,
+          credit_transfers: credit_transfer_models, payment_card: payment_card_model,
+          direct_debit: direct_debit_model
         )
       end
 
       private
+
+      # BG-18, if there is a card number
+      def payment_card_model
+        return unless card_account_id
+
+        Model::PaymentCard.new(account_id: card_account_id, holder_name: card_holder_name, network_id: card_network_id)
+      end
+
+      # BG-19, if it has any value
+      def direct_debit_model
+        return unless mandate_reference || creditor_reference_id || debited_account_id
+
+        Model::DirectDebit.new(mandate_reference: mandate_reference, creditor_reference_id: creditor_reference_id,
+          debited_account_id: debited_account_id)
+      end
+
+      # One credit transfer (BG-17) with the account, if there is one
+      def credit_transfer_models
+        return [] unless account_id
+
+        [Model::CreditTransfer.new(account_id: account_id, account_name: account_name,
+          payment_service_provider_id: payment_service_provider_id)]
+      end
 
       def check_account
         return if account_id

@@ -15,7 +15,7 @@ invoice = Zugpferd::Model::Invoice.new(
 )
 
 invoice.due_date = Date.new(2024, 7, 15)
-invoice.delivery_date = Date.new(2024, 6, 15)
+invoice.delivery = Zugpferd::Model::Delivery.new(actual_delivery_date: Date.new(2024, 6, 15))
 invoice.buyer_reference = "LEITWEG-123-456"
 invoice.customization_id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
 invoice.profile_id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
@@ -117,7 +117,7 @@ invoice.monetary_totals = Zugpferd::Model::MonetaryTotals.new(
 # --- Zahlung ---
 invoice.payment_instructions = Zugpferd::Model::PaymentInstructions.new(
   payment_means_code: "58",
-  account_id: "DE89370400440532013000"
+  credit_transfers: [Zugpferd::Model::CreditTransfer.new(account_id: "DE89370400440532013000")]
 )
 
 # --- 2. CII-XML erzeugen und validieren ---

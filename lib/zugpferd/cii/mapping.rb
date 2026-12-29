@@ -8,6 +8,9 @@ module Zugpferd
         "qdt" => "urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
       }.freeze
 
+      # The only date format EN 16931 allows in CII: CCYYMMDD
+      DATE_FORMAT = "102"
+
       # Document context
       CONTEXT = "rsm:ExchangedDocumentContext"
       DOCUMENT = "rsm:ExchangedDocument"
@@ -18,16 +21,32 @@ module Zugpferd
         number: "#{DOCUMENT}/ram:ID",
         issue_date: "#{DOCUMENT}/ram:IssueDateTime/udt:DateTimeString",
         type_code: "#{DOCUMENT}/ram:TypeCode",
-        note: "#{DOCUMENT}/ram:IncludedNote/ram:Content",
         customization_id: "#{CONTEXT}/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID",
         profile_id: "#{CONTEXT}/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID"
       }.freeze
 
-      # Delivery (BG-13)
+      # Invoice notes (BG-1)
+      NOTE = "#{DOCUMENT}/ram:IncludedNote"
+      NOTE_FIELDS = {
+        content: "ram:Content",
+        subject_code: "ram:SubjectCode"
+      }.freeze
+
+      # Delivery (BG-13), relative to the delivery node
       DELIVERY = "#{TRANSACTION}/ram:ApplicableHeaderTradeDelivery"
       DELIVERY_DATE = "ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime/udt:DateTimeString"
+      SHIP_TO = "ram:ShipToTradeParty"
       # Deliver to address (BG-15), fields as in ADDRESS
-      DELIVER_TO_ADDRESS = "ram:ShipToTradeParty/ram:PostalTradeAddress"
+      DELIVER_TO_ADDRESS = "#{SHIP_TO}/ram:PostalTradeAddress"
+      # Deliver to party name (BT-70)
+      DELIVER_TO_PARTY_NAME = "#{SHIP_TO}/ram:Name"
+      # Deliver to location identifier (BT-71): ram:GlobalID with its scheme
+      # (BT-71-1, BR-CL-26), ram:ID without
+      DELIVER_TO_LOCATION = "#{SHIP_TO}/ram:ID | #{SHIP_TO}/ram:GlobalID"
+      # Receiving advice reference (BT-15)
+      RECEIVING_ADVICE_REFERENCE = "ram:ReceivingAdviceReferencedDocument/ram:IssuerAssignedID"
+      # Despatch advice reference (BT-16)
+      DESPATCH_ADVICE_REFERENCE = "ram:DespatchAdviceReferencedDocument/ram:IssuerAssignedID"
 
       # Settlement (contains currency, payment, tax, totals)
       SETTLEMENT = "#{TRANSACTION}/ram:ApplicableHeaderTradeSettlement"
@@ -39,6 +58,18 @@ module Zugpferd
         start_date: "ram:StartDateTime/udt:DateTimeString",
         end_date: "ram:EndDateTime/udt:DateTimeString"
       }.freeze
+
+      # Value added tax point date (BT-7) and its code (BT-8), relative to the
+      # settlement node. CII has a place at each VAT breakdown entry, EN 16931
+      # one value: CII-SR-461 allows one ram:TaxPointDate, CII-SR-462 one
+      # distinct ram:DueDateTypeCode
+      TAX_POINT_DATE = "ram:ApplicableTradeTax/ram:TaxPointDate/udt:DateString"
+      TAX_POINT_DATE_CODE = "ram:ApplicableTradeTax/ram:DueDateTypeCode"
+      # BT-8 is a code of UNTDID 2005 in EN 16931 and UBL ("3", "35", "432",
+      # BR-CL-06 of the UBL Schematron), and of UNTDID 2475 in CII ("5",
+      # "29", "72", BR-CL-06 of the CII Schematron): the invoice date, the
+      # delivery date, the payment date. CII code => EN 16931 code
+      TAX_POINT_DATE_CODES = {"5" => "3", "29" => "35", "72" => "432"}.freeze
 
       # Preceding invoice reference (BG-3), relative to the settlement node
       PRECEDING_INVOICE = "ram:InvoiceReferencedDocument"
@@ -56,6 +87,16 @@ module Zugpferd
         external_uri: "ram:URIID",
         content: "ram:AttachmentBinaryObject"
       }.freeze
+
+      # Tender or lot reference (BT-17) and invoiced object identifier (BT-18)
+      # with its scheme (BT-18-1): additional referenced documents with their
+      # type code, relative to the agreement node
+      TENDER_OR_LOT_REFERENCE_TYPE_CODE = "50"
+      TENDER_OR_LOT_REFERENCE =
+        "ram:AdditionalReferencedDocument[ram:TypeCode='#{TENDER_OR_LOT_REFERENCE_TYPE_CODE}']/ram:IssuerAssignedID"
+      INVOICED_OBJECT_IDENTIFIER_TYPE_CODE = "130"
+      INVOICED_OBJECT_IDENTIFIER =
+        "ram:AdditionalReferencedDocument[ram:TypeCode='#{INVOICED_OBJECT_IDENTIFIER_TYPE_CODE}']"
 
       INVOICE_SETTLEMENT = {
         currency_code: "#{SETTLEMENT}/ram:InvoiceCurrencyCode",
@@ -75,6 +116,12 @@ module Zugpferd
       SELLER = "#{AGREEMENT}/ram:SellerTradeParty"
       # Buyer (BG-7)
       BUYER = "#{AGREEMENT}/ram:BuyerTradeParty"
+      # Seller tax representative party (BG-11); its postal address (BG-12)
+      # has the fields of ADDRESS
+      SELLER_TAX_REPRESENTATIVE = "#{AGREEMENT}/ram:SellerTaxRepresentativeTradeParty"
+      # Payee (BG-10), relative to the settlement node. CII-SR-409 forbids it
+      # below ram:SpecifiedTradePaymentTerms
+      PAYEE = "ram:PayeeTradeParty"
 
       PARTY = {
         name: "ram:Name",
@@ -109,18 +156,36 @@ module Zugpferd
         email: "ram:EmailURIUniversalCommunication/ram:URIID"
       }.freeze
 
-      # PaymentMeans (BG-16)
+      # Payment instructions (BG-16). Each credit transfer (BG-17) is a
+      # ram:SpecifiedTradeSettlementPaymentMeans of its own, as its
+      # ram:PayeePartyCreditorFinancialAccount is 0..1, with the payment means
+      # code of BG-16. The fields of PAYMENT are read from any of them, the
+      # first one that has them
       PAYMENT_MEANS = "ram:SpecifiedTradeSettlementPaymentMeans"
       PAYMENT = {
         payment_means_code: "ram:TypeCode",
-        # An IBAN, or any other account. The IBAN comes first where a document has both.
+        payment_means_text: "ram:Information"
+      }.freeze
+      # Payment card information (BG-18), relative to its payment means
+      PAYMENT_CARD = "ram:ApplicableTradeSettlementFinancialCard"
+      PAYMENT_CARD_FIELDS = {
+        account_id: "ram:ID",
+        holder_name: "ram:CardholderName"
+      }.freeze
+      # Direct debit (BG-19): the debited account (BT-91) relative to its
+      # payment means, the creditor identifier (BT-90) and the mandate
+      # reference (BT-89) relative to the settlement, see
+      # CREDITOR_REFERENCE_ID and PAYMENT_TERMS_MANDATE
+      DEBITED_ACCOUNT = "ram:PayerPartyDebtorFinancialAccount/ram:IBANID"
+      # Credit transfer (BG-17), relative to its payment means. The
+      # account (BT-84) is an IBAN, or any other account; the IBAN comes
+      # first where a document has both
+      CREDIT_TRANSFER = "ram:PayeePartyCreditorFinancialAccount | ram:PayeeSpecifiedCreditorFinancialInstitution"
+      CREDIT_TRANSFER_FIELDS = {
         account_id: "ram:PayeePartyCreditorFinancialAccount/ram:IBANID" \
-                            " | ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID",
+                    " | ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID",
         account_name: "ram:PayeePartyCreditorFinancialAccount/ram:AccountName",
-        payment_service_provider_id: "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID",
-        card_account_id: "ram:ApplicableTradeSettlementFinancialCard/ram:ID",
-        card_holder_name: "ram:ApplicableTradeSettlementFinancialCard/ram:CardholderName",
-        debited_account_id: "ram:PayerPartyDebtorFinancialAccount/ram:IBANID"
+        payment_service_provider_id: "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID"
       }.freeze
       CREDITOR_REFERENCE_ID = "ram:CreditorReferenceID"
       PAYMENT_REFERENCE = "ram:PaymentReference"
@@ -176,7 +241,9 @@ module Zugpferd
         note: "ram:AssociatedDocumentLineDocument/ram:IncludedNote/ram:Content",
         invoiced_quantity: "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity",
         unit_code: "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity/@unitCode",
-        line_extension_amount: "ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount"
+        line_extension_amount: "ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
+        purchase_order_line_reference: "ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument/ram:LineID",
+        buyer_accounting_reference: "ram:SpecifiedLineTradeSettlement/ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID"
       }.freeze
 
       # Invoice line object identifier (BT-128) with scheme (BT-128-1) as
@@ -207,7 +274,18 @@ module Zugpferd
       ITEM_FIELDS = {
         name: "ram:Name",
         description: "ram:Description",
-        sellers_identifier: "ram:SellerAssignedID"
+        sellers_identifier: "ram:SellerAssignedID",
+        buyers_identifier: "ram:BuyerAssignedID",
+        standard_identifier: "ram:GlobalID",
+        classifications: "ram:DesignatedProductClassification/ram:ClassCode",
+        origin_country_code: "ram:OriginTradeCountry/ram:ID"
+      }.freeze
+
+      # Item attributes (BG-32)
+      ITEM_ATTRIBUTE = "ram:ApplicableProductCharacteristic"
+      ITEM_ATTRIBUTE_FIELDS = {
+        name: "ram:Description",
+        value: "ram:Value"
       }.freeze
 
       # Item tax (from line settlement, not from product)
@@ -225,9 +303,17 @@ module Zugpferd
         base_quantity_unit_code: "ram:BasisQuantity/@unitCode"
       }.freeze
 
-      # Gross price; the reader takes only the base quantity (BT-149, BT-150)
-      # from it, with PRICE_FIELDS
+      # Gross price (BT-148) with the item price discount (BT-147). The base
+      # quantity (BT-149, BT-150) is read from it as well, with PRICE_FIELDS.
+      # A charge there is no term of EN 16931 (Peppol R044 refuses it), so
+      # only an allowance is read
       GROSS_PRICE = "ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice"
+      GROSS_PRICE_FIELDS = {
+        gross_amount: "ram:ChargeAmount",
+        discount_amount: "ram:AppliedTradeAllowanceCharge" \
+                         "[normalize-space(ram:ChargeIndicator/udt:Indicator)='false' " \
+                         "or normalize-space(ram:ChargeIndicator/udt:Indicator)='0']/ram:ActualAmount"
+      }.freeze
     end
   end
 end

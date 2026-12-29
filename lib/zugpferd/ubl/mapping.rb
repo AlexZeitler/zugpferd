@@ -25,8 +25,14 @@ module Zugpferd
         buyer_accounting_reference: "cbc:AccountingCost",
         customization_id: "cbc:CustomizationID",
         profile_id: "cbc:ProfileID",
-        note: "cbc:Note"
+        tax_point_date: "cbc:TaxPointDate"
       }.freeze
+
+      # Invoice note (BG-1). UBL has no element for the subject code (BT-21):
+      # it is written as three letters between two "#" at the start of the
+      # note, "#AAI#text", which BR-CL-08 of the CEN Schematron reads
+      NOTE = "cbc:Note"
+      NOTE_SUBJECT_CODE = /\A#([^#]{3})#/
 
       # BT-9 in a credit note (it has no cbc:DueDate)
       CREDIT_NOTE_DUE_DATE = "cac:PaymentMeans/cbc:PaymentDueDate"
@@ -36,13 +42,20 @@ module Zugpferd
       DELIVERY_DATE = "cbc:ActualDeliveryDate"
       # Deliver to address (BG-15), fields as in ADDRESS
       DELIVER_TO_ADDRESS = "cac:DeliveryLocation/cac:Address"
+      # Deliver to location identifier (BT-71) with its scheme (BT-71-1)
+      DELIVER_TO_LOCATION = "cac:DeliveryLocation/cbc:ID"
+      # Deliver to party name (BT-70)
+      DELIVER_TO_PARTY_NAME = "cac:DeliveryParty/cac:PartyName/cbc:Name"
 
-      # Invoicing period (BG-14)
+      # Invoicing period (BG-14). Its cbc:DescriptionCode is the VAT point
+      # date code (BT-8), a term of the document; BR-CO-19 of the UBL
+      # Schematron passes a cac:InvoicePeriod that has only that code
       INVOICE_PERIOD = "cac:InvoicePeriod"
       INVOICE_PERIOD_FIELDS = {
         start_date: "cbc:StartDate",
         end_date: "cbc:EndDate"
       }.freeze
+      TAX_POINT_DATE_CODE = "#{INVOICE_PERIOD}/cbc:DescriptionCode"
 
       # Project reference (BT-11). CreditNote-2 has no cac:ProjectReference,
       # credit notes carry it as additional document reference with type code 50
@@ -58,6 +71,17 @@ module Zugpferd
       ORDER_REFERENCE_NOT_APPLICABLE = "NA"
       # Sales order reference (BT-14)
       SALES_ORDER_REFERENCE = "cac:OrderReference/cbc:SalesOrderID"
+      # Receiving advice reference (BT-15)
+      RECEIVING_ADVICE_REFERENCE = "cac:ReceiptDocumentReference/cbc:ID"
+      # Despatch advice reference (BT-16)
+      DESPATCH_ADVICE_REFERENCE = "cac:DespatchDocumentReference/cbc:ID"
+      # Tender or lot reference (BT-17)
+      TENDER_OR_LOT_REFERENCE = "cac:OriginatorDocumentReference/cbc:ID"
+      # Invoiced object identifier (BT-18) with its scheme (BT-18-1), as
+      # additional document reference with type code 130
+      INVOICED_OBJECT_IDENTIFIER_TYPE_CODE = "130"
+      INVOICED_OBJECT_IDENTIFIER =
+        "cac:AdditionalDocumentReference[cbc:DocumentTypeCode='#{INVOICED_OBJECT_IDENTIFIER_TYPE_CODE}']/cbc:ID"
 
       # Preceding invoice reference (BG-3)
       PRECEDING_INVOICE = "cac:BillingReference/cac:InvoiceDocumentReference"
@@ -70,7 +94,7 @@ module Zugpferd
       # references (type code 50) and invoiced object identifiers (type code 130)
       ADDITIONAL_DOCUMENT =
         "cac:AdditionalDocumentReference[not(cbc:DocumentTypeCode='#{PROJECT_REFERENCE_TYPE_CODE}') " \
-        "and not(cbc:DocumentTypeCode='130')]"
+        "and not(cbc:DocumentTypeCode='#{INVOICED_OBJECT_IDENTIFIER_TYPE_CODE}')]"
       ADDITIONAL_DOCUMENT_FIELDS = {
         id: "cbc:ID",
         description: "cbc:DocumentDescription",
@@ -83,6 +107,15 @@ module Zugpferd
       # Buyer (BG-7)
       BUYER = "cac:AccountingCustomerParty/cac:Party"
 
+      # Payee (BG-10)
+      PAYEE = "cac:PayeeParty"
+      # Seller tax representative party (BG-11); its postal address (BG-12)
+      # has the fields of ADDRESS
+      TAX_REPRESENTATIVE = "cac:TaxRepresentativeParty"
+
+      # The bank assigned creditor identifier (BT-90) is a party identifier
+      # with the scheme SEPA, of the seller or of the payee: BR-CL-10 of the
+      # UBL Schematron allows SEPA under either, UBL-SR-29 once per document
       CREDITOR_REFERENCE_SCHEME = "SEPA"
       CREDITOR_REFERENCE = "cac:PartyIdentification/cbc:ID[@schemeID='#{CREDITOR_REFERENCE_SCHEME}']"
 
@@ -90,7 +123,11 @@ module Zugpferd
         name: "cac:PartyLegalEntity/cbc:RegistrationName",
         trading_name: "cac:PartyName/cbc:Name",
         identifiers: "cac:PartyIdentification/cbc:ID",
+        # Without the creditor identifier (BT-90), for the seller (BT-29) and the payee (BT-60)
         seller_identifiers: "cac:PartyIdentification/cbc:ID[not(@schemeID='#{CREDITOR_REFERENCE_SCHEME}')]",
+        # The name of the payee (BT-59) and of the tax representative (BT-62);
+        # for seller and buyer cac:PartyName is the trading name
+        party_name: "cac:PartyName/cbc:Name",
         legal_registration_id: "cac:PartyLegalEntity/cbc:CompanyID",
         legal_form: "cac:PartyLegalEntity/cbc:CompanyLegalForm",
         vat_identifier: "cac:PartyTaxScheme[cac:TaxScheme/cbc:ID='VAT']/cbc:CompanyID",
@@ -118,19 +155,41 @@ module Zugpferd
         email: "cbc:ElectronicMail"
       }.freeze
 
-      # PaymentMeans (BG-16)
+      # Payment instructions (BG-16). Each credit transfer (BG-17) is a
+      # cac:PaymentMeans of its own, as cac:PayeeFinancialAccount is 0..1 in
+      # one. The rest of BG-16 is there once: UBL-SR-47 allows one distinct
+      # payment means code, UBL-SR-46 one payment means text (BT-82),
+      # UBL-SR-44 one distinct remittance information (BT-83), UBL-SR-45 one
+      # due date, UBL-SR-54 one card (BG-18) and UBL-SR-55 one mandate (BG-19).
+      # The fields of PAYMENT are read from any cac:PaymentMeans, the first
+      # one that has them
       PAYMENT_MEANS = "cac:PaymentMeans"
       PAYMENT = {
         payment_means_code: "cbc:PaymentMeansCode",
-        payment_id: "cbc:PaymentID",
-        account_id: "cac:PayeeFinancialAccount/cbc:ID",
-        account_name: "cac:PayeeFinancialAccount/cbc:Name",
-        payment_service_provider_id: "cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID",
-        card_account_id: "cac:CardAccount/cbc:PrimaryAccountNumberID",
-        card_network_id: "cac:CardAccount/cbc:NetworkID",
-        card_holder_name: "cac:CardAccount/cbc:HolderName",
-        mandate_reference: "cac:PaymentMandate/cbc:ID",
-        debited_account_id: "cac:PaymentMandate/cac:PayerFinancialAccount/cbc:ID"
+        payment_means_text: "cbc:PaymentMeansCode/@name",
+        payment_id: "cbc:PaymentID"
+      }.freeze
+      # Payment card information (BG-18), relative to its cac:PaymentMeans.
+      # cbc:NetworkID is no term of EN 16931, and mandatory in the XSD
+      PAYMENT_CARD = "cac:CardAccount"
+      PAYMENT_CARD_FIELDS = {
+        account_id: "cbc:PrimaryAccountNumberID",
+        network_id: "cbc:NetworkID",
+        holder_name: "cbc:HolderName"
+      }.freeze
+      # Direct debit (BG-19) but the creditor identifier (BT-90), which is
+      # CREDITOR_REFERENCE; relative to its cac:PaymentMeans
+      DIRECT_DEBIT = "cac:PaymentMandate"
+      DIRECT_DEBIT_FIELDS = {
+        mandate_reference: "cbc:ID",
+        debited_account_id: "cac:PayerFinancialAccount/cbc:ID"
+      }.freeze
+      # Credit transfer (BG-17), relative to its cac:PaymentMeans
+      CREDIT_TRANSFER = "cac:PayeeFinancialAccount"
+      CREDIT_TRANSFER_FIELDS = {
+        account_id: "cbc:ID",
+        account_name: "cbc:Name",
+        payment_service_provider_id: "cac:FinancialInstitutionBranch/cbc:ID"
       }.freeze
       PAYMENT_TERMS_NOTE = "cac:PaymentTerms/cbc:Note"
 
@@ -182,7 +241,9 @@ module Zugpferd
         invoiced_quantity: "cbc:InvoicedQuantity",
         unit_code: "cbc:InvoicedQuantity/@unitCode",
         line_extension_amount: "cbc:LineExtensionAmount",
-        note: "cbc:Note"
+        note: "cbc:Note",
+        buyer_accounting_reference: "cbc:AccountingCost",
+        purchase_order_line_reference: "cac:OrderLineReference/cbc:LineID"
       }.freeze
 
       # Invoice line object identifier (BT-128) with scheme (BT-128-1) as
@@ -209,8 +270,19 @@ module Zugpferd
         name: "cbc:Name",
         description: "cbc:Description",
         sellers_identifier: "cac:SellersItemIdentification/cbc:ID",
+        buyers_identifier: "cac:BuyersItemIdentification/cbc:ID",
+        standard_identifier: "cac:StandardItemIdentification/cbc:ID",
+        classifications: "cac:CommodityClassification/cbc:ItemClassificationCode",
+        origin_country_code: "cac:OriginCountry/cbc:IdentificationCode",
         tax_category: "cac:ClassifiedTaxCategory/cbc:ID",
         tax_percent: "cac:ClassifiedTaxCategory/cbc:Percent"
+      }.freeze
+
+      # Item attributes (BG-32)
+      ITEM_ATTRIBUTE = "cac:AdditionalItemProperty"
+      ITEM_ATTRIBUTE_FIELDS = {
+        name: "cbc:Name",
+        value: "cbc:Value"
       }.freeze
 
       # Price (BG-29)
@@ -219,6 +291,16 @@ module Zugpferd
         amount: "cbc:PriceAmount",
         base_quantity: "cbc:BaseQuantity",
         base_quantity_unit_code: "cbc:BaseQuantity/@unitCode"
+      }.freeze
+
+      # The item price discount (BT-147) and the gross price (BT-148), in one
+      # allowance below the price. A charge there is no term of EN 16931
+      # (Peppol R044 refuses it), so only an allowance is read
+      PRICE_DISCOUNT = "cac:AllowanceCharge[normalize-space(cbc:ChargeIndicator)='false' " \
+                       "or normalize-space(cbc:ChargeIndicator)='0']"
+      PRICE_DISCOUNT_FIELDS = {
+        discount_amount: "cbc:Amount",
+        gross_amount: "cbc:BaseAmount"
       }.freeze
     end
   end

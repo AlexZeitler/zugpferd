@@ -79,7 +79,7 @@ invoice.monetary_totals = Zugpferd::Model::MonetaryTotals.new(
 # Payment
 invoice.payment_instructions = Zugpferd::Model::PaymentInstructions.new(
   payment_means_code: "58",
-  account_id: "DE89370400440532013000"
+  credit_transfers: [Zugpferd::Model::CreditTransfer.new(account_id: "DE89370400440532013000")]
 )
 
 # Payment terms (BT-20), also for an invoice without payment instructions
@@ -250,7 +250,9 @@ A writer raises `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write
 | Payment account name (BT-85) or payment service provider identifier (BT-86) without the payment account identifier (BT-84) | Both | Add BT-84, or leave BT-85 and BT-86 out |
 | Payment card holder name (BT-88) without the payment card primary account number (BT-87) | Both | Add BT-87, or leave BT-88 out |
 | A VAT breakdown entry (BG-23) or a document level allowance or charge (BG-20/BG-21) whose `currency_code` is not the invoice currency (BT-5): CII has no place for its currency | CII writer | Convert the amount to BT-5, or write UBL |
-| A seller identifier (BT-29) with the scheme `SEPA`: UBL writes the bank assigned creditor identifier (BT-90) there, and a recipient would read it as such | UBL writer | Set the creditor identifier as `creditor_reference_id` of the payment instructions (BG-16), or write CII |
+| A seller identifier (BT-29) or payee identifier (BT-60) with the scheme `SEPA`: UBL writes the bank assigned creditor identifier (BT-90) there, and a recipient would read it as such | UBL writer | Set the creditor identifier as `creditor_reference_id` of the direct debit (BG-19), or write CII |
+| Value added tax point date (BT-7) or its code (BT-8) without a VAT breakdown entry (BG-23): CII writes them there | CII writer | Add the VAT breakdown, which EN 16931 requires (BR-CO-18), or write UBL |
+| Item price discount (BT-147) without the gross price (BT-148): CII writes it within the gross price | CII writer | Add the gross price, the net price (BT-146) plus the discount, or write UBL |
 
 The error has the parts of its message as attributes:
 
@@ -342,16 +344,23 @@ These codes are checked:
 | BR-CL-01 | BT-3 invoice type code |
 | BR-CL-03 | currency of an amount (`currencyID`), e.g. of BT-110 |
 | BR-CL-04, BR-CL-05 | BT-5, BT-6 currency codes |
-| BR-CL-07 | BT-128-1 invoice line object identifier scheme |
-| BR-CL-10 | BT-29-1, BT-46-1 seller and buyer identifier schemes |
-| BR-CL-14 | BT-40, BT-55, BT-80 country codes |
+| BR-CL-06 | BT-8 value added tax point date code |
+| BR-CL-07 | BT-18-1, BT-128-1 object identifier schemes |
+| BR-CL-08 | BT-21 invoice note subject code |
+| BR-CL-10 | BT-29-1, BT-46-1, BT-60-1 seller, buyer and payee identifier schemes |
+| BR-CL-11 | BT-30-1, BT-47-1, BT-61-1 seller, buyer and payee legal registration identifier schemes |
+| BR-CL-13 | BT-158-1 item classification identifier scheme |
+| BR-CL-14 | BT-40, BT-55, BT-69, BT-80 country codes |
+| BR-CL-15 | BT-159 item country of origin |
 | BR-CL-16 | BT-81 payment means type code |
 | BR-CL-17, BR-CL-18 | BT-95, BT-102, BT-118, BT-151 VAT category codes |
 | BR-CL-19, BR-CL-20 | BT-98, BT-105, BT-140, BT-145 allowance and charge reason codes |
+| BR-CL-21 | BT-157-1 item standard identifier scheme |
 | BR-CL-22 | BT-121 VAT exemption reason code |
 | BR-CL-23 | BT-130, BT-150 unit codes |
 | BR-CL-24 | BT-125-1 attached document MIME code |
 | BR-CL-25 | BT-34-1, BT-49-1 electronic address schemes |
+| BR-CL-26 | BT-71-1 deliver to location identifier scheme |
 
 The lists come from the CEN Schematron of the version that `bin/setup-schemas` downloads, for UBL and CII each, as they can differ. They are the lists of that version, not of the version a recipient validates with: a code that a newer list adds is refused, and one that a newer list removes is written.
 

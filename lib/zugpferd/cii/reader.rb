@@ -28,9 +28,6 @@ module Zugpferd
         end
       end
 
-      # The only date format EN 16931 allows in CII: CCYYMMDD
-      DATE_FORMAT = "102"
-
       # Model class per type code (BT-3), see {Model::DocumentTypes}
       TYPE_CODE_MAP = Model::DocumentTypes::CLASSES
 
@@ -69,25 +66,30 @@ module Zugpferd
           number: text(root, INVOICE[:number]),
           issue_date: required_date(root, INVOICE[:issue_date], "BT-2"),
           due_date: date(settlement, PAYMENT_TERMS_DUE_DATE, "BT-9"),
-          delivery_date: date(delivery, DELIVERY_DATE, "BT-72"),
-          deliver_to_address: build_deliver_to_address(delivery),
-          invoicing_period_start_date: date(period, BILLING_PERIOD_FIELDS[:start_date], "BT-73"),
-          invoicing_period_end_date: date(period, BILLING_PERIOD_FIELDS[:end_date], "BT-74"),
+          delivery: build_delivery(delivery, period),
           type_code: type_code,
           currency_code: text(root, INVOICE_SETTLEMENT[:currency_code]),
           tax_currency_code: text(root, INVOICE_SETTLEMENT[:tax_currency_code]),
+          tax_point_date: date(settlement, TAX_POINT_DATE, "BT-7"),
+          tax_point_date_code: (tax_point_date_code(settlement) if settlement),
           buyer_reference: text(root, INVOICE_SETTLEMENT[:buyer_reference]),
           purchase_order_reference: text(root, INVOICE_SETTLEMENT[:purchase_order_reference]),
           seller_order_reference: text(root, INVOICE_SETTLEMENT[:seller_order_reference]),
+          receiving_advice_reference: (text(delivery, RECEIVING_ADVICE_REFERENCE) if delivery),
+          despatch_advice_reference: (text(delivery, DESPATCH_ADVICE_REFERENCE) if delivery),
+          tender_or_lot_reference: (text(agreement, TENDER_OR_LOT_REFERENCE) if agreement),
+          invoiced_object_identifier: build_object_identifier(agreement&.at_xpath(INVOICED_OBJECT_IDENTIFIER, NS)),
           contract_reference: text(root, INVOICE_SETTLEMENT[:contract_reference]),
           project_reference: text(root, INVOICE_SETTLEMENT[:project_reference]),
           buyer_accounting_reference: text(root, INVOICE_SETTLEMENT[:buyer_accounting_reference]),
           customization_id: text(root, INVOICE[:customization_id]),
           profile_id: text(root, INVOICE[:profile_id]),
-          note: text(root, INVOICE[:note]),
+          notes: root.xpath(NOTE, NS).map { |node| build_note(node) },
           payment_terms: (text(settlement, PAYMENT_TERMS_NOTE) if settlement),
           seller: build_seller(root.at_xpath(SELLER, NS)),
           buyer: build_buyer(root.at_xpath(BUYER, NS)),
+          payee: build_payee(settlement&.at_xpath(PAYEE, NS)),
+          seller_tax_representative: build_tax_representative(root.at_xpath(SELLER_TAX_REPRESENTATIVE, NS)),
           line_items: root.xpath(INVOICE_LINE, NS).map { |n| build_line_item(n) },
           allowance_charges: settlement ? build_allowance_charges(settlement) : [],
           preceding_invoices: settlement ? build_preceding_invoices(settlement) : [],
@@ -105,7 +107,7 @@ module Zugpferd
           name: text(node, PARTY[:name]),
           trading_name: text(node, PARTY[:trading_name]),
           identifiers: node.xpath(PARTY[:identifiers], NS).map { |element| build_identifier(element) },
-          legal_registration_id: text(node, PARTY[:legal_registration_id]),
+          legal_registration_id: build_identifier(node.at_xpath(PARTY[:legal_registration_id], NS)),
           vat_identifier: text(node, PARTY[:vat_identifier]),
           tax_registration_identifier: text(node, PARTY[:tax_registration_identifier]),
           legal_form: text(node, PARTY[:legal_form]),
@@ -122,7 +124,7 @@ module Zugpferd
           name: text(node, PARTY[:name]),
           trading_name: text(node, PARTY[:trading_name]),
           identifier: build_identifier(node.at_xpath(PARTY[:identifiers], NS)),
-          legal_registration_id: text(node, PARTY[:legal_registration_id]),
+          legal_registration_id: build_identifier(node.at_xpath(PARTY[:legal_registration_id], NS)),
           vat_identifier: text(node, PARTY[:vat_identifier]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], NS)),
           postal_address: build_party_address(node, Model::BuyerAddress),
@@ -130,8 +132,56 @@ module Zugpferd
         )
       end
 
+      # BT-59 to BT-61
+      def build_payee(node)
+        return nil unless node
+
+        Model::Payee.new(
+          name: text(node, PARTY[:name]),
+          identifier: build_identifier(node.at_xpath(PARTY[:identifiers], NS)),
+          legal_registration_id: build_identifier(node.at_xpath(PARTY[:legal_registration_id], NS))
+        )
+      end
+
+      # BT-62, BT-63 and BG-12
+      def build_tax_representative(node)
+        return nil unless node
+
+        Model::SellerTaxRepresentative.new(
+          name: text(node, PARTY[:name]),
+          vat_identifier: text(node, PARTY[:vat_identifier]),
+          postal_address: build_party_address(node, Model::SellerTaxRepresentativeAddress)
+        )
+      end
+
       def build_identifier(element)
         Model::Identifier.new(value: element.text, scheme: element["schemeID"]) if element
+      end
+
+      # The invoiced object identifier (BT-18) or the line object identifier
+      # (BT-128), an additional referenced document with type code 130
+      def build_object_identifier(node)
+        return nil unless node
+
+        Model::Identifier.new(
+          value: text(node, LINE_OBJECT_IDENTIFIER_FIELDS[:id]),
+          scheme: text(node, LINE_OBJECT_IDENTIFIER_FIELDS[:scheme])
+        )
+      end
+
+      def build_note(node)
+        Model::InvoiceNote.new(
+          content: text(node, NOTE_FIELDS[:content]),
+          subject_code: text(node, NOTE_FIELDS[:subject_code])
+        )
+      end
+
+      # BT-8 as the code of UNTDID 2005 that EN 16931 has, see
+      # TAX_POINT_DATE_CODES. A code in neither list stays as it is, so that
+      # nothing is lost; strict mode refuses it when writing (BR-CL-06)
+      def tax_point_date_code(settlement_node)
+        code = text(settlement_node, TAX_POINT_DATE_CODE)
+        TAX_POINT_DATE_CODES.fetch(code&.strip, code)
       end
 
       def build_party_address(party_node, address_class)
@@ -156,8 +206,29 @@ module Zugpferd
         )
       end
 
+      # BG-13, with the invoicing period (BG-14) from the settlement; nil
+      # without any of its terms
+      def build_delivery(delivery_node, period_node)
+        terms = {invoicing_period: build_invoicing_period(period_node)}
+        if delivery_node
+          terms.merge!(
+            party_name: text(delivery_node, DELIVER_TO_PARTY_NAME),
+            location_identifier: build_identifier(delivery_node.at_xpath(DELIVER_TO_LOCATION, NS)),
+            actual_delivery_date: date(delivery_node, DELIVERY_DATE, "BT-72"),
+            deliver_to_address: build_deliver_to_address(delivery_node)
+          )
+        end
+        Model::Delivery.new(**terms) unless terms.values.all?(&:nil?)
+      end
+
+      def build_invoicing_period(node)
+        start_date = date(node, BILLING_PERIOD_FIELDS[:start_date], "BT-73")
+        end_date = date(node, BILLING_PERIOD_FIELDS[:end_date], "BT-74")
+        Model::InvoicingPeriod.new(start_date: start_date, end_date: end_date) if start_date || end_date
+      end
+
       def build_deliver_to_address(delivery_node)
-        addr_node = delivery_node&.at_xpath(DELIVER_TO_ADDRESS, NS)
+        addr_node = delivery_node.at_xpath(DELIVER_TO_ADDRESS, NS)
         build_address(addr_node, Model::DeliverToAddress) if addr_node
       end
 
@@ -172,20 +243,48 @@ module Zugpferd
       def build_payment_instructions(settlement_node)
         return nil unless settlement_node
 
-        means_node = settlement_node.at_xpath(PAYMENT_MEANS, NS)
-        return nil unless means_node
+        means_nodes = settlement_node.xpath(PAYMENT_MEANS, NS)
+        return nil if means_nodes.empty?
+
+        payment = ->(field) { text(settlement_node, "#{PAYMENT_MEANS}/#{PAYMENT.fetch(field)}") }
 
         Model::PaymentInstructions.new(
-          payment_means_code: text(means_node, PAYMENT[:payment_means_code]),
+          payment_means_code: payment.call(:payment_means_code),
+          payment_means_text: payment.call(:payment_means_text),
           payment_id: text(settlement_node, PAYMENT_REFERENCE),
-          account_id: text(means_node, PAYMENT[:account_id]),
-          account_name: text(means_node, PAYMENT[:account_name]),
-          payment_service_provider_id: text(means_node, PAYMENT[:payment_service_provider_id]),
-          card_account_id: text(means_node, PAYMENT[:card_account_id]),
-          card_holder_name: text(means_node, PAYMENT[:card_holder_name]),
-          debited_account_id: text(means_node, PAYMENT[:debited_account_id]),
+          credit_transfers: means_nodes.filter_map { |node| build_credit_transfer(node) },
+          payment_card: build_payment_card(settlement_node.at_xpath("#{PAYMENT_MEANS}/#{PAYMENT_CARD}", NS)),
+          direct_debit: build_direct_debit(settlement_node)
+        )
+      end
+
+      # BG-18, nil without any of its values
+      def build_payment_card(node)
+        return nil unless node
+
+        terms = PAYMENT_CARD_FIELDS.transform_values { |xpath| text(node, xpath) }
+        Model::PaymentCard.new(**terms) unless terms.values.all?(&:nil?)
+      end
+
+      # BG-19, nil without any of its values
+      def build_direct_debit(settlement_node)
+        terms = {
+          mandate_reference: text(settlement_node, PAYMENT_TERMS_MANDATE),
           creditor_reference_id: text(settlement_node, CREDITOR_REFERENCE_ID),
-          mandate_reference: text(settlement_node, PAYMENT_TERMS_MANDATE)
+          debited_account_id: text(settlement_node, "#{PAYMENT_MEANS}/#{DEBITED_ACCOUNT}")
+        }
+        Model::DirectDebit.new(**terms) unless terms.values.all?(&:nil?)
+      end
+
+      # BG-17 of one payment means, nil if it has neither an account nor a
+      # payment service provider
+      def build_credit_transfer(means_node)
+        return nil unless means_node.at_xpath(CREDIT_TRANSFER, NS)
+
+        Model::CreditTransfer.new(
+          account_id: text(means_node, CREDIT_TRANSFER_FIELDS[:account_id]),
+          account_name: text(means_node, CREDIT_TRANSFER_FIELDS[:account_name]),
+          payment_service_provider_id: text(means_node, CREDIT_TRANSFER_FIELDS[:payment_service_provider_id])
         )
       end
 
@@ -270,7 +369,7 @@ module Zugpferd
         gross_price_node = node.at_xpath(GROSS_PRICE, NS)
         tax_node = node.at_xpath(ITEM_TAX, NS)
         period_node = node.at_xpath(LINE_PERIOD, NS)
-        object_node = node.at_xpath(LINE_OBJECT_IDENTIFIER, NS)
+        object_identifier = build_object_identifier(node.at_xpath(LINE_OBJECT_IDENTIFIER, NS))
 
         Model::LineItem.new(
           id: text(node, LINE[:id]),
@@ -278,8 +377,10 @@ module Zugpferd
           unit_code: node.at_xpath(LINE[:unit_code], NS)&.text,
           line_extension_amount: required_decimal(node, LINE[:line_extension_amount], "BT-131"),
           note: text(node, LINE[:note]),
-          object_identifier: object_node ? text(object_node, LINE_OBJECT_IDENTIFIER_FIELDS[:id]) : nil,
-          object_identifier_scheme: object_node ? text(object_node, LINE_OBJECT_IDENTIFIER_FIELDS[:scheme]) : nil,
+          object_identifier: object_identifier&.value,
+          object_identifier_scheme: object_identifier&.scheme,
+          purchase_order_line_reference: text(node, LINE[:purchase_order_line_reference]),
+          buyer_accounting_reference: text(node, LINE[:buyer_accounting_reference]),
           period_start_date: date(period_node, LINE_PERIOD_FIELDS[:start_date], "BT-134"),
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           allowance_charges: node.xpath(LINE_ALLOWANCE_CHARGE, NS).map { |n| build_line_allowance_charge(n) },
@@ -308,8 +409,25 @@ module Zugpferd
           name: text(node, ITEM_FIELDS[:name]),
           description: text(node, ITEM_FIELDS[:description]),
           sellers_identifier: text(node, ITEM_FIELDS[:sellers_identifier]),
+          buyers_identifier: text(node, ITEM_FIELDS[:buyers_identifier]),
+          standard_identifier: build_identifier(node.at_xpath(ITEM_FIELDS[:standard_identifier], NS)),
+          classifications: node.xpath(ITEM_FIELDS[:classifications], NS).map { |element| build_classification(element) },
+          origin_country_code: text(node, ITEM_FIELDS[:origin_country_code]),
+          item_attributes: node.xpath(ITEM_ATTRIBUTE, NS).map { |element| build_item_attribute(element) },
           tax_category: tax_node ? text(tax_node, ITEM_TAX_FIELDS[:tax_category]) : nil,
           tax_percent: decimal(tax_node, ITEM_TAX_FIELDS[:tax_percent], "BT-152")
+        )
+      end
+
+      # BT-158 with its scheme (BT-158-1) and scheme version (BT-158-2)
+      def build_classification(element)
+        Model::Identifier.new(value: element.text, scheme: element["listID"], scheme_version: element["listVersionID"])
+      end
+
+      def build_item_attribute(node)
+        Model::ItemAttribute.new(
+          name: text(node, ITEM_ATTRIBUTE_FIELDS[:name]),
+          value: text(node, ITEM_ATTRIBUTE_FIELDS[:value])
         )
       end
 
@@ -318,6 +436,8 @@ module Zugpferd
 
         Model::Price.new(
           amount: required_decimal(node, PRICE_FIELDS[:amount], "BT-146"),
+          gross_amount: decimal(gross_node, GROSS_PRICE_FIELDS[:gross_amount], "BT-148"),
+          discount_amount: decimal(gross_node, GROSS_PRICE_FIELDS[:discount_amount], "BT-147"),
           base_quantity: base_quantity(node, gross_node),
           base_quantity_unit_code: base_quantity_unit_code(node, gross_node)
         )

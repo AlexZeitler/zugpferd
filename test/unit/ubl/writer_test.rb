@@ -8,7 +8,7 @@ class UBLWriterTest < Minitest::Test
   # return. A vertical tab and a form feed are line breaks of Word
   def test_cleans_the_characters_that_xml_does_not_allow
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
-      note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+      notes: [InvoiceNote.new(content: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")])
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
     xml = Zugpferd::UBL::Writer.new.write(invoice)
     doc = Nokogiri::XML(xml) { |config| config.strict }
@@ -18,7 +18,7 @@ class UBLWriterTest < Minitest::Test
   end
 
   def test_raises_for_a_text_that_is_no_valid_utf8
-    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), note: "M\xFCller")
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), notes: [InvoiceNote.new(content: "M\xFCller")])
 
     error = assert_raises(ArgumentError) { Zugpferd::UBL::Writer.new.write(invoice) }
     assert_equal "Cannot write Note: its text is no valid UTF-8", error.message
@@ -26,14 +26,15 @@ class UBLWriterTest < Minitest::Test
 
   def test_writes_a_time_as_its_day
     time = Time.new(2024, 6, 15, 23, 30, 0, "+02:00")
-    invoice = Invoice.new(number: "RE-1", issue_date: time, due_date: time, delivery_date: time.to_datetime,
-      invoicing_period_start_date: time, invoicing_period_end_date: time)
+    invoice = Invoice.new(number: "RE-1", issue_date: time, due_date: time, tax_point_date: time,
+      delivery: Delivery.new(actual_delivery_date: time.to_datetime,
+        invoicing_period: InvoicingPeriod.new(start_date: time, end_date: time)))
     invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0", issue_date: time)
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 10,
       period_start_date: time, period_end_date: time)
     dates = write(invoice).xpath("//*[contains(local-name(), 'Date')][not(*)]").map(&:text)
 
-    assert_equal 8, dates.size
+    assert_equal 9, dates.size
     assert_equal ["2024-06-15"], dates.uniq
   end
 
@@ -104,11 +105,11 @@ class UBLWriterTest < Minitest::Test
     invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
       Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")
     ])
-    invoice.payment_instructions.creditor_reference_id = "DE98ZZZ09999999999"
+    invoice.payment_instructions.direct_debit = DirectDebit.new(creditor_reference_id: "DE98ZZZ09999999999")
     read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice))
 
     assert_equal [["S-1", nil], ["4000001123452", "0088"]], read.seller.identifiers.map { |id| [id.value, id.scheme] }
-    assert_equal "DE98ZZZ09999999999", read.payment_instructions.creditor_reference_id
+    assert_equal "DE98ZZZ09999999999", read.payment_instructions.direct_debit.creditor_reference_id
   end
 
   def test_reads_no_seller_identifier_with_the_scheme_sepa_of_the_creditor_identifier
@@ -127,7 +128,7 @@ class UBLWriterTest < Minitest::Test
 
     error = assert_raises(Zugpferd::UnwritableValueError) { Zugpferd::UBL::Writer.new.write(invoice) }
     assert_equal "BT-29", error.business_term
-    assert_includes error.ways_out.first, "payment instructions (BG-16)"
+    assert_includes error.ways_out.first, "direct debit (BG-19)"
   end
 
   def test_writes_buyer_identifier_and_electronic_address_with_scheme
@@ -166,9 +167,9 @@ class UBLWriterTest < Minitest::Test
 
   def test_writes_payment_service_provider_identifier_in_the_account
     invoice = invoice_with_due_date
-    invoice.payment_instructions.account_id = "DE89370400440532013000"
-    invoice.payment_instructions.account_name = "Seller Clearing"
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    invoice.payment_instructions.credit_transfers.first.account_id = "DE89370400440532013000"
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.payment_service_provider_id = "COBADEFFXXX"
     account = write(invoice).at_xpath("/ubl:Invoice/cac:PaymentMeans/cac:PayeeFinancialAccount", UBL_NS)
 
     assert_equal %w[ID Name FinancialInstitutionBranch], account.element_children.map(&:name)
@@ -177,27 +178,27 @@ class UBLWriterTest < Minitest::Test
 
   def test_payment_service_provider_identifier_survives_roundtrip
     invoice = invoice_with_due_date
-    invoice.payment_instructions.account_id = "DE89370400440532013000"
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    invoice.payment_instructions.credit_transfers.first.account_id = "DE89370400440532013000"
+    invoice.payment_instructions.credit_transfers.first.payment_service_provider_id = "COBADEFFXXX"
     payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
 
-    assert_equal "DE89370400440532013000", payment.account_id
-    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+    assert_equal "DE89370400440532013000", payment.credit_transfers.first.account_id
+    assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id
   end
 
   def test_payment_account_name_survives_roundtrip
     invoice = invoice_with_due_date
-    invoice.payment_instructions.account_id = "DE89370400440532013000"
-    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.account_id = "DE89370400440532013000"
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
     payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
 
-    assert_equal "DE89370400440532013000", payment.account_id
-    assert_equal "Seller Clearing", payment.account_name
+    assert_equal "DE89370400440532013000", payment.credit_transfers.first.account_id
+    assert_equal "Seller Clearing", payment.credit_transfers.first.account_name
   end
 
   def test_writes_debited_account_without_mandate_reference
     invoice = invoice_with_due_date
-    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
+    invoice.payment_instructions.direct_debit = DirectDebit.new(debited_account_id: "DE02100100109307118603")
     mandate = write(invoice).at_xpath("/ubl:Invoice/cac:PaymentMeans/cac:PaymentMandate", UBL_NS)
 
     assert_equal %w[PayerFinancialAccount], mandate.element_children.map(&:name)
@@ -206,21 +207,21 @@ class UBLWriterTest < Minitest::Test
 
   def test_debited_account_without_mandate_reference_survives_roundtrip
     invoice = invoice_with_due_date
-    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
-    payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
+    invoice.payment_instructions.direct_debit = DirectDebit.new(debited_account_id: "DE02100100109307118603")
+    debit = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions.direct_debit
 
-    assert_equal "DE02100100109307118603", payment.debited_account_id
-    assert_nil payment.mandate_reference
+    assert_equal "DE02100100109307118603", debit.debited_account_id
+    assert_nil debit.mandate_reference
   end
 
   def test_debited_account_with_mandate_reference_survives_roundtrip
     invoice = invoice_with_due_date
-    invoice.payment_instructions.mandate_reference = "MANDATE-1"
-    invoice.payment_instructions.debited_account_id = "DE02100100109307118603"
-    payment = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions
+    invoice.payment_instructions.direct_debit = DirectDebit.new(mandate_reference: "MANDATE-1",
+      debited_account_id: "DE02100100109307118603")
+    debit = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).payment_instructions.direct_debit
 
-    assert_equal "MANDATE-1", payment.mandate_reference
-    assert_equal "DE02100100109307118603", payment.debited_account_id
+    assert_equal "MANDATE-1", debit.mandate_reference
+    assert_equal "DE02100100109307118603", debit.debited_account_id
   end
 
   def test_omits_payment_mandate_without_mandate_reference_and_debited_account
@@ -269,7 +270,7 @@ class UBLWriterTest < Minitest::Test
 
   def test_writes_delivery_with_deliver_to_address_only
     invoice = invoice_with_deliver_to_address
-    invoice.delivery_date = nil
+    invoice.delivery.actual_delivery_date = nil
     delivery = write(invoice).at_xpath("/ubl:Invoice/cac:Delivery", UBL_NS)
 
     assert_equal %w[DeliveryLocation], delivery.element_children.map(&:name)
@@ -281,7 +282,7 @@ class UBLWriterTest < Minitest::Test
 
   def test_deliver_to_address_survives_roundtrip
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_deliver_to_address)
-    address = Zugpferd::UBL::Reader.new.read(xml).deliver_to_address
+    address = Zugpferd::UBL::Reader.new.read(xml).delivery.deliver_to_address
 
     assert_equal "Lagerstr. 1", address.street_name
     assert_equal "Wien", address.city_name
@@ -329,7 +330,7 @@ class UBLWriterTest < Minitest::Test
 
   def test_writes_invoicing_period_in_credit_note
     credit_note = CreditNote.new(number: "GS-1", issue_date: Date.new(2024, 6, 15))
-    credit_note.invoicing_period_start_date = Date.new(2024, 6, 1)
+    credit_note.delivery = Delivery.new(invoicing_period: InvoicingPeriod.new(start_date: Date.new(2024, 6, 1)))
 
     doc = parse_xml(Zugpferd::UBL::Writer.new.write(credit_note))
 
@@ -347,8 +348,8 @@ class UBLWriterTest < Minitest::Test
     xml = Zugpferd::UBL::Writer.new.write(invoice_with_period)
     read = Zugpferd::UBL::Reader.new.read(xml)
 
-    assert_equal Date.new(2024, 6, 1), read.invoicing_period_start_date
-    assert_equal Date.new(2024, 6, 30), read.invoicing_period_end_date
+    assert_equal Date.new(2024, 6, 1), read.delivery.invoicing_period.start_date
+    assert_equal Date.new(2024, 6, 30), read.delivery.invoicing_period.end_date
   end
 
   def test_writes_due_date_of_invoice_as_due_date
@@ -719,15 +720,16 @@ class UBLWriterTest < Minitest::Test
   def invoice_with_period
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
     invoice.buyer_reference = "04011000-12345-34"
-    invoice.invoicing_period_start_date = Date.new(2024, 6, 1)
-    invoice.invoicing_period_end_date = Date.new(2024, 6, 30)
+    invoice.delivery = Delivery.new(
+      invoicing_period: InvoicingPeriod.new(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30))
+    )
     invoice
   end
 
   def invoice_with_deliver_to_address
     invoice = invoice_with_period
-    invoice.delivery_date = Date.new(2024, 6, 10)
-    invoice.deliver_to_address = DeliverToAddress.new(
+    invoice.delivery.actual_delivery_date = Date.new(2024, 6, 10)
+    invoice.delivery.deliver_to_address = DeliverToAddress.new(
       street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT"
     )
     invoice
@@ -745,7 +747,8 @@ class UBLWriterTest < Minitest::Test
 
   def invoice_with_due_date
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), due_date: Date.new(2024, 6, 29))
-    invoice.payment_instructions = PaymentInstructions.new(payment_means_code: "58")
+    invoice.payment_instructions = PaymentInstructions.new(payment_means_code: "58",
+      credit_transfers: [CreditTransfer.new])
     invoice
   end
 

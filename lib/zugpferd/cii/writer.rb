@@ -29,7 +29,7 @@ module Zugpferd
       #   the Schematron of EN 16931, instead of writing it: amounts with more
       #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
       #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
-      #   as a unit code (BR-CL-01 to BR-CL-25, see {CodeLists})
+      #   as a unit code (BR-CL-01 to BR-CL-26, see {CodeLists})
       def initialize(strict: false)
         @strict = strict
       end
@@ -43,9 +43,11 @@ module Zugpferd
       # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
       #   (BG-3), if the payment account name (BT-85) or the payment service provider
       #   identifier (BT-86) comes without the account (BT-84), if the payment card holder
-      #   name (BT-88) comes without the card number (BT-87), or if a VAT breakdown
+      #   name (BT-88) comes without the card number (BT-87), if a VAT breakdown
       #   entry (BG-23) or a document level allowance or charge (BG-20/BG-21) is in
-      #   another currency than the invoice (BT-5)
+      #   another currency than the invoice (BT-5), if the VAT point date (BT-7) or
+      #   its code (BT-8) comes without a VAT breakdown entry, or if an item price
+      #   discount (BT-147) comes without the gross price (BT-148)
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
       #   than two decimals or a code is not in its code list; it holds every
       #   such value
@@ -53,6 +55,8 @@ module Zugpferd
         document = document.to_billing_document if document.respond_to?(:to_billing_document)
         check_preceding_invoices(document)
         check_currencies(document)
+        check_tax_point_date(document)
+        check_price_discounts(document)
         check_payment_account(document.payment_instructions, "CII")
         check_payment_card(document.payment_instructions, "CII")
         @strict_findings = []
@@ -100,6 +104,34 @@ module Zugpferd
           ways_out: ["convert the amount to #{doc.currency_code}", "write UBL"])
       end
 
+      # CII writes the VAT point date (BT-7) and its code (BT-8) in a VAT
+      # breakdown entry (ram:ApplicableTradeTax of the settlement)
+      def check_tax_point_date(doc)
+        return if doc.tax_breakdown&.subtotals&.any?
+
+        business_terms = []
+        business_terms << "BT-7" if doc.tax_point_date
+        business_terms << "BT-8" if doc.tax_point_date_code
+        return if business_terms.empty?
+
+        business_term = business_terms.join(" and ")
+        raise UnwritableValueError.new(business_term, syntax: "CII",
+          limit: "CII writes it in a VAT breakdown entry (BG-23), and the document has none",
+          ways_out: ["add the VAT breakdown, which EN 16931 requires (BR-CO-18)", "write UBL"])
+      end
+
+      # CII writes the item price discount (BT-147) as an allowance of the
+      # gross price (BT-148), so it has no place without one
+      def check_price_discounts(doc)
+        line = doc.line_items.find { |item| item.price&.discount_amount && !item.price.gross_amount }
+        return unless line
+
+        raise UnwritableValueError.new("BT-147", syntax: "CII",
+          limit: "CII writes the item price discount within the gross price (BT-148), " \
+                 "and line #{line.id} has none",
+          ways_out: ["add the gross price, the net price (BT-146) plus the discount", "write UBL"])
+      end
+
       def build_document_context(xml, doc)
         xml["rsm"].ExchangedDocumentContext do
           if doc.profile_id
@@ -120,9 +152,10 @@ module Zugpferd
           xml["ram"].ID doc.number
           xml["ram"].TypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
           xml["ram"].IssueDateTime { date_time_string(xml, doc.issue_date) }
-          if doc.note
+          doc.notes.each do |note|
             xml["ram"].IncludedNote do
-              xml["ram"].Content doc.note
+              xml["ram"].Content note.content
+              xml["ram"].SubjectCode format_code(note.subject_code, "BR-CL-08", "BT-21") if note.subject_code
             end
           end
         end
@@ -142,6 +175,7 @@ module Zugpferd
           xml["ram"].BuyerReference doc.buyer_reference if doc.buyer_reference
           build_party(xml, "SellerTradeParty", doc.seller, doc.seller.identifiers, seller: true) if doc.seller
           build_party(xml, "BuyerTradeParty", doc.buyer, [doc.buyer.identifier].compact) if doc.buyer
+          build_tax_representative(xml, doc.seller_tax_representative) if doc.seller_tax_representative
 
           if doc.seller_order_reference
             xml["ram"].SellerOrderReferencedDocument do
@@ -158,6 +192,15 @@ module Zugpferd
           end
 
           doc.additional_documents.each { |ad| build_additional_document(xml, ad) }
+
+          if doc.tender_or_lot_reference
+            xml["ram"].AdditionalReferencedDocument do
+              xml["ram"].IssuerAssignedID doc.tender_or_lot_reference
+              xml["ram"].TypeCode TENDER_OR_LOT_REFERENCE_TYPE_CODE
+            end
+          end
+
+          build_object_identifier(xml, doc.invoiced_object_identifier, "BT-18-1") if doc.invoiced_object_identifier
 
           if doc.project_reference
             xml["ram"].SpecifiedProcuringProject do
@@ -189,6 +232,50 @@ module Zugpferd
         end
       end
 
+      # BG-11. The CII syntax rules allow nothing else in it (CII-SR-282 to CII-SR-291)
+      def build_tax_representative(xml, representative)
+        xml["ram"].SellerTaxRepresentativeTradeParty do
+          xml["ram"].Name representative.name
+          build_postal_address(xml, representative.postal_address, "BT-69") if representative.postal_address
+          if representative.vat_identifier
+            xml["ram"].SpecifiedTaxRegistration do
+              xml["ram"].ID(representative.vat_identifier, schemeID: "VA")
+            end
+          end
+        end
+      end
+
+      # BG-10. CII-SR-451 allows one identifier, ram:ID or ram:GlobalID
+      def build_payee(xml, payee)
+        xml["ram"].PayeeTradeParty do
+          build_party_identifier(xml, payee.identifier, "BR-CL-10", "BT-60-1") if payee.identifier
+          xml["ram"].Name payee.name
+          if payee.legal_registration_id
+            xml["ram"].SpecifiedLegalOrganization do
+              build_legal_registration_id(xml, payee.legal_registration_id, "BT-61-1")
+            end
+          end
+        end
+      end
+
+      # The legal registration identifier of seller (BT-30), buyer (BT-47) or
+      # payee (BT-61), with its scheme (BR-CL-11)
+      def build_legal_registration_id(xml, identifier, scheme_term)
+        attrs = {}
+        attrs[:schemeID] = format_code(identifier.scheme, "BR-CL-11", scheme_term) if identifier.scheme
+        xml["ram"].ID(identifier.value, attrs)
+      end
+
+      # ram:GlobalID with the scheme, ram:ID without, as for the seller
+      # identifiers (BT-29)
+      def build_party_identifier(xml, identifier, rule, scheme_term)
+        if identifier.scheme
+          xml["ram"].GlobalID(identifier.value, schemeID: format_code(identifier.scheme, rule, scheme_term))
+        else
+          xml["ram"].ID identifier.value
+        end
+      end
+
       # Seller-only terms are written only for the seller
       def build_party(xml, element_name, party, identifiers, seller: false)
         xml["ram"].send(element_name) do
@@ -205,7 +292,9 @@ module Zugpferd
 
           if party.legal_registration_id || party.trading_name
             xml["ram"].SpecifiedLegalOrganization do
-              xml["ram"].ID party.legal_registration_id if party.legal_registration_id
+              if party.legal_registration_id
+                build_legal_registration_id(xml, party.legal_registration_id, seller ? "BT-30-1" : "BT-47-1")
+              end
               xml["ram"].TradingBusinessName party.trading_name if party.trading_name
             end
           end
@@ -265,26 +354,46 @@ module Zugpferd
         end
       end
 
+      # BG-13 but the invoicing period (BG-14), which CII has in the
+      # settlement, and the advice references (BT-15, BT-16)
       def build_delivery(xml, doc)
+        delivery = doc.delivery
         xml["ram"].ApplicableHeaderTradeDelivery do
-          if doc.deliver_to_address
-            xml["ram"].ShipToTradeParty do
-              build_postal_address(xml, doc.deliver_to_address, "BT-80")
-            end
-          end
-          if doc.delivery_date
+          build_ship_to(xml, delivery) if delivery
+          if delivery&.actual_delivery_date
             xml["ram"].ActualDeliverySupplyChainEvent do
-              xml["ram"].OccurrenceDateTime { date_time_string(xml, doc.delivery_date) }
+              xml["ram"].OccurrenceDateTime { date_time_string(xml, delivery.actual_delivery_date) }
             end
           end
+          build_referenced_document(xml, "DespatchAdviceReferencedDocument", doc.despatch_advice_reference)
+          build_referenced_document(xml, "ReceivingAdviceReferencedDocument", doc.receiving_advice_reference)
+        end
+      end
+
+      # The deliver to location identifier (BT-71) with its scheme as
+      # ram:GlobalID (BR-CL-26), the party name (BT-70) and the address (BG-15)
+      def build_ship_to(xml, delivery)
+        return unless delivery.location_identifier || delivery.party_name || delivery.deliver_to_address
+
+        xml["ram"].ShipToTradeParty do
+          build_party_identifier(xml, delivery.location_identifier, "BR-CL-26", "BT-71-1") if delivery.location_identifier
+          xml["ram"].Name delivery.party_name if delivery.party_name
+          build_postal_address(xml, delivery.deliver_to_address, "BT-80") if delivery.deliver_to_address
+        end
+      end
+
+      def build_referenced_document(xml, element_name, id)
+        return unless id
+
+        xml["ram"].send(element_name) do
+          xml["ram"].IssuerAssignedID id
         end
       end
 
       def build_settlement(xml, doc)
         xml["ram"].ApplicableHeaderTradeSettlement do
-          if doc.payment_instructions&.creditor_reference_id
-            xml["ram"].CreditorReferenceID doc.payment_instructions.creditor_reference_id
-          end
+          debit = doc.payment_instructions&.direct_debit
+          xml["ram"].CreditorReferenceID debit.creditor_reference_id if debit&.creditor_reference_id
 
           if doc.payment_instructions&.payment_id
             xml["ram"].PaymentReference doc.payment_instructions.payment_id
@@ -293,25 +402,26 @@ module Zugpferd
           xml["ram"].TaxCurrencyCode format_code(doc.tax_currency_code, "BR-CL-05", "BT-6") if doc.tax_currency_code
           xml["ram"].InvoiceCurrencyCode format_code(doc.currency_code, "BR-CL-04", "BT-5")
 
+          build_payee(xml, doc.payee) if doc.payee
+
           build_payment_means(xml, doc.payment_instructions) if doc.payment_instructions
 
-          doc.tax_breakdown&.subtotals&.each do |sub|
-            build_tax_subtotal(xml, sub)
+          doc.tax_breakdown&.subtotals&.each_with_index do |sub, index|
+            build_tax_subtotal(xml, sub, doc, first: index.zero?)
           end
 
-          if doc.invoicing_period_start_date || doc.invoicing_period_end_date
-            build_period(xml, doc.invoicing_period_start_date, doc.invoicing_period_end_date)
-          end
+          period = doc.delivery&.invoicing_period
+          build_period(xml, period.start_date, period.end_date) if period&.start_date || period&.end_date
 
           doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac) }
 
-          if doc.payment_terms || doc.due_date || doc.payment_instructions&.mandate_reference
+          if doc.payment_terms || doc.due_date || debit&.mandate_reference
             xml["ram"].SpecifiedTradePaymentTerms do
               xml["ram"].Description doc.payment_terms if doc.payment_terms
               if doc.due_date
                 xml["ram"].DueDateDateTime { date_time_string(xml, doc.due_date) }
               end
-              xml["ram"].DirectDebitMandateID doc.payment_instructions.mandate_reference if doc.payment_instructions&.mandate_reference
+              xml["ram"].DirectDebitMandateID debit.mandate_reference if debit&.mandate_reference
             end
           end
 
@@ -345,32 +455,46 @@ module Zugpferd
         end
       end
 
+      # One payment means per credit transfer (BG-17), at least one, each with
+      # the payment means code, see PAYMENT_MEANS. The first has the payment
+      # means text (BT-82), the card (BG-18) and the debited account (BT-91)
       def build_payment_means(xml, payment)
-        xml["ram"].SpecifiedTradeSettlementPaymentMeans do
-          xml["ram"].TypeCode format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
-          if payment.card_account_id
-            xml["ram"].ApplicableTradeSettlementFinancialCard do
-              xml["ram"].ID payment.card_account_id
-              xml["ram"].CardholderName payment.card_holder_name if payment.card_holder_name
-            end
+        credit_transfers = payment.credit_transfers.empty? ? [nil] : payment.credit_transfers
+        credit_transfers.each_with_index do |credit_transfer, index|
+          xml["ram"].SpecifiedTradeSettlementPaymentMeans do
+            xml["ram"].TypeCode format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
+            build_first_payment_means(xml, payment) if index.zero?
+            build_credit_transfer(xml, credit_transfer) if credit_transfer&.account_id
           end
-          if payment.debited_account_id
-            xml["ram"].PayerPartyDebtorFinancialAccount do
-              xml["ram"].IBANID payment.debited_account_id
-            end
+        end
+      end
+
+      def build_first_payment_means(xml, payment)
+        xml["ram"].Information payment.payment_means_text if payment.payment_means_text
+        card = payment.payment_card
+        if card&.account_id
+          xml["ram"].ApplicableTradeSettlementFinancialCard do
+            xml["ram"].ID card.account_id
+            xml["ram"].CardholderName card.holder_name if card.holder_name
           end
-          if payment.account_id
-            xml["ram"].PayeePartyCreditorFinancialAccount do
-              iban = iban?(xml.doc.clean(payment.account_id, "the payment account identifier (BT-84)"))
-              xml["ram"].IBANID payment.account_id if iban
-              xml["ram"].AccountName payment.account_name if payment.account_name
-              xml["ram"].ProprietaryID payment.account_id unless iban
-            end
-            if payment.payment_service_provider_id
-              xml["ram"].PayeeSpecifiedCreditorFinancialInstitution do
-                xml["ram"].BICID payment.payment_service_provider_id
-              end
-            end
+        end
+        if payment.direct_debit&.debited_account_id
+          xml["ram"].PayerPartyDebtorFinancialAccount do
+            xml["ram"].IBANID payment.direct_debit.debited_account_id
+          end
+        end
+      end
+
+      def build_credit_transfer(xml, credit_transfer)
+        xml["ram"].PayeePartyCreditorFinancialAccount do
+          iban = iban?(xml.doc.clean(credit_transfer.account_id, "the payment account identifier (BT-84)"))
+          xml["ram"].IBANID credit_transfer.account_id if iban
+          xml["ram"].AccountName credit_transfer.account_name if credit_transfer.account_name
+          xml["ram"].ProprietaryID credit_transfer.account_id unless iban
+        end
+        if credit_transfer.payment_service_provider_id
+          xml["ram"].PayeeSpecifiedCreditorFinancialInstitution do
+            xml["ram"].BICID credit_transfer.payment_service_provider_id
           end
         end
       end
@@ -379,7 +503,9 @@ module Zugpferd
         account_id.to_s.gsub(/\s/, "").match?(IBAN)
       end
 
-      def build_tax_subtotal(xml, sub)
+      # With the VAT point date (BT-7) in the first entry, as CII-SR-461
+      # allows one, and its code (BT-8) in each, the one value CII-SR-462 allows
+      def build_tax_subtotal(xml, sub, doc, first:)
         xml["ram"].ApplicableTradeTax do
           xml["ram"].CalculatedAmount format_amount(sub.tax_amount, "BT-117")
           xml["ram"].TypeCode "VAT"
@@ -387,8 +513,20 @@ module Zugpferd
           xml["ram"].BasisAmount format_amount(sub.taxable_amount, "BT-116")
           xml["ram"].CategoryCode format_code(sub.category_code, "BR-CL-17", "BT-118")
           xml["ram"].ExemptionReasonCode format_code(sub.exemption_reason_code, "BR-CL-22", "BT-121") if sub.exemption_reason_code
+          if first && doc.tax_point_date
+            xml["ram"].TaxPointDate do
+              xml["udt"].DateString(doc.tax_point_date.strftime("%Y%m%d"), format: DATE_FORMAT)
+            end
+          end
+          xml["ram"].DueDateTypeCode cii_tax_point_date_code(doc.tax_point_date_code) if doc.tax_point_date_code
           xml["ram"].RateApplicablePercent format_decimal(sub.percent) if sub.percent
         end
+      end
+
+      # BT-8 in the code CII has for it, see TAX_POINT_DATE_CODES. A code in
+      # neither list is written as it is, and strict mode refuses it (BR-CL-06)
+      def cii_tax_point_date_code(code)
+        format_code(TAX_POINT_DATE_CODES.key(code.to_s.strip) || code, "BR-CL-06", "BT-8")
       end
 
       # BT-110 in the currency the model states, else in the invoice currency
@@ -448,6 +586,12 @@ module Zugpferd
           build_item(xml, line.item) if line.item
 
           xml["ram"].SpecifiedLineTradeAgreement do
+            if line.purchase_order_line_reference
+              xml["ram"].BuyerOrderReferencedDocument do
+                xml["ram"].LineID line.purchase_order_line_reference
+              end
+            end
+            build_gross_price(xml, line.price) if line.price&.gross_amount
             if line.price
               xml["ram"].NetPriceProductTradePrice do
                 xml["ram"].ChargeAmount format_decimal(line.price.amount)
@@ -481,7 +625,33 @@ module Zugpferd
               xml["ram"].LineTotalAmount format_amount(line.line_extension_amount, "BT-131")
             end
 
-            build_line_object_identifier(xml, line) if line.object_identifier
+            if line.object_identifier
+              build_object_identifier(xml, Model::Identifier.new(value: line.object_identifier,
+                scheme: line.object_identifier_scheme), "BT-128-1")
+            end
+
+            if line.buyer_accounting_reference
+              xml["ram"].ReceivableSpecifiedTradeAccountingAccount do
+                xml["ram"].ID line.buyer_accounting_reference
+              end
+            end
+          end
+        end
+      end
+
+      # The gross price (BT-148) with the item price discount (BT-147) as an
+      # allowance of it; Peppol R044 allows no charge there. Prices, not
+      # amounts: no business rule limits their decimals
+      def build_gross_price(xml, price)
+        xml["ram"].GrossPriceProductTradePrice do
+          xml["ram"].ChargeAmount format_decimal(price.gross_amount)
+          if price.discount_amount
+            xml["ram"].AppliedTradeAllowanceCharge do
+              xml["ram"].ChargeIndicator do
+                xml["udt"].Indicator "false"
+              end
+              xml["ram"].ActualAmount format_decimal(price.discount_amount)
+            end
           end
         end
       end
@@ -501,25 +671,56 @@ module Zugpferd
         end
       end
 
-      def build_line_object_identifier(xml, line)
+      # The invoiced object identifier (BT-18) or the line object identifier
+      # (BT-128): an additional referenced document with type code 130 and
+      # the scheme as ram:ReferenceTypeCode (BR-CL-07)
+      def build_object_identifier(xml, identifier, scheme_term)
         xml["ram"].AdditionalReferencedDocument do
-          xml["ram"].IssuerAssignedID line.object_identifier
-          xml["ram"].TypeCode LINE_OBJECT_IDENTIFIER_TYPE_CODE
-          xml["ram"].ReferenceTypeCode format_code(line.object_identifier_scheme, "BR-CL-07", "BT-128-1") if line.object_identifier_scheme
+          xml["ram"].IssuerAssignedID identifier.value
+          xml["ram"].TypeCode INVOICED_OBJECT_IDENTIFIER_TYPE_CODE
+          xml["ram"].ReferenceTypeCode format_code(identifier.scheme, "BR-CL-07", scheme_term) if identifier.scheme
         end
       end
 
       def build_item(xml, item)
         xml["ram"].SpecifiedTradeProduct do
+          if item.standard_identifier
+            attrs = {}
+            attrs[:schemeID] = format_code(item.standard_identifier.scheme, "BR-CL-21", "BT-157-1") if item.standard_identifier.scheme
+            xml["ram"].GlobalID(item.standard_identifier.value, attrs)
+          end
           xml["ram"].SellerAssignedID item.sellers_identifier if item.sellers_identifier
+          xml["ram"].BuyerAssignedID item.buyers_identifier if item.buyers_identifier
           xml["ram"].Name item.name
           xml["ram"].Description item.description if item.description
+          item.item_attributes.each do |attribute|
+            xml["ram"].ApplicableProductCharacteristic do
+              xml["ram"].Description attribute.name
+              xml["ram"].Value attribute.value
+            end
+          end
+          item.classifications.each { |classification| build_classification(xml, classification) }
+          if item.origin_country_code
+            xml["ram"].OriginTradeCountry do
+              xml["ram"].ID format_code(item.origin_country_code, "BR-CL-15", "BT-159")
+            end
+          end
+        end
+      end
+
+      # BT-158 with its scheme (BT-158-1) and scheme version (BT-158-2)
+      def build_classification(xml, classification)
+        attrs = {}
+        attrs[:listID] = format_code(classification.scheme, "BR-CL-13", "BT-158-1") if classification.scheme
+        attrs[:listVersionID] = classification.scheme_version if classification.scheme_version
+        xml["ram"].DesignatedProductClassification do
+          xml["ram"].ClassCode(classification.value, attrs)
         end
       end
 
       # Date in format 102 (CCYYMMDD), the only one EN 16931 allows in CII
       def date_time_string(xml, date, prefix: "udt")
-        xml[prefix].DateTimeString(date.strftime("%Y%m%d"), format: "102")
+        xml[prefix].DateTimeString(date.strftime("%Y%m%d"), format: DATE_FORMAT)
       end
     end
   end

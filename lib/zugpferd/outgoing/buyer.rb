@@ -58,9 +58,16 @@ module Zugpferd
       def to_buyer
         Model::Buyer.new(
           name: name, postal_address: postal_address.to_buyer_address, identifier: identifier&.to_identifier,
-          legal_registration_id: legal_registration_id, vat_identifier: vat_identifier, trading_name: trading_name,
+          legal_registration_id: legal_registration_model, vat_identifier: vat_identifier, trading_name: trading_name,
           electronic_address: electronic_address&.to_identifier, contact: contact&.to_buyer_contact
         )
+      end
+
+      private
+
+      # BT-47 as {Model::Identifier}, without a scheme
+      def legal_registration_model
+        Model::Identifier.new(value: legal_registration_id) if legal_registration_id
       end
     end
   end

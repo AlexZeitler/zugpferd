@@ -23,7 +23,7 @@ module Zugpferd
       #   the Schematron of EN 16931, instead of writing it: amounts with more
       #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
       #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
-      #   as a unit code (BR-CL-01 to BR-CL-25, see {CodeLists})
+      #   as a unit code (BR-CL-01 to BR-CL-26, see {CodeLists})
       def initialize(strict: false)
         @strict = strict
       end
@@ -40,7 +40,7 @@ module Zugpferd
       #   no payment instructions (BG-16), if the payment account name (BT-85) or the
       #   payment service provider identifier (BT-86) comes without the account (BT-84), if
       #   the payment card holder name (BT-88) comes without the card number (BT-87), or if
-      #   a seller identifier (BT-29) has the scheme SEPA
+      #   a seller identifier (BT-29) or the payee identifier (BT-60) has the scheme SEPA
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
       #   than two decimals or a code is not in its code list; it holds every
       #   such value
@@ -50,7 +50,7 @@ module Zugpferd
         check_due_date(document)
         check_payment_account(document.payment_instructions, "UBL")
         check_payment_card(document.payment_instructions, "UBL")
-        check_seller_identifiers(document)
+        check_party_identifiers(document)
         @strict_findings = []
 
         builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
@@ -84,13 +84,21 @@ module Zugpferd
           ways_out: ["add payment instructions (BG-16) with a payment means code (BT-81)", "write CII"])
       end
 
-      def check_seller_identifiers(doc)
-        return unless doc.seller&.identifiers&.any? { |identifier| identifier.scheme == CREDITOR_REFERENCE_SCHEME }
+      # A seller identifier (BT-29) or payee identifier (BT-60) with the
+      # scheme SEPA would be read as the creditor identifier (BT-90), which
+      # UBL writes at the same place
+      def check_party_identifiers(doc)
+        identifiers = {"BT-29" => doc.seller&.identifiers || [], "BT-60" => [doc.payee&.identifier].compact}
+        business_term, = identifiers.find do |_term, list|
+          list.any? { |identifier| identifier.scheme == CREDITOR_REFERENCE_SCHEME }
+        end
+        return unless business_term
 
-        raise UnwritableValueError.new("BT-29", syntax: "UBL",
-          limit: "UBL writes a seller identifier with the scheme #{CREDITOR_REFERENCE_SCHEME} where it writes " \
+        party = (business_term == "BT-29") ? "seller" : "payee"
+        raise UnwritableValueError.new(business_term, syntax: "UBL",
+          limit: "UBL writes a #{party} identifier with the scheme #{CREDITOR_REFERENCE_SCHEME} where it writes " \
                  "the bank assigned creditor identifier (BT-90), and a recipient would read it as such",
-          ways_out: ["set the creditor identifier as creditor_reference_id of the payment instructions (BG-16)",
+          ways_out: ["set the creditor identifier as creditor_reference_id of the direct debit (BG-19)",
             "write CII"])
       end
 
@@ -99,34 +107,46 @@ module Zugpferd
         xml["cbc"].ProfileID doc.profile_id if doc.profile_id
         xml["cbc"].ID doc.number
         xml["cbc"].IssueDate format_date(doc.issue_date)
-        xml["cbc"].DueDate format_date(doc.due_date) if doc.due_date && !@credit_note
+        # The XSD puts the VAT point date (BT-7) after the notes in an
+        # Invoice, before the type code in a CreditNote
         if @credit_note
+          build_tax_point_date(xml, doc)
           xml["cbc"].CreditNoteTypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
+          build_notes(xml, doc.notes)
         else
+          xml["cbc"].DueDate format_date(doc.due_date) if doc.due_date
           xml["cbc"].InvoiceTypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
+          build_notes(xml, doc.notes)
+          build_tax_point_date(xml, doc)
         end
-        xml["cbc"].Note doc.note if doc.note
         xml["cbc"].DocumentCurrencyCode format_code(doc.currency_code, "BR-CL-04", "BT-5")
         xml["cbc"].TaxCurrencyCode format_code(doc.tax_currency_code, "BR-CL-05", "BT-6") if doc.tax_currency_code
         xml["cbc"].AccountingCost doc.buyer_accounting_reference if doc.buyer_accounting_reference
         xml["cbc"].BuyerReference doc.buyer_reference if doc.buyer_reference
-        build_invoice_period(xml, doc) if doc.invoicing_period_start_date || doc.invoicing_period_end_date
+        build_invoice_period(xml, doc.delivery&.invoicing_period, doc.tax_point_date_code)
         build_order_reference(xml, doc) if doc.purchase_order_reference || doc.seller_order_reference
         doc.preceding_invoices.each { |pi| build_preceding_invoice(xml, pi) }
-
-        if doc.contract_reference
-          xml["cac"].ContractDocumentReference do
-            xml["cbc"].ID doc.contract_reference
-          end
-        end
+        build_document_reference(xml, "DespatchDocumentReference", doc.despatch_advice_reference)
+        build_document_reference(xml, "ReceiptDocumentReference", doc.receiving_advice_reference)
+        # In an Invoice the tender or lot reference (BT-17) comes before the
+        # contract reference, in a CreditNote after the additional documents
+        build_document_reference(xml, "OriginatorDocumentReference", doc.tender_or_lot_reference) unless @credit_note
+        build_document_reference(xml, "ContractDocumentReference", doc.contract_reference)
 
         doc.additional_documents.each { |ad| build_additional_document(xml, ad) }
+        build_invoiced_object_identifier(xml, doc.invoiced_object_identifier) if doc.invoiced_object_identifier
 
         build_project_reference(xml, doc.project_reference) if doc.project_reference
+        build_document_reference(xml, "OriginatorDocumentReference", doc.tender_or_lot_reference) if @credit_note
 
-        build_supplier(xml, doc.seller, doc.payment_instructions) if doc.seller
+        # The creditor identifier (BT-90) belongs to the party that collects
+        # the direct debit: the payee if there is one, as under factoring
+        creditor_reference_id = doc.payment_instructions&.direct_debit&.creditor_reference_id
+        build_supplier(xml, doc.seller, (creditor_reference_id unless doc.payee)) if doc.seller
         build_customer(xml, doc.buyer) if doc.buyer
-        build_delivery(xml, doc) if doc.delivery_date || doc.deliver_to_address
+        build_payee(xml, doc.payee, creditor_reference_id) if doc.payee
+        build_tax_representative(xml, doc.seller_tax_representative) if doc.seller_tax_representative
+        build_delivery(xml, doc.delivery) if doc.delivery
         build_payment_means(xml, doc.payment_instructions, doc.due_date) if doc.payment_instructions
         build_payment_terms(xml, doc.payment_terms) if doc.payment_terms
         doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac, doc.currency_code) }
@@ -141,16 +161,87 @@ module Zugpferd
         date.respond_to?(:strftime) ? date.strftime("%Y-%m-%d") : date.to_s
       end
 
-      def build_supplier(xml, seller, payment_instructions = nil)
+      # BT-21 as "#AAI#" before the note, see NOTE_SUBJECT_CODE
+      def build_notes(xml, notes)
+        notes.each do |note|
+          subject_code = format_code(note.subject_code, "BR-CL-08", "BT-21")
+          xml["cbc"].Note(subject_code ? "##{subject_code}##{note.content}" : note.content)
+        end
+      end
+
+      def build_tax_point_date(xml, doc)
+        xml["cbc"].TaxPointDate format_date(doc.tax_point_date) if doc.tax_point_date
+      end
+
+      def build_document_reference(xml, element_name, id)
+        return unless id
+
+        xml["cac"].send(element_name) do
+          xml["cbc"].ID id
+        end
+      end
+
+      def build_invoiced_object_identifier(xml, identifier)
+        xml["cac"].AdditionalDocumentReference do
+          build_identifier(xml, "ID", identifier, "BR-CL-07", "BT-18-1")
+          xml["cbc"].DocumentTypeCode INVOICED_OBJECT_IDENTIFIER_TYPE_CODE
+        end
+      end
+
+      def build_supplier(xml, seller, creditor_reference_id)
         xml["cac"].AccountingSupplierParty do
-          build_party(xml, seller, seller.identifiers,
-            creditor_reference_id: payment_instructions&.creditor_reference_id, seller: true)
+          build_party(xml, seller, seller.identifiers, creditor_reference_id: creditor_reference_id, seller: true)
         end
       end
 
       def build_customer(xml, buyer)
         xml["cac"].AccountingCustomerParty do
           build_party(xml, buyer, [buyer.identifier].compact)
+        end
+      end
+
+      # BG-10, with the creditor identifier (BT-90) if the payee collects
+      # the direct debit
+      def build_payee(xml, payee, creditor_reference_id)
+        xml["cac"].PayeeParty do
+          if payee.identifier
+            xml["cac"].PartyIdentification do
+              build_identifier(xml, "ID", payee.identifier, "BR-CL-10", "BT-60-1")
+            end
+          end
+          build_creditor_reference(xml, creditor_reference_id) if creditor_reference_id
+          xml["cac"].PartyName do
+            xml["cbc"].Name payee.name
+          end
+          if payee.legal_registration_id
+            xml["cac"].PartyLegalEntity do
+              build_identifier(xml, "CompanyID", payee.legal_registration_id, "BR-CL-11", "BT-61-1")
+            end
+          end
+        end
+      end
+
+      # BG-11. The UBL syntax rules allow nothing else in it (UBL-CR-296 to UBL-CR-341)
+      def build_tax_representative(xml, representative)
+        xml["cac"].TaxRepresentativeParty do
+          xml["cac"].PartyName do
+            xml["cbc"].Name representative.name
+          end
+          build_postal_address(xml, representative.postal_address, "BT-69") if representative.postal_address
+          if representative.vat_identifier
+            xml["cac"].PartyTaxScheme do
+              xml["cbc"].CompanyID representative.vat_identifier
+              xml["cac"].TaxScheme do
+                xml["cbc"].ID "VAT"
+              end
+            end
+          end
+        end
+      end
+
+      def build_creditor_reference(xml, creditor_reference_id)
+        xml["cac"].PartyIdentification do
+          xml["cbc"].ID(creditor_reference_id, schemeID: CREDITOR_REFERENCE_SCHEME)
         end
       end
 
@@ -165,11 +256,7 @@ module Zugpferd
             end
           end
 
-          if creditor_reference_id
-            xml["cac"].PartyIdentification do
-              xml["cbc"].ID(creditor_reference_id, schemeID: CREDITOR_REFERENCE_SCHEME)
-            end
-          end
+          build_creditor_reference(xml, creditor_reference_id) if creditor_reference_id
 
           if party.trading_name
             xml["cac"].PartyName do
@@ -199,7 +286,9 @@ module Zugpferd
 
           xml["cac"].PartyLegalEntity do
             xml["cbc"].RegistrationName party.name
-            xml["cbc"].CompanyID party.legal_registration_id if party.legal_registration_id
+            if party.legal_registration_id
+              build_identifier(xml, "CompanyID", party.legal_registration_id, "BR-CL-11", seller ? "BT-30-1" : "BT-47-1")
+            end
             xml["cbc"].CompanyLegalForm party.legal_form if seller && party.legal_form
           end
 
@@ -245,10 +334,15 @@ module Zugpferd
         end
       end
 
-      def build_invoice_period(xml, doc)
+      # The invoicing period (BG-14) and the VAT point date code (BT-8),
+      # which UBL writes into cac:InvoicePeriod as well
+      def build_invoice_period(xml, period, tax_point_date_code)
+        return unless period || tax_point_date_code
+
         xml["cac"].InvoicePeriod do
-          xml["cbc"].StartDate format_date(doc.invoicing_period_start_date) if doc.invoicing_period_start_date
-          xml["cbc"].EndDate format_date(doc.invoicing_period_end_date) if doc.invoicing_period_end_date
+          xml["cbc"].StartDate format_date(period.start_date) if period&.start_date
+          xml["cbc"].EndDate format_date(period.end_date) if period&.end_date
+          xml["cbc"].DescriptionCode format_code(tax_point_date_code, "BR-CL-06", "BT-8") if tax_point_date_code
         end
       end
 
@@ -303,51 +397,91 @@ module Zugpferd
         end
       end
 
-      def build_delivery(xml, doc)
+      # BG-13 but the invoicing period (BG-14), which is cac:InvoicePeriod of
+      # the document, see {#build_invoice_period}
+      def build_delivery(xml, delivery)
+        return unless delivery.actual_delivery_date || delivery.location_identifier ||
+          delivery.deliver_to_address || delivery.party_name
+
         xml["cac"].Delivery do
-          xml["cbc"].ActualDeliveryDate format_date(doc.delivery_date) if doc.delivery_date
-          if doc.deliver_to_address
+          xml["cbc"].ActualDeliveryDate format_date(delivery.actual_delivery_date) if delivery.actual_delivery_date
+          if delivery.location_identifier || delivery.deliver_to_address
             xml["cac"].DeliveryLocation do
-              xml["cac"].Address do
-                build_address_fields(xml, doc.deliver_to_address, "BT-80")
+              build_identifier(xml, "ID", delivery.location_identifier, "BR-CL-26", "BT-71-1") if delivery.location_identifier
+              if delivery.deliver_to_address
+                xml["cac"].Address do
+                  build_address_fields(xml, delivery.deliver_to_address, "BT-80")
+                end
+              end
+            end
+          end
+          if delivery.party_name
+            xml["cac"].DeliveryParty do
+              xml["cac"].PartyName do
+                xml["cbc"].Name delivery.party_name
               end
             end
           end
         end
       end
 
-      # A credit note has no cbc:DueDate, BT-9 is written as PaymentDueDate instead.
+      # One cac:PaymentMeans per credit transfer (BG-17), at least one, each
+      # with the payment means code and the remittance information (BT-83),
+      # see PAYMENT_MEANS. The first has what UBL allows once: the payment
+      # means text (BT-82), the due date of a credit note, the card (BG-18)
+      # and the mandate (BG-19)
       def build_payment_means(xml, payment, due_date = nil)
-        xml["cac"].PaymentMeans do
-          xml["cbc"].PaymentMeansCode format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
-          xml["cbc"].PaymentDueDate format_date(due_date) if @credit_note && due_date
-          xml["cbc"].PaymentID payment.payment_id if payment.payment_id
-          if payment.card_account_id
-            xml["cac"].CardAccount do
-              xml["cbc"].PrimaryAccountNumberID payment.card_account_id
-              xml["cbc"].NetworkID(payment.card_network_id || "mapped-from-cii")
-              xml["cbc"].HolderName payment.card_holder_name if payment.card_holder_name
+        credit_transfers = payment.credit_transfers.empty? ? [nil] : payment.credit_transfers
+        credit_transfers.each_with_index do |credit_transfer, index|
+          xml["cac"].PaymentMeans do
+            build_payment_means_content(xml, payment, credit_transfer, (due_date if index.zero?), first: index.zero?)
+          end
+        end
+      end
+
+      # A credit note has no cbc:DueDate, BT-9 is written as PaymentDueDate instead.
+      def build_payment_means_content(xml, payment, credit_transfer, due_date, first:)
+        code = format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
+        # The payment means text (BT-82) is the name of the code
+        attrs = {}
+        attrs[:name] = payment.payment_means_text if first && payment.payment_means_text
+        xml["cbc"].PaymentMeansCode(code, attrs)
+        xml["cbc"].PaymentDueDate format_date(due_date) if @credit_note && due_date
+        xml["cbc"].PaymentID payment.payment_id if payment.payment_id
+        build_card_account(xml, payment.payment_card) if first && payment.payment_card&.account_id
+        build_credit_transfer(xml, credit_transfer) if credit_transfer&.account_id
+        debit = payment.direct_debit
+        build_payment_mandate(xml, debit) if first && (debit&.mandate_reference || debit&.debited_account_id)
+      end
+
+      def build_card_account(xml, card)
+        xml["cac"].CardAccount do
+          xml["cbc"].PrimaryAccountNumberID card.account_id
+          xml["cbc"].NetworkID(card.network_id || "mapped-from-cii")
+          xml["cbc"].HolderName card.holder_name if card.holder_name
+        end
+      end
+
+      def build_credit_transfer(xml, credit_transfer)
+        xml["cac"].PayeeFinancialAccount do
+          xml["cbc"].ID credit_transfer.account_id
+          xml["cbc"].Name credit_transfer.account_name if credit_transfer.account_name
+          if credit_transfer.payment_service_provider_id
+            xml["cac"].FinancialInstitutionBranch do
+              xml["cbc"].ID credit_transfer.payment_service_provider_id
             end
           end
-          if payment.account_id
-            xml["cac"].PayeeFinancialAccount do
-              xml["cbc"].ID payment.account_id
-              xml["cbc"].Name payment.account_name if payment.account_name
-              if payment.payment_service_provider_id
-                xml["cac"].FinancialInstitutionBranch do
-                  xml["cbc"].ID payment.payment_service_provider_id
-                end
-              end
-            end
-          end
-          if payment.mandate_reference || payment.debited_account_id
-            xml["cac"].PaymentMandate do
-              xml["cbc"].ID payment.mandate_reference if payment.mandate_reference
-              if payment.debited_account_id
-                xml["cac"].PayerFinancialAccount do
-                  xml["cbc"].ID payment.debited_account_id
-                end
-              end
+        end
+      end
+
+      # BG-19 but the creditor identifier (BT-90), which is written at the
+      # payee or the seller
+      def build_payment_mandate(xml, debit)
+        xml["cac"].PaymentMandate do
+          xml["cbc"].ID debit.mandate_reference if debit.mandate_reference
+          if debit.debited_account_id
+            xml["cac"].PayerFinancialAccount do
+              xml["cbc"].ID debit.debited_account_id
             end
           end
         end
@@ -456,7 +590,13 @@ module Zugpferd
             unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
           xml["cbc"].LineExtensionAmount(format_amount(line.line_extension_amount, "BT-131"),
             currencyID: currency_code)
+          xml["cbc"].AccountingCost line.buyer_accounting_reference if line.buyer_accounting_reference
           build_line_period(xml, line) if line.period_start_date || line.period_end_date
+          if line.purchase_order_line_reference
+            xml["cac"].OrderLineReference do
+              xml["cbc"].LineID line.purchase_order_line_reference
+            end
+          end
           build_line_object_identifier(xml, line) if line.object_identifier
           line.allowance_charges.each { |ac| build_line_allowance_charge(xml, ac, currency_code) }
           build_item(xml, line.item) if line.item
@@ -497,11 +637,27 @@ module Zugpferd
         xml["cac"].Item do
           xml["cbc"].Description item.description if item.description
           xml["cbc"].Name item.name
+          if item.buyers_identifier
+            xml["cac"].BuyersItemIdentification do
+              xml["cbc"].ID item.buyers_identifier
+            end
+          end
           if item.sellers_identifier
             xml["cac"].SellersItemIdentification do
               xml["cbc"].ID item.sellers_identifier
             end
           end
+          if item.standard_identifier
+            xml["cac"].StandardItemIdentification do
+              build_identifier(xml, "ID", item.standard_identifier, "BR-CL-21", "BT-157-1")
+            end
+          end
+          if item.origin_country_code
+            xml["cac"].OriginCountry do
+              xml["cbc"].IdentificationCode format_code(item.origin_country_code, "BR-CL-15", "BT-159")
+            end
+          end
+          item.classifications.each { |classification| build_classification(xml, classification) }
           if item.tax_category
             xml["cac"].ClassifiedTaxCategory do
               xml["cbc"].ID format_code(item.tax_category, "BR-CL-18", "BT-151")
@@ -511,6 +667,22 @@ module Zugpferd
               end
             end
           end
+          item.item_attributes.each do |attribute|
+            xml["cac"].AdditionalItemProperty do
+              xml["cbc"].Name attribute.name
+              xml["cbc"].Value attribute.value
+            end
+          end
+        end
+      end
+
+      # BT-158 with its scheme (BT-158-1) and scheme version (BT-158-2)
+      def build_classification(xml, classification)
+        attrs = {}
+        attrs[:listID] = format_code(classification.scheme, "BR-CL-13", "BT-158-1") if classification.scheme
+        attrs[:listVersionID] = classification.scheme_version if classification.scheme_version
+        xml["cac"].CommodityClassification do
+          xml["cbc"].ItemClassificationCode(classification.value, attrs)
         end
       end
 
@@ -522,6 +694,19 @@ module Zugpferd
             attrs[:unitCode] = format_code(price.base_quantity_unit_code, "BR-CL-23", "BT-150") if price.base_quantity_unit_code
             xml["cbc"].BaseQuantity(format_decimal(price.base_quantity), attrs)
           end
+          build_price_discount(xml, price, currency_code) if price.discount_amount || price.gross_amount
+        end
+      end
+
+      # The item price discount (BT-147) and the gross price (BT-148), as an
+      # allowance of the price. cbc:Amount is mandatory there, so a gross
+      # price without a discount has one of 0. Prices, not amounts: no
+      # business rule limits their decimals
+      def build_price_discount(xml, price, currency_code)
+        xml["cac"].AllowanceCharge do
+          xml["cbc"].ChargeIndicator "false"
+          xml["cbc"].Amount(format_decimal(price.discount_amount || 0), currencyID: currency_code)
+          xml["cbc"].BaseAmount(format_decimal(price.gross_amount), currencyID: currency_code) if price.gross_amount
         end
       end
     end

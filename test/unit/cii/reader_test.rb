@@ -320,17 +320,17 @@ class CIIReaderTest < Minitest::Test
   end
 
   def test_reads_an_account_that_is_no_iban
-    assert_equal "0123456789", read(with_creditor_account("ProprietaryID" => "0123456789")).payment_instructions.account_id
+    assert_equal "0123456789", read(with_creditor_account("ProprietaryID" => "0123456789")).payment_instructions.credit_transfers.first.account_id
   end
 
   def test_reads_the_iban_of_an_account_with_both_identifiers
     xml = with_creditor_account("IBANID" => "DE89370400440532013000", "ProprietaryID" => "0123456789")
 
-    assert_equal "DE89370400440532013000", read(xml).payment_instructions.account_id
+    assert_equal "DE89370400440532013000", read(xml).payment_instructions.credit_transfers.first.account_id
   end
 
   def test_reads_no_account_without_an_identifier
-    assert_nil read(with_creditor_account({})).payment_instructions.account_id
+    assert_nil read(with_creditor_account({})).payment_instructions.credit_transfers.first.account_id
   end
 
   # Read from the fixtures, not from what the writer wrote
@@ -338,7 +338,7 @@ class CIIReaderTest < Minitest::Test
     self.class::FIXTURES.each do |path|
       payment = new_reader.read(File.read(path)).payment_instructions
 
-      assert_equal "COBADEFFXXX", payment.payment_service_provider_id, File.basename(path)
+      assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id, File.basename(path)
     end
   end
 
@@ -346,7 +346,7 @@ class CIIReaderTest < Minitest::Test
     self.class::FIXTURES.each do |path|
       xml = remove_element(File.read(path), "//ram:PayeeSpecifiedCreditorFinancialInstitution", NAMESPACES)
 
-      assert_nil new_reader.read(xml).payment_instructions.payment_service_provider_id, File.basename(path)
+      assert_nil new_reader.read(xml).payment_instructions.credit_transfers.first.payment_service_provider_id, File.basename(path)
     end
   end
 

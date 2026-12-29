@@ -14,7 +14,7 @@ module Zugpferd
 
       # @return [String] BT-27 Seller name
       # @return [String, nil] BT-28 Seller trading name
-      # @return [String, nil] BT-30 Seller legal registration identifier
+      # @return [Identifier, nil] BT-30 Seller legal registration identifier, with its scheme (BT-30-1)
       # @return [String, nil] BT-31 Seller VAT identifier
       # @return [String, nil] BT-32 Seller tax registration identifier
       # @return [String, nil] BT-33 Seller additional legal information

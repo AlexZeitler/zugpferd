@@ -12,7 +12,7 @@ class CIIWriterTest < Minitest::Test
   # return. A vertical tab and a form feed are line breaks of Word
   def test_cleans_the_characters_that_xml_does_not_allow
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
-      note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+      notes: [InvoiceNote.new(content: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")])
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
     xml = Zugpferd::CII::Writer.new.write(invoice)
     doc = Nokogiri::XML(xml) { |config| config.strict }
@@ -22,7 +22,7 @@ class CIIWriterTest < Minitest::Test
   end
 
   def test_raises_for_a_text_that_is_no_valid_utf8
-    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), note: "M\xFCller")
+    invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), notes: [InvoiceNote.new(content: "M\xFCller")])
 
     error = assert_raises(ArgumentError) { Zugpferd::CII::Writer.new.write(invoice) }
     assert_equal "Cannot write Content: its text is no valid UTF-8", error.message
@@ -54,7 +54,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_note
     invoice = minimal_invoice
-    invoice.note = "Thanks"
+    invoice.notes << InvoiceNote.new(content: "Thanks")
 
     assert_equal "Thanks", text(write(invoice), "//rsm:ExchangedDocument/ram:IncludedNote/ram:Content")
   end
@@ -350,7 +350,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_deliver_to_address_before_delivery_date
     invoice = full_invoice
-    invoice.deliver_to_address = deliver_to_address
+    invoice.delivery.deliver_to_address = deliver_to_address
     delivery = write(invoice).at_xpath("//ram:ApplicableHeaderTradeDelivery", CII_NS)
     address = delivery.at_xpath("ram:ShipToTradeParty/ram:PostalTradeAddress", CII_NS)
 
@@ -364,8 +364,8 @@ class CIIWriterTest < Minitest::Test
 
   def test_deliver_to_address_survives_roundtrip
     invoice = full_invoice
-    invoice.deliver_to_address = deliver_to_address
-    address = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).deliver_to_address
+    invoice.delivery.deliver_to_address = deliver_to_address
+    address = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).delivery.deliver_to_address
 
     assert_equal "Lagerstr. 1", address.street_name
     assert_equal "Wien", address.city_name
@@ -374,13 +374,12 @@ class CIIWriterTest < Minitest::Test
   end
 
   def test_reads_no_deliver_to_address_without_ship_to_party
-    assert_nil Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(full_invoice)).deliver_to_address
+    assert_nil Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(full_invoice)).delivery.deliver_to_address
   end
 
   def test_writes_invoicing_period
     invoice = minimal_invoice
-    invoice.invoicing_period_start_date = Date.new(2024, 6, 1)
-    invoice.invoicing_period_end_date = Date.new(2024, 6, 30)
+    invoice.delivery = Delivery.new(invoicing_period: InvoicingPeriod.new(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30)))
     period = "#{SETTLEMENT}/ram:BillingSpecifiedPeriod"
     doc = write(invoice)
 
@@ -394,7 +393,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_invoicing_period_with_only_start_date
     invoice = minimal_invoice
-    invoice.invoicing_period_start_date = Date.new(2024, 6, 1)
+    invoice.delivery = Delivery.new(invoicing_period: InvoicingPeriod.new(start_date: Date.new(2024, 6, 1)))
     period = write(invoice).at_xpath("#{SETTLEMENT}/ram:BillingSpecifiedPeriod", CII_NS)
 
     assert_equal %w[StartDateTime], period.element_children.map(&:name)
@@ -406,12 +405,11 @@ class CIIWriterTest < Minitest::Test
 
   def test_invoicing_period_survives_roundtrip
     invoice = full_invoice
-    invoice.invoicing_period_start_date = Date.new(2024, 6, 1)
-    invoice.invoicing_period_end_date = Date.new(2024, 6, 30)
+    invoice.delivery.invoicing_period = InvoicingPeriod.new(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30))
     read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice))
 
-    assert_equal Date.new(2024, 6, 1), read.invoicing_period_start_date
-    assert_equal Date.new(2024, 6, 30), read.invoicing_period_end_date
+    assert_equal Date.new(2024, 6, 1), read.delivery.invoicing_period.start_date
+    assert_equal Date.new(2024, 6, 30), read.delivery.invoicing_period.end_date
   end
 
   def test_writes_preceding_invoice_after_monetary_summation
@@ -476,7 +474,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_invoicing_period_between_tax_and_allowances
     invoice = full_invoice
-    invoice.invoicing_period_start_date = Date.new(2024, 6, 1)
+    invoice.delivery.invoicing_period = InvoicingPeriod.new(start_date: Date.new(2024, 6, 1))
     settlement = write(invoice).at_xpath(SETTLEMENT, CII_NS)
 
     assert_equal %w[
@@ -516,7 +514,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_payment_service_provider_identifier_after_the_account
     invoice = full_invoice
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    invoice.payment_instructions.credit_transfers.first.payment_service_provider_id = "COBADEFFXXX"
     means = write(invoice).at_xpath("#{SETTLEMENT}/ram:SpecifiedTradeSettlementPaymentMeans", CII_NS)
 
     assert_equal %w[PayeePartyCreditorFinancialAccount PayeeSpecifiedCreditorFinancialInstitution], child_names(means).last(2)
@@ -525,11 +523,11 @@ class CIIWriterTest < Minitest::Test
 
   def test_payment_service_provider_identifier_survives_roundtrip
     invoice = full_invoice
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    invoice.payment_instructions.credit_transfers.first.payment_service_provider_id = "COBADEFFXXX"
     payment = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
 
-    assert_equal "DE89370400440532013000", payment.account_id
-    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+    assert_equal "DE89370400440532013000", payment.credit_transfers.first.account_id
+    assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id
   end
 
   def test_writes_what_has_the_form_of_an_iban_as_iban
@@ -565,23 +563,23 @@ class CIIWriterTest < Minitest::Test
 
   def test_an_account_that_is_no_iban_survives_roundtrip
     invoice = full_invoice
-    invoice.payment_instructions.account_id = "0123456789"
-    invoice.payment_instructions.account_name = "Seller Clearing"
-    invoice.payment_instructions.payment_service_provider_id = "COBADEFFXXX"
+    invoice.payment_instructions.credit_transfers.first.account_id = "0123456789"
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.payment_service_provider_id = "COBADEFFXXX"
     payment = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
 
-    assert_equal "0123456789", payment.account_id
-    assert_equal "Seller Clearing", payment.account_name
-    assert_equal "COBADEFFXXX", payment.payment_service_provider_id
+    assert_equal "0123456789", payment.credit_transfers.first.account_id
+    assert_equal "Seller Clearing", payment.credit_transfers.first.account_name
+    assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id
   end
 
   def test_payment_account_name_survives_roundtrip
     invoice = full_invoice
-    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
     payment = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).payment_instructions
 
-    assert_equal "DE89370400440532013000", payment.account_id
-    assert_equal "Seller Clearing", payment.account_name
+    assert_equal "DE89370400440532013000", payment.credit_transfers.first.account_id
+    assert_equal "Seller Clearing", payment.credit_transfers.first.account_name
   end
 
   def test_writes_tax_subtotal
@@ -868,8 +866,8 @@ class CIIWriterTest < Minitest::Test
 
   def written_account(account_id)
     invoice = full_invoice
-    invoice.payment_instructions.account_id = account_id
-    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.account_id = account_id
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
     write(invoice).at_xpath("//ram:PayeePartyCreditorFinancialAccount", CII_NS)
   end
 
@@ -934,12 +932,12 @@ class CIIWriterTest < Minitest::Test
   def full_invoice
     invoice = minimal_invoice
     invoice.buyer_reference = "04011000-12345-34"
-    invoice.delivery_date = Date.new(2024, 6, 10)
+    invoice.delivery = Delivery.new(actual_delivery_date: Date.new(2024, 6, 10))
     invoice.due_date = Date.new(2024, 6, 29)
     invoice.seller = Seller.new(
       name: "Seller GmbH", legal_form: "GmbH",
       identifiers: [Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")],
-      legal_registration_id: "HRB 1234", trading_name: "Seller", vat_identifier: "DE123456789",
+      legal_registration_id: Identifier.new(value: "HRB 1234"), trading_name: "Seller", vat_identifier: "DE123456789",
       electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"),
       contact: SellerContact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
       postal_address: SellerAddress.new(
@@ -948,10 +946,11 @@ class CIIWriterTest < Minitest::Test
     )
     invoice.buyer = Buyer.new(name: "Buyer AG")
     invoice.payment_instructions = PaymentInstructions.new(
-      payment_means_code: "58", payment_id: "RE-1", account_id: "DE89370400440532013000",
-      card_account_id: "1234", card_holder_name: "Max Muster",
-      mandate_reference: "MANDATE-1", creditor_reference_id: "DE98ZZZ09999999999",
-      debited_account_id: "DE02100100109307118603"
+      payment_means_code: "58", payment_id: "RE-1",
+      credit_transfers: [CreditTransfer.new(account_id: "DE89370400440532013000")],
+      payment_card: PaymentCard.new(account_id: "1234", holder_name: "Max Muster"),
+      direct_debit: DirectDebit.new(mandate_reference: "MANDATE-1", creditor_reference_id: "DE98ZZZ09999999999",
+        debited_account_id: "DE02100100109307118603")
     )
     invoice.payment_terms = "Zahlbar in 14 Tagen"
     invoice.tax_breakdown = TaxBreakdown.new(tax_amount: "19.00", currency_code: "EUR")

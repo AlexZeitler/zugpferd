@@ -127,7 +127,7 @@ class OutgoingPartiesTest < Minitest::Test
       payment_service_provider_id: "COBADEFFXXX", card_account_id: "123456******1234", card_holder_name: "Max"
     )
 
-    assert_equal "Seller GmbH", payment.to_payment_instructions.account_name
+    assert_equal "Seller GmbH", payment.to_payment_instructions.credit_transfers.first.account_name
   end
 
   # Data classes

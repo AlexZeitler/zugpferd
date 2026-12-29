@@ -9,6 +9,7 @@ require_relative "deliver_to_address"
 require_relative "payment_instructions"
 require_relative "preceding_invoice"
 require_relative "additional_document"
+require_relative "invoice_note"
 
 module Zugpferd
   module Outgoing
@@ -38,19 +39,20 @@ module Zugpferd
       attr_writer :number, :issue_date, :seller, :buyer, :type_code, :currency_code,
         :prepaid_amount, :rounding_amount, :tax_currency_code, :tax_amount_in_tax_currency,
         :invoicing_period, :due_date, :delivery_date, :deliver_to_address,
-        :payment_instructions, :payment_terms, :customization_id, :profile_id, :note,
+        :payment_instructions, :payment_terms, :customization_id, :profile_id,
         :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
         :project_reference, :buyer_accounting_reference
 
       # @param attributes [Hash] attributes of {BillingDocument.new} that are
-      #   no collection; lines, allowances, charges, VAT amounts, preceding
-      #   invoices and supporting documents are added in the block
+      #   no collection; lines, allowances, charges, VAT amounts, notes,
+      #   preceding invoices and supporting documents are added in the block
       def initialize(**attributes)
         @type_code = "380"
         @currency_code = "EUR"
         @lines = []
         @allowance_charges = []
         @vat_amounts = {}
+        @notes = []
         @preceding_invoices = []
         @additional_documents = []
         attributes.each { |name, value| public_send(:"#{name}=", value) }
@@ -159,6 +161,17 @@ module Zugpferd
         @payment_instructions = PaymentInstructions.new(**attributes)
       end
 
+      # Adds an invoice note (BG-1).
+      #
+      # @param content [String] BT-22 the note
+      # @param subject_code [String, nil] BT-21 its subject code, e.g. "AAI"
+      # @return [InvoiceNote]
+      def note(content:, subject_code: nil)
+        note = InvoiceNote.new(content: content, subject_code: subject_code)
+        @notes << note
+        note
+      end
+
       # Adds a preceding invoice reference (BG-3).
       #
       # @param attributes [Hash] attributes of {PrecedingInvoice.new}
@@ -192,7 +205,7 @@ module Zugpferd
           deliver_to_address: @deliver_to_address, payment_instructions: @payment_instructions,
           payment_terms: @payment_terms, preceding_invoices: @preceding_invoices,
           additional_documents: @additional_documents,
-          customization_id: @customization_id, profile_id: @profile_id, note: @note,
+          customization_id: @customization_id, profile_id: @profile_id, notes: @notes,
           buyer_reference: @buyer_reference, purchase_order_reference: @purchase_order_reference,
           seller_order_reference: @seller_order_reference, contract_reference: @contract_reference,
           project_reference: @project_reference, buyer_accounting_reference: @buyer_accounting_reference

@@ -9,6 +9,7 @@ require_relative "deliver_to_address"
 require_relative "payment_instructions"
 require_relative "preceding_invoice"
 require_relative "additional_document"
+require_relative "invoice_note"
 require_relative "checked_copy"
 require_relative "type_check"
 
@@ -18,7 +19,7 @@ module Zugpferd
       :number, :issue_date, :seller, :buyer, :lines, :type_code, :currency_code, :allowance_charges,
       :prepaid_amount, :rounding_amount, :vat_amounts, :tax_currency_code, :tax_amount_in_tax_currency,
       :invoicing_period, :due_date, :delivery_date, :deliver_to_address, :payment_instructions, :payment_terms,
-      :preceding_invoices, :additional_documents, :customization_id, :profile_id, :note,
+      :preceding_invoices, :additional_documents, :customization_id, :profile_id, :notes,
       :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
       :project_reference, :buyer_accounting_reference
     )
@@ -115,8 +116,8 @@ module Zugpferd
     #   @return [String, nil] BT-24 specification identifier
     # @!attribute [r] profile_id
     #   @return [String, nil] BT-23 business process type
-    # @!attribute [r] note
-    #   @return [String, nil] BT-22 invoice note
+    # @!attribute [r] notes
+    #   @return [Array<InvoiceNote>] BG-1 invoice notes, frozen
     # @!attribute [r] buyer_reference
     #   @return [String, nil] BT-10 buyer reference
     # @!attribute [r] purchase_order_reference
@@ -180,7 +181,7 @@ module Zugpferd
         tax_currency_code: nil, tax_amount_in_tax_currency: nil, invoicing_period: nil,
         due_date: nil, delivery_date: nil, deliver_to_address: nil, payment_instructions: nil,
         payment_terms: nil, preceding_invoices: [], additional_documents: [],
-        customization_id: nil, profile_id: nil, note: nil, buyer_reference: nil,
+        customization_id: nil, profile_id: nil, notes: [], buyer_reference: nil,
         purchase_order_reference: nil, seller_order_reference: nil, contract_reference: nil,
         project_reference: nil, buyer_accounting_reference: nil)
         lines = TypeCheck.check_all(:lines, lines, Line)
@@ -205,7 +206,8 @@ module Zugpferd
           payment_terms: payment_terms,
           preceding_invoices: TypeCheck.check_all(:preceding_invoices, preceding_invoices, PrecedingInvoice),
           additional_documents: TypeCheck.check_all(:additional_documents, additional_documents, AdditionalDocument),
-          customization_id: customization_id, profile_id: profile_id, note: note, buyer_reference: buyer_reference,
+          customization_id: customization_id, profile_id: profile_id,
+          notes: TypeCheck.check_all(:notes, notes, InvoiceNote), buyer_reference: buyer_reference,
           purchase_order_reference: purchase_order_reference, seller_order_reference: seller_order_reference,
           contract_reference: contract_reference, project_reference: project_reference,
           buyer_accounting_reference: buyer_accounting_reference
@@ -277,11 +279,9 @@ module Zugpferd
       def to_billing_document
         Model::DocumentTypes.class_for(type_code).new(
           number: number, issue_date: issue_date, type_code: type_code, currency_code: currency_code,
-          tax_currency_code: tax_currency_code, due_date: due_date, delivery_date: delivery_date,
-          deliver_to_address: deliver_to_address&.to_deliver_to_address,
-          invoicing_period_start_date: invoicing_period&.start_date,
-          invoicing_period_end_date: invoicing_period&.end_date,
-          customization_id: customization_id, profile_id: profile_id, note: note,
+          tax_currency_code: tax_currency_code, due_date: due_date, delivery: delivery_model,
+          customization_id: customization_id, profile_id: profile_id,
+          notes: notes.map(&:to_invoice_note),
           buyer_reference: buyer_reference, purchase_order_reference: purchase_order_reference,
           seller_order_reference: seller_order_reference, contract_reference: contract_reference,
           project_reference: project_reference, buyer_accounting_reference: buyer_accounting_reference,
@@ -297,6 +297,19 @@ module Zugpferd
       end
 
       private
+
+      # The delivery information (BG-13) of the model, with the invoicing
+      # period (BG-14) and the deliver to address (BG-15); nil without any
+      def delivery_model
+        return nil unless delivery_date || invoicing_period || deliver_to_address
+
+        Model::Delivery.new(
+          actual_delivery_date: delivery_date,
+          invoicing_period: invoicing_period &&
+            Model::InvoicingPeriod.new(start_date: invoicing_period.start_date, end_date: invoicing_period.end_date),
+          deliver_to_address: deliver_to_address&.to_deliver_to_address
+        )
+      end
 
       def coerce_vat_amounts(vat_amounts)
         unless vat_amounts.is_a?(Hash)

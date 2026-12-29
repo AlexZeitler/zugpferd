@@ -50,7 +50,7 @@ Serializes a billing document to a CII CrossIndustryInvoice XML string.
 **Returns:** `String` — UTF-8 encoded XML
 
 **Raises:**
-- `Zugpferd::UnwritableValueError` if there is more than one preceding invoice (BG-3), or if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
+- `Zugpferd::UnwritableValueError` if there is more than one preceding invoice (BG-3), if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), if the value added tax point date (BT-7) or its code (BT-8) comes without a VAT breakdown entry (BG-23), or if an item price discount (BT-147) comes without the gross price (BT-148), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
 - `Zugpferd::StrictError` with `strict: true`, if an amount has more than two decimals or a code is not in its code list; it holds every such value, see [Strict Mode](/guide/writing#strict-mode)
 
 ## CII Namespaces
