@@ -21,10 +21,10 @@ module Zugpferd
       # @return [String, nil] BT-90 Bank assigned creditor identifier
       # @return [String, nil] BT-91 Debited account identifier
       attr_accessor :payment_means_code, :payment_id, :account_id, :account_name,
-                    :payment_service_provider_id,
-                    :card_account_id, :card_holder_name, :card_network_id,
-                    :mandate_reference, :creditor_reference_id,
-                    :debited_account_id
+        :payment_service_provider_id,
+        :card_account_id, :card_holder_name, :card_network_id,
+        :mandate_reference, :creditor_reference_id,
+        :debited_account_id
 
       # @param payment_means_code [String] BT-81 Payment means type code
       # @param rest [Hash] additional attributes set via accessors

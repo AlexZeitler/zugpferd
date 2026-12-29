@@ -28,7 +28,7 @@ module Zugpferd
               Type: :EmbeddedFile,
               Subtype: :"text/xml",
               Filter: :FlateDecode,
-              Params: { ModDate: pdf_date, Size: @xml.bytesize, CheckSum: Digest::MD5.digest(@xml) },
+              Params: {ModDate: pdf_date, Size: @xml.bytesize, CheckSum: Digest::MD5.digest(@xml)}
             },
             Zlib::Deflate.deflate(@xml)
           )
@@ -38,7 +38,7 @@ module Zugpferd
             UF: utf16(@profile.file_name),
             Desc: DESCRIPTION,
             AFRelationship: @profile.af_relationship,
-            EF: { F: file, UF: file }
+            EF: {F: file, UF: file}
           )
         end
 

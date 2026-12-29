@@ -51,15 +51,15 @@ module Zugpferd
       # @return [String, nil] BT-14 Sales order reference
       # @return [String, nil] BT-19 Buyer accounting reference
       attr_accessor :number, :type_code,
-                    :currency_code, :tax_currency_code, :deliver_to_address,
-                    :buyer_reference, :purchase_order_reference,
-                    :customization_id, :profile_id, :note, :payment_terms, :seller, :buyer,
-                    :tax_breakdown, :monetary_totals, :payment_instructions,
-                    :contract_reference, :seller_order_reference, :project_reference,
-                    :buyer_accounting_reference
+        :currency_code, :tax_currency_code, :deliver_to_address,
+        :buyer_reference, :purchase_order_reference,
+        :customization_id, :profile_id, :note, :payment_terms, :seller, :buyer,
+        :tax_breakdown, :monetary_totals, :payment_instructions,
+        :contract_reference, :seller_order_reference, :project_reference,
+        :buyer_accounting_reference
       attr_reader :issue_date, :due_date, :delivery_date,
-                  :invoicing_period_start_date, :invoicing_period_end_date,
-                  :line_items, :allowance_charges, :preceding_invoices, :additional_documents
+        :invoicing_period_start_date, :invoicing_period_end_date,
+        :line_items, :allowance_charges, :preceding_invoices, :additional_documents
 
       # @param number [String] BT-1 Invoice number
       # @param issue_date [Date, Time, DateTime, String] BT-2 Issue date
@@ -67,7 +67,7 @@ module Zugpferd
       # @param currency_code [String] BT-5 Document currency code
       # @param rest [Hash] additional attributes set via accessors
       def initialize(number:, issue_date:, type_code: self.class::TYPE_CODE,
-                     currency_code: "EUR", **rest)
+        currency_code: "EUR", **rest)
         @number = number
         self.issue_date = issue_date
         @type_code = type_code

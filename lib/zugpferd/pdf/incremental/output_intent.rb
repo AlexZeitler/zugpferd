@@ -25,7 +25,7 @@ module Zugpferd
         # @return [PDF::Reader::Reference] the output intent
         def add_srgb_to(update)
           profile_data = File.binread(BaseEmbedder::SRGB_PROFILE_PATH)
-          profile = update.add_stream({ N: 3, Filter: :FlateDecode }, Zlib::Deflate.deflate(profile_data))
+          profile = update.add_stream({N: 3, Filter: :FlateDecode}, Zlib::Deflate.deflate(profile_data))
           update.add(
             Type: :OutputIntent,
             S: :GTS_PDFA1,

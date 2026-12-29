@@ -129,7 +129,7 @@ class PdfInMemoryVeraPdfValidationTest < Minitest::Test
 
       assert result.compliant,
         "PDF/A-3b validation failed:\n" +
-        result.failures.map { |f| "  #{f[:description]}" }.join("\n")
+          result.failures.map { |f| "  #{f[:description]}" }.join("\n")
     end
   end
 end

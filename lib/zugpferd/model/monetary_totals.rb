@@ -16,9 +16,9 @@ module Zugpferd
       # @return [BigDecimal, nil] BT-107 Sum of allowances on document level
       # @return [BigDecimal, nil] BT-108 Sum of charges on document level
       attr_reader :line_extension_amount, :tax_exclusive_amount,
-                  :tax_inclusive_amount, :payable_amount,
-                  :prepaid_amount, :payable_rounding_amount,
-                  :allowance_total_amount, :charge_total_amount
+        :tax_inclusive_amount, :payable_amount,
+        :prepaid_amount, :payable_rounding_amount,
+        :allowance_total_amount, :charge_total_amount
 
       # @param line_extension_amount [String, BigDecimal] BT-106
       # @param tax_exclusive_amount [String, BigDecimal] BT-109
@@ -26,7 +26,7 @@ module Zugpferd
       # @param payable_amount [String, BigDecimal] BT-115
       # @param rest [Hash] additional attributes set via accessors
       def initialize(line_extension_amount:, tax_exclusive_amount:,
-                     tax_inclusive_amount:, payable_amount:, **rest)
+        tax_inclusive_amount:, payable_amount:, **rest)
         self.line_extension_amount = line_extension_amount
         self.tax_exclusive_amount = tax_exclusive_amount
         self.tax_inclusive_amount = tax_inclusive_amount

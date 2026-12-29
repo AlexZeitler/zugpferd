@@ -34,7 +34,10 @@ class ZugferdPsLookupTest < Minitest::Test
 
   def test_looks_up_once_per_process
     lookups = 0
-    BaseEmbedder.stub(:ghostscripts_zugferd_ps, -> { lookups += 1; "/usr/share/ghostscript/lib/zugferd.ps" }) do
+    BaseEmbedder.stub(:ghostscripts_zugferd_ps, -> {
+      lookups += 1
+      "/usr/share/ghostscript/lib/zugferd.ps"
+    }) do
       2.times { Zugpferd::PDF::Embedder.new.send(:zugferd_ps_path) }
       Zugpferd::PDF::InMemoryEmbedder.new.send(:zugferd_ps_path)
     end
@@ -45,7 +48,10 @@ class ZugferdPsLookupTest < Minitest::Test
   # As on Debian and Ubuntu: that Ghostscript has none is remembered too.
   def test_remembers_that_ghostscript_has_none
     lookups = 0
-    BaseEmbedder.stub(:ghostscripts_zugferd_ps, -> { lookups += 1; nil }) do
+    BaseEmbedder.stub(:ghostscripts_zugferd_ps, -> {
+      lookups += 1
+      nil
+    }) do
       2.times { assert_nil Zugpferd::PDF::Embedder.new.send(:zugferd_ps_path) }
     end
 

@@ -152,7 +152,7 @@ module Zugpferd
           profile.file_name, filespec)
         # Stored unfiltered, as zugferd.ps and most producers do, so tools
         # that look for the XMP packet in the raw file find it.
-        metadata = update.add_stream({ Type: :Metadata, Subtype: :XML }, xmp.with_invoice(profile).b)
+        metadata = update.add_stream({Type: :Metadata, Subtype: :XML}, xmp.with_invoice(profile).b)
         new_catalog = catalog.merge(Names: names, AF: source.array(catalog[:AF]) + [filespec], Metadata: metadata)
         if declared_by_caller && source.array(catalog[:OutputIntents]).empty?
           new_catalog[:OutputIntents] = [Incremental::OutputIntent.add_srgb_to(update)]

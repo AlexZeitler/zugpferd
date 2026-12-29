@@ -50,17 +50,17 @@ module Zugpferd
         check_seller_identifiers(document)
         @strict_findings = []
 
-        builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
+        builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
           if @credit_note
-            xml.CreditNote(xmlns: CN_NS["cn"],
-                           "xmlns:cac" => CN_NS["cac"],
-                           "xmlns:cbc" => CN_NS["cbc"]) do
+            xml.CreditNote(:xmlns => CN_NS["cn"],
+              "xmlns:cac" => CN_NS["cac"],
+              "xmlns:cbc" => CN_NS["cbc"]) do
               build_document(xml, document)
             end
           else
-            xml.Invoice(xmlns: NS["ubl"],
-                        "xmlns:cac" => NS["cac"],
-                        "xmlns:cbc" => NS["cbc"]) do
+            xml.Invoice(:xmlns => NS["ubl"],
+              "xmlns:cac" => NS["cac"],
+              "xmlns:cbc" => NS["cbc"]) do
               build_document(xml, document)
             end
           end
@@ -88,7 +88,7 @@ module Zugpferd
           limit: "UBL writes a seller identifier with the scheme #{CREDITOR_REFERENCE_SCHEME} where it writes " \
                  "the bank assigned creditor identifier (BT-90), and a recipient would read it as such",
           ways_out: ["set the creditor identifier as creditor_reference_id of the payment instructions (BG-16)",
-                     "write CII"])
+            "write CII"])
       end
 
       def build_document(xml, doc)
@@ -361,13 +361,13 @@ module Zugpferd
       def build_tax_total(xml, breakdown, currency_code)
         xml["cac"].TaxTotal do
           xml["cbc"].TaxAmount(format_amount(breakdown.tax_amount, "BT-110"),
-                               currencyID: format_currency(breakdown.currency_code, currency_code, "BT-110"))
+            currencyID: format_currency(breakdown.currency_code, currency_code, "BT-110"))
           breakdown.subtotals.each do |sub|
             xml["cac"].TaxSubtotal do
               xml["cbc"].TaxableAmount(format_amount(sub.taxable_amount, "BT-116"),
-                                       currencyID: format_currency(sub.currency_code, currency_code, "BT-116"))
+                currencyID: format_currency(sub.currency_code, currency_code, "BT-116"))
               xml["cbc"].TaxAmount(format_amount(sub.tax_amount, "BT-117"),
-                                   currencyID: sub.currency_code || currency_code)
+                currencyID: sub.currency_code || currency_code)
               xml["cac"].TaxCategory do
                 xml["cbc"].ID format_code(sub.category_code, "BR-CL-17", "BT-118")
                 xml["cbc"].Percent format_decimal(sub.percent) if sub.percent
@@ -386,36 +386,36 @@ module Zugpferd
       def build_tax_currency_total(xml, doc)
         xml["cac"].TaxTotal do
           xml["cbc"].TaxAmount(format_amount(doc.tax_breakdown.tax_amount_in_tax_currency, "BT-111"),
-                               currencyID: doc.tax_currency_code)
+            currencyID: doc.tax_currency_code)
         end
       end
 
       def build_monetary_total(xml, totals, currency_code)
         xml["cac"].LegalMonetaryTotal do
           xml["cbc"].LineExtensionAmount(format_amount(totals.line_extension_amount, "BT-106"),
-                                         currencyID: currency_code)
+            currencyID: currency_code)
           xml["cbc"].TaxExclusiveAmount(format_amount(totals.tax_exclusive_amount, "BT-109"),
-                                        currencyID: currency_code)
+            currencyID: currency_code)
           xml["cbc"].TaxInclusiveAmount(format_amount(totals.tax_inclusive_amount, "BT-112"),
-                                        currencyID: currency_code)
+            currencyID: currency_code)
           if totals.allowance_total_amount
             xml["cbc"].AllowanceTotalAmount(format_amount(totals.allowance_total_amount, "BT-107"),
-                                            currencyID: currency_code)
+              currencyID: currency_code)
           end
           if totals.charge_total_amount
             xml["cbc"].ChargeTotalAmount(format_amount(totals.charge_total_amount, "BT-108"),
-                                          currencyID: currency_code)
+              currencyID: currency_code)
           end
           if totals.prepaid_amount
             xml["cbc"].PrepaidAmount(format_amount(totals.prepaid_amount, "BT-113"),
-                                     currencyID: currency_code)
+              currencyID: currency_code)
           end
           if totals.payable_rounding_amount
             xml["cbc"].PayableRoundingAmount(format_amount(totals.payable_rounding_amount, "BT-114"),
-                                              currencyID: currency_code)
+              currencyID: currency_code)
           end
           xml["cbc"].PayableAmount(format_amount(totals.payable_amount, "BT-115"),
-                                   currencyID: currency_code)
+            currencyID: currency_code)
         end
       end
 
@@ -450,9 +450,9 @@ module Zugpferd
           xml["cbc"].ID line.id
           xml["cbc"].Note line.note if line.note
           xml["cbc"].send(quantity_method, format_decimal(line.invoiced_quantity),
-                          unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
+            unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
           xml["cbc"].LineExtensionAmount(format_amount(line.line_extension_amount, "BT-131"),
-                                         currencyID: currency_code)
+            currencyID: currency_code)
           build_line_period(xml, line) if line.period_start_date || line.period_end_date
           build_line_object_identifier(xml, line) if line.object_identifier
           line.allowance_charges.each { |ac| build_line_allowance_charge(xml, ac, currency_code) }

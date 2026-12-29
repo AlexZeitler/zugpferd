@@ -16,7 +16,7 @@ module Zugpferd
       # @return [String, nil] BT-120 VAT exemption reason text
       # @return [String, nil] BT-121 VAT exemption reason code
       attr_accessor :category_code, :currency_code,
-                    :exemption_reason, :exemption_reason_code
+        :exemption_reason, :exemption_reason_code
       attr_reader :taxable_amount, :tax_amount, :percent
 
       # @param taxable_amount [String, BigDecimal] BT-116

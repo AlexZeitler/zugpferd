@@ -6,7 +6,7 @@ class ModelDecimalsTest < Minitest::Test
   def test_converts_what_the_constructor_gets
     line = LineItem.new(id: "1", invoiced_quantity: 2, unit_code: "C62", line_extension_amount: "10.50")
 
-    assert_equal BigDecimal("2"), line.invoiced_quantity
+    assert_equal BigDecimal(2), line.invoiced_quantity
     assert_equal BigDecimal("10.5"), line.line_extension_amount
     assert_instance_of BigDecimal, line.invoiced_quantity
   end
@@ -22,7 +22,7 @@ class ModelDecimalsTest < Minitest::Test
 
   # A Float is exact to 15 digits, the rest is noise
   def test_takes_a_float_without_its_noise
-    { 0.1 + 0.2 => "0.3", 1.1 * 3 => "3.3", 19.99 => "19.99", 1.0e-05 => "0.00001", 8.10125 => "8.10125" }.each do |float, decimal|
+    {0.1 + 0.2 => "0.3", 1.1 * 3 => "3.3", 19.99 => "19.99", 1.0e-05 => "0.00001", 8.10125 => "8.10125"}.each do |float, decimal|
       assert_equal BigDecimal(decimal), Price.new(amount: float).amount
     end
   end
@@ -34,7 +34,7 @@ class ModelDecimalsTest < Minitest::Test
 
   # As the readers read the text of an element
   def test_reads_a_string_as_a_plain_decimal
-    { " 1.5\n" => "1.5", "+1.5" => "1.5", "-.5" => "-0.5", "1." => "1", "007" => "7" }.each do |text, decimal|
+    {" 1.5\n" => "1.5", "+1.5" => "1.5", "-.5" => "-0.5", "1." => "1", "007" => "7"}.each do |text, decimal|
       assert_equal BigDecimal(decimal), Price.new(amount: text).amount, text.inspect
     end
   end
@@ -102,7 +102,7 @@ class ModelDecimalsTest < Minitest::Test
     TaxBreakdown => %i[tax_amount tax_amount_in_tax_currency],
     TaxSubtotal => %i[taxable_amount tax_amount percent],
     AllowanceCharge => %i[amount base_amount multiplier_factor tax_percent],
-    LineAllowanceCharge => %i[amount base_amount multiplier_factor],
+    LineAllowanceCharge => %i[amount base_amount multiplier_factor]
   }.freeze
 
   # Mandatory in the constructor of its model
@@ -114,7 +114,7 @@ class ModelDecimalsTest < Minitest::Test
     TaxBreakdown => %i[tax_amount],
     TaxSubtotal => %i[taxable_amount tax_amount],
     AllowanceCharge => %i[amount],
-    LineAllowanceCharge => %i[amount],
+    LineAllowanceCharge => %i[amount]
   }.freeze
 
   def test_every_decimal_of_the_models_is_converted
@@ -166,15 +166,15 @@ class ModelDecimalsTest < Minitest::Test
   # writers wrote 0.30000000000000004 as amount due
   def test_writers_write_a_float_assigned_through_a_writer_without_its_noise
     totals = MonetaryTotals.new(line_extension_amount: "100", tax_exclusive_amount: "100",
-                                tax_inclusive_amount: "119", payable_amount: "119")
+      tax_inclusive_amount: "119", payable_amount: "119")
     totals.payable_amount = 0.1 + 0.2
     totals.prepaid_amount = 1.0e-05
     assert_instance_of BigDecimal, totals.payable_amount
     assert_instance_of BigDecimal, totals.prepaid_amount
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), currency_code: "EUR", monetary_totals: totals)
 
-    { Zugpferd::UBL::Writer => %w[PayableAmount PrepaidAmount],
-      Zugpferd::CII::Writer => %w[DuePayableAmount TotalPrepaidAmount] }.each do |writer, (payable, prepaid)|
+    {Zugpferd::UBL::Writer => %w[PayableAmount PrepaidAmount],
+     Zugpferd::CII::Writer => %w[DuePayableAmount TotalPrepaidAmount]}.each do |writer, (payable, prepaid)|
       doc = Nokogiri::XML(writer.new.write(invoice))
 
       assert_equal "0.3", doc.at_xpath("//*[local-name() = '#{payable}']").text, writer.name
@@ -193,7 +193,7 @@ class ModelDecimalsTest < Minitest::Test
       TaxBreakdown.new(tax_amount: 1, currency_code: "EUR"),
       TaxSubtotal.new(taxable_amount: 1, tax_amount: 1, category_code: "S", currency_code: "EUR"),
       AllowanceCharge.new(charge_indicator: true, amount: 1),
-      LineAllowanceCharge.new(charge_indicator: true, amount: 1),
+      LineAllowanceCharge.new(charge_indicator: true, amount: 1)
     ]
   end
 end

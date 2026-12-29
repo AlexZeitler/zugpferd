@@ -7,7 +7,7 @@ class PaymentTermsTest < Minitest::Test
 
   def test_ubl_invoice_with_payment_terms_only_is_valid
     assert_valid Zugpferd::UBL::Writer.new.write(invoice_with_payment_terms_only),
-                 schema_key: :ubl_invoice, rule_set: :cen_ubl
+      schema_key: :ubl_invoice, rule_set: :cen_ubl
   end
 
   # Without payment instructions, a UBL credit note has no place for the due
@@ -22,7 +22,7 @@ class PaymentTermsTest < Minitest::Test
 
   def test_cii_invoice_with_payment_terms_only_is_valid
     assert_valid Zugpferd::CII::Writer.new.write(invoice_with_payment_terms_only),
-                 schema_key: :cii, rule_set: :cen_cii
+      schema_key: :cii, rule_set: :cen_cii
   end
 
   private

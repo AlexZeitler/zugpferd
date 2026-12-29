@@ -11,7 +11,6 @@ class PdfEmbeddingTest < Minitest::Test
   include SampleInvoice
   include RequiredTools
 
-
   def setup
     require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
@@ -103,7 +102,7 @@ class PdfEmbeddingTest < Minitest::Test
         [cii, "2p1", "XRECHNUNG", "xrechnung.xml"],
         [cii, "2p0", "EN 16931", "zugferd-invoice.xml"],
         [cii, "1p0", "BASIC", "ZUGFeRD-invoice.xml"],
-        [cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml"],
+        [cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml"]
       ].each do |xml, version, level, filename|
         output_pdf = File.join(dir, "roundtrip_#{version}_#{level.tr(" ", "_")}.pdf")
         Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
@@ -123,7 +122,7 @@ class PdfEmbeddingTest < Minitest::Test
     {
       Time.new(2024, 6, 15, 12, 30, 45, "+02:00") => "D:20240615123045+02'00'",
       Time.new(2024, 1, 5, 8, 7, 9, "-03:30") => "D:20240105080709-03'30'",
-      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'",
+      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'"
     }.each do |xml_modified_at, mod_date|
       assert_equal mod_date, embedded_file_mod_date(xml_modified_at: xml_modified_at)
     end
@@ -211,7 +210,6 @@ class PdfVeraPdfValidationTest < Minitest::Test
   include SampleInvoice
   include RequiredTools
 
-
   def setup
     require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
@@ -227,7 +225,7 @@ class PdfVeraPdfValidationTest < Minitest::Test
 
       assert result.compliant,
         "PDF/A-3b validation failed:\n" +
-        result.failures.map { |f| "  #{f[:description]}" }.join("\n")
+          result.failures.map { |f| "  #{f[:description]}" }.join("\n")
     end
   end
 
@@ -275,7 +273,6 @@ class PdfMustangValidationTest < Minitest::Test
   include ValidatorHelper
   include SampleInvoice
   include RequiredTools
-
 
   def setup
     require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"

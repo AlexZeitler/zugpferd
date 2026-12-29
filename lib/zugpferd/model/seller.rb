@@ -22,8 +22,8 @@ module Zugpferd
       # @return [SellerAddress, nil] BG-5 Seller postal address
       # @return [SellerContact, nil] BG-6 Seller contact
       attr_accessor :name, :trading_name, :legal_registration_id, :vat_identifier,
-                    :tax_registration_identifier, :legal_form, :electronic_address,
-                    :postal_address, :contact
+        :tax_registration_identifier, :legal_form, :electronic_address,
+        :postal_address, :contact
       # @return [Array<Identifier>] BT-29 Seller identifiers, each with its scheme (BT-29-1)
       attr_reader :identifiers
 

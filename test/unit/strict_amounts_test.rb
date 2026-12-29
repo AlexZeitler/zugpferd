@@ -38,7 +38,7 @@ class StrictAmountsTest < Minitest::Test
     invoice = invoice_with(line_extension_amount: "10.005")
     11.times do |index|
       invoice.line_items << LineItem.new(id: (index + 2).to_s, invoiced_quantity: 1, unit_code: "C62",
-                                         line_extension_amount: "10.005")
+        line_extension_amount: "10.005")
     end
 
     WRITERS.each do |writer|
@@ -59,7 +59,7 @@ class StrictAmountsTest < Minitest::Test
 
     assert_equal findings.map(&:message).join("; "), error.message
     assert_equal "#{error.message} ... (and 1 more, see #findings)",
-                 Zugpferd::StrictError.new(findings + [findings.first]).message
+      Zugpferd::StrictError.new(findings + [findings.first]).message
   end
 
   def test_a_writer_starts_without_findings_for_each_document
@@ -91,7 +91,7 @@ class StrictAmountsTest < Minitest::Test
       "BT-136" => ->(i) { i.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: false, amount: "1.005") },
       "BT-137" => ->(i) { i.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: false, amount: 1, base_amount: 10.005) },
       "BT-141" => ->(i) { i.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: true, amount: "1.005") },
-      "BT-142" => ->(i) { i.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: true, amount: 1, base_amount: 10.005) },
+      "BT-142" => ->(i) { i.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: true, amount: 1, base_amount: 10.005) }
     }.each do |business_term, change|
       WRITERS.each do |writer|
         invoice = invoice_with
@@ -134,7 +134,7 @@ class StrictAmountsTest < Minitest::Test
     TaxBreakdown => %i[tax_amount tax_amount_in_tax_currency],
     TaxSubtotal => %i[taxable_amount tax_amount],
     AllowanceCharge => %i[amount base_amount],
-    LineAllowanceCharge => %i[amount base_amount],
+    LineAllowanceCharge => %i[amount base_amount]
   }.freeze
 
   def test_checks_every_amount_of_the_models
@@ -143,8 +143,8 @@ class StrictAmountsTest < Minitest::Test
     invoice.allowance_charges << AllowanceCharge.new(charge_indicator: false, amount: 1)
     invoice.line_items.first.allowance_charges << LineAllowanceCharge.new(charge_indicator: false, amount: 1)
     amounts = [invoice.line_items.first, invoice.monetary_totals, invoice.tax_breakdown,
-               invoice.tax_breakdown.subtotals.first, invoice.allowance_charges.first,
-               invoice.line_items.first.allowance_charges.first].flat_map do |model|
+      invoice.tax_breakdown.subtotals.first, invoice.allowance_charges.first,
+      invoice.line_items.first.allowance_charges.first].flat_map do |model|
       AMOUNTS.fetch(model.class).map { |attribute| [model, attribute] }
     end
 
@@ -185,12 +185,12 @@ class StrictAmountsTest < Minitest::Test
   def invoice_with(line_extension_amount: 10)
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62",
-                                       line_extension_amount: line_extension_amount)
+      line_extension_amount: line_extension_amount)
     invoice.tax_breakdown = TaxBreakdown.new(tax_amount: "1.9", currency_code: "EUR")
     invoice.tax_breakdown.subtotals << TaxSubtotal.new(taxable_amount: 10, tax_amount: "1.9", category_code: "S",
-                                                       currency_code: "EUR", percent: 19)
+      currency_code: "EUR", percent: 19)
     invoice.monetary_totals = MonetaryTotals.new(line_extension_amount: 10, tax_exclusive_amount: 10,
-                                                 tax_inclusive_amount: "11.9", payable_amount: "11.9")
+      tax_inclusive_amount: "11.9", payable_amount: "11.9")
     invoice
   end
 end

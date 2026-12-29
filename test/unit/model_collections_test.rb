@@ -12,7 +12,7 @@ class ModelCollectionsTest < Minitest::Test
     Invoice => %i[line_items allowance_charges preceding_invoices additional_documents],
     TaxBreakdown => %i[subtotals],
     LineItem => %i[allowance_charges],
-    Seller => %i[identifiers],
+    Seller => %i[identifiers]
   }.freeze
 
   def test_every_collection_starts_empty
@@ -52,7 +52,7 @@ class ModelCollectionsTest < Minitest::Test
   # Model#to_h expect an Array
   def test_every_collection_raises_for_anything_else_and_keeps_its_value
     line = LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1)
-    others = [line, Set[line], { "1" => line }, [line].each, "lines", 1]
+    others = [line, Set[line], {"1" => line}, [line].each, "lines", 1]
 
     models.each do |model|
       COLLECTIONS.fetch(model.class).each do |attribute|
@@ -121,7 +121,7 @@ class ModelCollectionsTest < Minitest::Test
       Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15)),
       TaxBreakdown.new(tax_amount: 1, currency_code: "EUR"),
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
-      Seller.new(name: "Seller GmbH"),
+      Seller.new(name: "Seller GmbH")
     ]
   end
 end

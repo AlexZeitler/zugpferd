@@ -30,13 +30,13 @@ class IncrementalSerializerTest < Minitest::Test
   end
 
   def test_writes_references_dictionaries_and_arrays
-    dictionary = { Type: :Catalog, Pages: PDF::Reader::Reference.new(3, 0), Kids: [1, true, nil] }
+    dictionary = {Type: :Catalog, Pages: PDF::Reader::Reference.new(3, 0), Kids: [1, true, nil]}
 
     assert_equal "<</Type /Catalog /Pages 3 0 R /Kids [1 true null]>>", Serializer.dump(dictionary)
   end
 
   def test_output_reads_back_with_pdf_reader
-    object = { Name: :"a/b", Text: "(x)".b, List: [1.25, false], Nested: { Ref: PDF::Reader::Reference.new(7, 2) } }
+    object = {Name: :"a/b", Text: "(x)".b, List: [1.25, false], Nested: {Ref: PDF::Reader::Reference.new(7, 2)}}
     buffer = PDF::Reader::Buffer.new(StringIO.new(Serializer.dump(object)))
 
     assert_equal object, PDF::Reader::Parser.new(buffer).parse_token

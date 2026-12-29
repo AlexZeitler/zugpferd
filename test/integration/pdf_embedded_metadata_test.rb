@@ -12,7 +12,6 @@ module EmbeddedMetadataTests
   include SampleInvoice
   include RequiredTools
 
-
   def setup
     require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
@@ -24,7 +23,7 @@ module EmbeddedMetadataTests
       ["2p1", "XRECHNUNG"] => "1.0",
       ["2p0", "XRECHNUNG"] => "2p0",
       ["2p1", "EN 16931"] => "1.0",
-      ["2p0", "EN 16931"] => "2p0",
+      ["2p0", "EN 16931"] => "2p0"
     }.each do |(version, level), value|
       assert_equal value, xmp_version(embed_sample(version, level)), "#{version} #{level}"
     end
@@ -39,7 +38,7 @@ module EmbeddedMetadataTests
       ["2p0", "BASIC WL"] => :Data,
       ["2p1", "EN 16931"] => :Alternative,
       ["2p1", "XRECHNUNG"] => :Alternative,
-      ["1p0", "BASIC"] => :Alternative,
+      ["1p0", "BASIC"] => :Alternative
     }.each do |(version, level), relationship|
       assert_equal relationship, af_relationship(embed_sample(version, level)), "#{version} #{level}"
     end

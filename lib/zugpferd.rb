@@ -19,7 +19,7 @@ module Zugpferd
     # @param text [String] text from the XML
     # @return [String] +text+, cut after {MAX_SHOWN} characters
     def self.shorten(text)
-      text.length > MAX_SHOWN ? "#{text[0, MAX_SHOWN]}..." : text
+      (text.length > MAX_SHOWN) ? "#{text[0, MAX_SHOWN]}..." : text
     end
 
     # @param business_term [String] the business term, e.g. "BT-115"

@@ -3,7 +3,7 @@ module SampleInvoice
     invoice = Zugpferd::Model::CreditNote.new(
       number: "TEST-001",
       issue_date: Date.new(2024, 1, 15),
-      due_date: Date.new(2024, 1, 25),
+      due_date: Date.new(2024, 1, 25)
     )
 
     invoice.customization_id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
@@ -12,12 +12,11 @@ module SampleInvoice
     set_sample_attributes(invoice)
   end
 
-
   def build_sample_invoice
     invoice = Zugpferd::Model::Invoice.new(
       number: "TEST-001",
       issue_date: Date.new(2024, 1, 15),
-      due_date: Date.new(2024, 1, 25),
+      due_date: Date.new(2024, 1, 25)
     )
 
     invoice.customization_id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
@@ -42,11 +41,11 @@ module SampleInvoice
       city_name: "Berlin",
       postal_zone: "10115",
       street_name: "Teststr. 1"
-      )
+    )
     invoice.seller.contact = Zugpferd::Model::SellerContact.new(
       name: "Sample contact",
       telephone: "+49 12345678",
-      email: "seller@example.com",
+      email: "seller@example.com"
     )
 
     invoice.buyer = Zugpferd::Model::Buyer.new(name: "Test Buyer AG")
@@ -68,7 +67,7 @@ module SampleInvoice
     line.item = Zugpferd::Model::Item.new(
       name: "Test Item",
       tax_category: "S",
-      tax_percent: BigDecimal("19")
+      tax_percent: BigDecimal(19)
     )
     line.price = Zugpferd::Model::Price.new(amount: "100.00")
     invoice.line_items << line
@@ -80,7 +79,7 @@ module SampleInvoice
       taxable_amount: "100.00",
       tax_amount: "19.00",
       category_code: "S",
-      percent: BigDecimal("19")
+      percent: BigDecimal(19)
     )
 
     invoice.monetary_totals = Zugpferd::Model::MonetaryTotals.new(
@@ -94,7 +93,7 @@ module SampleInvoice
       payment_means_code: "58",
       account_id: "DE89370400440532013000",
       account_name: "Test Seller Clearing",
-      payment_service_provider_id: "COBADEFFXXX",
+      payment_service_provider_id: "COBADEFFXXX"
     )
 
     invoice

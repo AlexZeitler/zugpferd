@@ -193,7 +193,7 @@ class IncrementalEmbedderTest < Minitest::Test
     "prawn-cmyk.pdf" => ["6.2.4.3", /page 1: cs operator uses DeviceCMYK, which needs a CMYK output intent/],
     "prawn-missing-glyph.pdf" => ["6.2.11.4.1", /page 1: text in font \w+\+LiberationSans shows a character its font program has no glyph for/],
     "prawn-text-annotation.pdf" => ["6.3.3", %r{page 1: Text annotation has no appearance stream \(/AP\)}],
-    "chrome-missing-glyph.pdf" => ["6.2.11.8", /page 1: text in font \w+\+LiberationSans shows the \.notdef glyph/],
+    "chrome-missing-glyph.pdf" => ["6.2.11.8", /page 1: text in font \w+\+LiberationSans shows the \.notdef glyph/]
   }.each do |fixture, (clause, message)|
     define_method("test_rejects_#{fixture.delete_suffix(".pdf").tr("-", "_")}") do
       error = assert_raises(Zugpferd::PDF::IncrementalEmbedder::NotPdfA) do
@@ -371,8 +371,8 @@ class IncrementalEmbedderTest < Minitest::Test
       @embedder.embed(pdf: pdf.render_pdfa(catalog: "/AF [#{spec}]"), xml: XML)
     end
     assert_equal ["attachment notes.xml: file specification has no /UF (ISO 19005-3, 6.8)",
-                  "attachment notes.xml: file specification has no /AFRelationship (ISO 19005-3, 6.8)",
-                  "attachment notes.xml: embedded file has no MIME type (/Subtype) (ISO 19005-3, 6.8)"], error.problems
+      "attachment notes.xml: file specification has no /AFRelationship (ISO 19005-3, 6.8)",
+      "attachment notes.xml: embedded file has no MIME type (/Subtype) (ISO 19005-3, 6.8)"], error.problems
   end
 
   def test_refuses_to_embed_a_second_invoice

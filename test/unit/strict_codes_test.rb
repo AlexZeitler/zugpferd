@@ -16,7 +16,7 @@ class StrictCodesTest < Minitest::Test
 
     CodeListGenerator.files(SCHEMAS_PATH).each do |path, content|
       assert_equal content, File.read(File.expand_path("../../#{path}", __dir__)),
-                   "#{path} is out of date, run bin/generate-code-lists"
+        "#{path} is out of date, run bin/generate-code-lists"
     end
   end
 
@@ -71,8 +71,11 @@ class StrictCodesTest < Minitest::Test
       "BT-128-1" => ->(i) { i.line_items.first.object_identifier_scheme = "XX" },
       "BT-140" => ->(i) { i.line_items.first.allowance_charges << line_allowance_charge(false, reason_code: "FC") },
       "BT-145" => ->(i) { i.line_items.first.allowance_charges << line_allowance_charge(true, reason_code: "95") },
-      "BT-150" => ->(i) { i.line_items.first.price.base_quantity = 1; i.line_items.first.price.base_quantity_unit_code = "Stk" },
-      "BT-151" => ->(i) { i.line_items.first.item.tax_category = "X" },
+      "BT-150" => ->(i) {
+        i.line_items.first.price.base_quantity = 1
+        i.line_items.first.price.base_quantity_unit_code = "Stk"
+      },
+      "BT-151" => ->(i) { i.line_items.first.item.tax_category = "X" }
     }.each do |business_term, change|
       WRITERS.each do |writer|
         invoice = build_sample_invoice
@@ -99,7 +102,7 @@ class StrictCodesTest < Minitest::Test
   # checked as that of its amount (BT-92, BT-99); without one, the invoice
   # currency (BT-5) is written and checked once as BT-5
   def test_ubl_checks_the_currency_of_a_document_level_allowance_or_charge
-    { false => "BT-92", true => "BT-99" }.each do |charge, business_term|
+    {false => "BT-92", true => "BT-99"}.each do |charge, business_term|
       invoice = build_sample_invoice
       invoice.allowance_charges << allowance_charge(charge, reason: "x", currency_code: "EURO")
 

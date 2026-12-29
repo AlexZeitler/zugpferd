@@ -31,7 +31,7 @@ class ExtractorTest < Minitest::Test
   {
     "ghostscript-2p1.pdf" => "factur-x.xml",
     "ghostscript-2p1-xrechnung.pdf" => "xrechnung.xml",
-    "ghostscript-2p0.pdf" => "zugferd-invoice.xml",
+    "ghostscript-2p0.pdf" => "zugferd-invoice.xml"
   }.each do |fixture, filename|
     define_method("test_extracts_#{filename.tr(".-", "__")}_from_ghostscript_output") do
       result = @extractor.extract(pdf_path: File.join(FIXTURES, "pdf", fixture))

@@ -7,14 +7,14 @@ class ValueFormatterTest < Minitest::Test
   def test_writes_a_big_decimal_in_plain_notation_without_trailing_zeros
     {
       "100.50" => "100.5", "100.00" => "100", "1000" => "1000", "0" => "0",
-      "-0.10" => "-0.1", "1e-5" => "0.00001", "1e20" => "100000000000000000000",
+      "-0.10" => "-0.1", "1e-5" => "0.00001", "1e20" => "100000000000000000000"
     }.each do |value, text|
       assert_equal text, format_decimal(BigDecimal(value))
     end
   end
 
   def test_writes_a_float_in_plain_notation
-    { 19.0 => "19", 0.5 => "0.5", -2.25 => "-2.25", 1.0e-05 => "0.00001", 1.0e20 => "100000000000000000000" }.each do |value, text|
+    {19.0 => "19", 0.5 => "0.5", -2.25 => "-2.25", 1.0e-05 => "0.00001", 1.0e20 => "100000000000000000000"}.each do |value, text|
       assert_equal text, format_decimal(value)
     end
   end

@@ -91,10 +91,10 @@ module Zugpferd
     # @raise [ArgumentError] if the value is NaN or infinite
     def format_decimal(value)
       decimal = case value
-                when BigDecimal then value
-                when Float then value.finite? ? BigDecimal(value, Float::DIG) : value
-                else return value.to_s
-                end
+      when BigDecimal then value
+      when Float then value.finite? ? BigDecimal(value, Float::DIG) : value
+      else return value.to_s
+      end
       raise ArgumentError, "Cannot write #{value} as a decimal" unless decimal.finite?
 
       decimal.to_s("F").sub(/\.?0+$/, "")

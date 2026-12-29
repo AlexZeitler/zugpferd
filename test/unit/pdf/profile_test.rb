@@ -13,7 +13,7 @@ class ProfileTest < Minitest::Test
       ["2p0", "BASIC"] => "2p0",
       ["2p0", "XRECHNUNG"] => "2p0",
       ["1p0", "COMFORT"] => "1.0",
-      ["rc", "anything"] => "RC",
+      ["rc", "anything"] => "RC"
     }.each do |(version, level), value|
       assert_equal value, Profile.new(version: version, conformance_level: level).version_value, "#{version} #{level}"
     end
@@ -27,7 +27,7 @@ class ProfileTest < Minitest::Test
       ["2p0", "BASIC"] => ["zugferd-invoice.xml", "urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#", "zf"],
       ["2p0", "XRECHNUNG"] => ["xrechnung.xml", "urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#", "zf"],
       ["1p0", "COMFORT"] => ["ZUGFeRD-invoice.xml", "urn:ferd:pdfa:CrossIndustryDocument:invoice:1p0#", "zf"],
-      ["rc", "anything"] => ["ZUGFeRD-invoice.xml", "urn:ferd:pdfa:invoice:rc#", "zf"],
+      ["rc", "anything"] => ["ZUGFeRD-invoice.xml", "urn:ferd:pdfa:invoice:rc#", "zf"]
     }.each do |(version, level), (file_name, namespace, prefix)|
       profile = Profile.new(version: version, conformance_level: level)
 

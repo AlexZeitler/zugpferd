@@ -39,7 +39,7 @@ class UnwritableValuesIntegrationTest < Minitest::Test
   end
 
   # 10 is cash, which needs no account
-  { ubl_invoice: [Zugpferd::UBL::Writer, :cen_ubl], cii: [Zugpferd::CII::Writer, :cen_cii] }.each do |schema_key, (writer, rules)|
+  {ubl_invoice: [Zugpferd::UBL::Writer, :cen_ubl], cii: [Zugpferd::CII::Writer, :cen_cii]}.each do |schema_key, (writer, rules)|
     define_method("test_#{schema_key}_without_account_name_and_provider_is_valid") do
       invoice = build_sample_invoice
       invoice.payment_instructions = PaymentInstructions.new(payment_means_code: "10")

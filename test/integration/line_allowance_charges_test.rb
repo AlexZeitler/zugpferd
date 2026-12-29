@@ -12,7 +12,7 @@ class LineAllowanceChargesIntegrationTest < Minitest::Test
   SYNTAXES = {
     ubl_invoice: [Zugpferd::UBL::Writer, :build_sample_invoice, %i[cen_ubl xrechnung_ubl]],
     ubl_credit_note: [Zugpferd::UBL::Writer, :build_sample_credit_note, %i[cen_ubl xrechnung_ubl]],
-    cii: [Zugpferd::CII::Writer, :build_sample_invoice, %i[cen_cii xrechnung_cii]],
+    cii: [Zugpferd::CII::Writer, :build_sample_invoice, %i[cen_cii xrechnung_cii]]
   }.freeze
 
   SYNTAXES.each do |schema_key, (writer, sample, rule_sets)|
@@ -30,12 +30,12 @@ class LineAllowanceChargesIntegrationTest < Minitest::Test
   CEN_EXAMPLES = {
     "ubl/examples/ubl-tc434-example5.xml" => [Zugpferd::UBL::Reader, Zugpferd::UBL::Writer, [
       [false, "100", "1000", "10", "100", "Loyal customer"],
-      [true, "100", "1000", "10", "ABL", "Packaging"],
+      [true, "100", "1000", "10", "ABL", "Packaging"]
     ]],
     "cii/examples/XRechnung-O.xml" => [Zugpferd::CII::Reader, Zugpferd::CII::Writer, [
       [true, "15894.27", "83654.15", "19", "ZZZ", "Versicherungssteuer"],
-      [true, "33349.38", "252646.80", "22", "ZZZ", "Versicherungssteuer"],
-    ]],
+      [true, "33349.38", "252646.80", "22", "ZZZ", "Versicherungssteuer"]
+    ]]
   }.freeze
 
   CEN_EXAMPLES.each do |file, (reader, writer, expected)|
@@ -45,14 +45,14 @@ class LineAllowanceChargesIntegrationTest < Minitest::Test
   end
 
   # The same invoice in both syntaxes, from the XRechnung test suite
-  { "ubl" => [Zugpferd::UBL::Reader, Zugpferd::UBL::Writer],
-    "uncefact" => [Zugpferd::CII::Reader, Zugpferd::CII::Writer] }.each do |syntax, (reader, writer)|
+  {"ubl" => [Zugpferd::UBL::Reader, Zugpferd::UBL::Writer],
+   "uncefact" => [Zugpferd::CII::Reader, Zugpferd::CII::Writer]}.each do |syntax, (reader, writer)|
     define_method("test_reads_xrechnung_03_07a_#{syntax}") do
       assert_reads File.join(testsuite_path, "src/test/business-cases/standard/03.07a-INVOICE_#{syntax}.xml"), reader, writer, [
         [true, "20000", "200000", "10", "TAC", "Testing"],
         [true, "20000", "200000", "10", "TAC", "Testing 2"],
         [false, "20000", "200000", "10", "102", "Fixed long term"],
-        [false, "20000", "200000", "10", "102", "Fixed long term 2"],
+        [false, "20000", "200000", "10", "102", "Fixed long term 2"]
       ]
     end
   end

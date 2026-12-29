@@ -20,11 +20,11 @@ class ModelSerializationTest < Minitest::Test
 
     assert_equal "TEST-001", hash[:number]
     assert_equal Date.new(2024, 1, 15), hash[:issue_date]
-    assert_equal BigDecimal("119"), hash[:monetary_totals][:payable_amount]
+    assert_equal BigDecimal(119), hash[:monetary_totals][:payable_amount]
     assert_instance_of BigDecimal, hash[:monetary_totals][:payable_amount]
     assert_equal "Berlin", hash[:seller][:postal_address][:city_name]
     assert_equal "Test Item", hash[:line_items].first[:item][:name]
-    assert_equal BigDecimal("19"), hash[:tax_breakdown][:subtotals].first[:percent]
+    assert_equal BigDecimal(19), hash[:tax_breakdown][:subtotals].first[:percent]
   end
 
   def test_to_h_has_every_attribute_also_the_unset_ones
@@ -52,9 +52,9 @@ class ModelSerializationTest < Minitest::Test
 
   # As the UBL and CII writers write them: no exponent, no trailing zeros
   def test_as_json_writes_a_decimal_as_a_string_of_its_digits
-    { "119.00" => "119", "100.50" => "100.5", "-5.10" => "-5.1", "0" => "0", "0.00001" => "0.00001",
-      "0.000123456789012345678" => "0.000123456789012345678",
-      "12345678901234567.89" => "12345678901234567.89" }.each do |amount, json|
+    {"119.00" => "119", "100.50" => "100.5", "-5.10" => "-5.1", "0" => "0", "0.00001" => "0.00001",
+     "0.000123456789012345678" => "0.000123456789012345678",
+     "12345678901234567.89" => "12345678901234567.89"}.each do |amount, json|
       assert_equal json, Price.new(amount: amount).as_json["amount"], amount
     end
   end
@@ -144,16 +144,16 @@ class ModelSerializationTest < Minitest::Test
   def test_a_model_of_a_document_on_its_own
     seller = Seller.new(name: "Seller GmbH", postal_address: SellerAddress.new(country_code: "DE"))
 
-    assert_equal({ "country_code" => "DE" }, JSON.parse(seller.to_json)["postal_address"].compact)
+    assert_equal({"country_code" => "DE"}, JSON.parse(seller.to_json)["postal_address"].compact)
     assert_equal "Seller GmbH", seller.to_h[:name]
   end
 
   def test_identifiers_are_hashes_with_value_and_scheme
     seller = Seller.new(name: "Seller GmbH", identifiers: [Identifier.new(value: "4000001123452", scheme: "0088")],
-                        electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"))
+      electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"))
 
-    assert_equal [{ scheme: "0088", value: "4000001123452" }], seller.to_h[:identifiers]
-    assert_equal({ "scheme" => "EM", "value" => "seller@example.com" }, seller.as_json["electronic_address"])
+    assert_equal [{scheme: "0088", value: "4000001123452"}], seller.to_h[:identifiers]
+    assert_equal({"scheme" => "EM", "value" => "seller@example.com"}, seller.as_json["electronic_address"])
   end
 
   # The attributes are taken from the writers of a model. An attribute
@@ -162,7 +162,7 @@ class ModelSerializationTest < Minitest::Test
   def test_every_reader_of_every_model_is_serialized
     [Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15)), *one_of_each_model].each do |model|
       readers = model.class.public_instance_methods - Object.public_instance_methods -
-                Serializable.public_instance_methods
+        Serializable.public_instance_methods
       readers = readers.reject { |name| name.end_with?("=", "?") }
 
       assert_equal readers.sort, model.to_h.keys, model.class.name
@@ -174,7 +174,7 @@ class ModelSerializationTest < Minitest::Test
 
     models.each { |model| assert_includes model.ancestors, Serializable, model.name }
     assert_equal models.reject { |model| model < BillingDocument }.sort_by(&:name),
-                 one_of_each_model.map(&:class).sort_by(&:name)
+      one_of_each_model.map(&:class).sort_by(&:name)
   end
 
   private
@@ -194,7 +194,7 @@ class ModelSerializationTest < Minitest::Test
       PaymentInstructions.new(payment_means_code: "58"),
       AllowanceCharge.new(charge_indicator: true, amount: 1),
       PrecedingInvoice.new(number: "RE-0"),
-      AdditionalDocument.new(id: "A-1"),
+      AdditionalDocument.new(id: "A-1")
     ]
   end
 end

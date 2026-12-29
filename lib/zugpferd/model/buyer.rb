@@ -20,7 +20,7 @@ module Zugpferd
       # @return [BuyerAddress, nil] BG-8 Buyer postal address
       # @return [BuyerContact, nil] BG-9 Buyer contact
       attr_accessor :name, :trading_name, :identifier, :legal_registration_id,
-                    :vat_identifier, :electronic_address, :postal_address, :contact
+        :vat_identifier, :electronic_address, :postal_address, :contact
 
       # @param name [String] BT-44 Buyer name
       # @param rest [Hash] additional attributes set via accessors

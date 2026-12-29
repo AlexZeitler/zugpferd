@@ -54,7 +54,7 @@ module Zugpferd
         check_payment_card(document.payment_instructions, "CII")
         @strict_findings = []
 
-        builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
+        builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
           xml["rsm"].CrossIndustryInvoice(
             "xmlns:rsm" => NS["rsm"],
             "xmlns:ram" => NS["ram"],
@@ -193,7 +193,7 @@ module Zugpferd
           without_scheme.each { |identifier| xml["ram"].ID identifier.value }
           with_scheme.each do |identifier|
             xml["ram"].GlobalID(identifier.value,
-                                schemeID: format_code(identifier.scheme, "BR-CL-10", seller ? "BT-29-1" : "BT-46-1"))
+              schemeID: format_code(identifier.scheme, "BR-CL-10", seller ? "BT-29-1" : "BT-46-1"))
           end
 
           xml["ram"].Name party.name
@@ -398,11 +398,11 @@ module Zugpferd
           xml["ram"].TaxBasisTotalAmount format_amount(totals.tax_exclusive_amount, "BT-109")
           if tax_breakdown
             xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount, "BT-110"),
-                                      currencyID: format_currency(tax_breakdown.currency_code, currency_code, "BT-110"))
+              currencyID: format_currency(tax_breakdown.currency_code, currency_code, "BT-110"))
           end
           if tax_currency_code && tax_breakdown&.tax_amount_in_tax_currency
             xml["ram"].TaxTotalAmount(format_amount(tax_breakdown.tax_amount_in_tax_currency, "BT-111"),
-                                      currencyID: tax_currency_code)
+              currencyID: tax_currency_code)
           end
           xml["ram"].RoundingAmount format_amount(totals.payable_rounding_amount, "BT-114") if totals.payable_rounding_amount
           xml["ram"].GrandTotalAmount format_amount(totals.tax_inclusive_amount, "BT-112")
@@ -459,7 +459,7 @@ module Zugpferd
 
           xml["ram"].SpecifiedLineTradeDelivery do
             xml["ram"].BilledQuantity(format_decimal(line.invoiced_quantity),
-                                      unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
+              unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
           end
 
           xml["ram"].SpecifiedLineTradeSettlement do

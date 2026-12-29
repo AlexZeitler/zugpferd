@@ -32,11 +32,11 @@ module Zugpferd
         return nil if value.nil? && !required
 
         decimal = case value
-                  when BigDecimal then value
-                  when Integer then BigDecimal(value)
-                  when Float then (BigDecimal(value, Float::DIG) if value.finite?)
-                  else parse(value.to_s)
-                  end
+        when BigDecimal then value
+        when Integer then BigDecimal(value)
+        when Float then (BigDecimal(value, Float::DIG) if value.finite?)
+        else parse(value.to_s)
+        end
         return decimal if decimal&.finite?
 
         raise ArgumentError, "#{name} must be a decimal, got #{InvalidValueError.shorten(value.inspect)}"

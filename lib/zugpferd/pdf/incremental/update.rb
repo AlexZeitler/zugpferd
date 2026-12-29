@@ -77,10 +77,10 @@ module Zugpferd
 
           trailer = trailer.merge(Prev: @source.startxref)
           xref_at = out.bytesize
-          if @source.xref_stream?
-            out << xref_stream(offsets, trailer, xref_at)
+          out << if @source.xref_stream?
+            xref_stream(offsets, trailer, xref_at)
           else
-            out << xref_table(offsets, trailer)
+            xref_table(offsets, trailer)
           end
           out << "startxref\n#{xref_at}\n%%EOF\n".b
         end

@@ -19,14 +19,14 @@ module DocumentReadingTests
   HUGE_TEXT_LIMIT = 10_000_000
 
   # Raw bytes whose Base64 form is above that limit
-  HUGE_ATTACHMENT = ("\x00\x01\x02".b * 2_900_000).freeze
+  HUGE_ATTACHMENT = ("\x00\x01\x02".b * 2_900_000)
 
   def test_reads_a_document_as_it_reads_the_string
     self.class::FIXTURES.each do |path|
       xml = File.read(path)
 
       assert_same_model new_reader.read(xml), new_reader.read(Nokogiri::XML(xml)),
-                        message: "#{File.basename(path)} was read differently"
+        message: "#{File.basename(path)} was read differently"
     end
   end
 
@@ -64,7 +64,7 @@ module DocumentReadingTests
 
   def test_raises_invalid_value_error_for_a_document
     xml = replace_text(new_writer.write(invoice_with_attachment), self.class::ATTACHMENT_PATH,
-                       "not base64!", self.class::NAMESPACES)
+      "not base64!", self.class::NAMESPACES)
 
     error = assert_raises(Zugpferd::InvalidValueError) { new_reader.read(Nokogiri::XML(xml)) }
     assert_equal "BT-125", error.business_term
@@ -72,7 +72,7 @@ module DocumentReadingTests
 
   def test_raises_missing_value_error_for_a_document
     xml = remove_element(new_writer.write(build_sample_invoice), self.class::REQUIRED_AMOUNT_PATH,
-                         self.class::NAMESPACES)
+      self.class::NAMESPACES)
 
     assert_raises(Zugpferd::MissingValueError) { new_reader.read(Nokogiri::XML(xml)) }
   end
@@ -119,7 +119,7 @@ module DocumentReadingTests
       id: "DOC-HUGE",
       content: HUGE_ATTACHMENT,
       mime_code: "application/pdf",
-      filename: "huge.pdf",
+      filename: "huge.pdf"
     )
     invoice
   end

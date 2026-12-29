@@ -80,7 +80,7 @@ module Zugpferd
         # checked: that is the font's own problem, not this check's.
         def self.cmap_tables(data)
           TTFunk::File.new(data).cmap.tables.select(&:supported?)
-        rescue StandardError
+        rescue
           nil
         end
         private_class_method :composite, :symbolic_true_type, :cmap_tables
@@ -97,7 +97,7 @@ module Zugpferd
 
         # @param string [String] the operand of a text showing operator
         def glyph_zero?(string)
-          codes = @bytes_per_code == 2 ? string.b.unpack("n*") : string.b.bytes
+          codes = (@bytes_per_code == 2) ? string.b.unpack("n*") : string.b.bytes
           codes.any? { |code| @glyph.call(code) == 0 }
         end
       end

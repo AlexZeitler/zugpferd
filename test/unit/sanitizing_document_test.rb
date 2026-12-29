@@ -23,8 +23,8 @@ class SanitizingDocumentTest < Minitest::Test
   # Every text of the models passes the document: a character that is not
   # allowed in any of them leaves the output as it is without it
   def test_writers_clean_every_string_of_a_document
-    { Zugpferd::UBL::Writer => [build_sample_invoice, build_sample_credit_note],
-      Zugpferd::CII::Writer => [build_sample_invoice] }.each do |writer, documents|
+    {Zugpferd::UBL::Writer => [build_sample_invoice, build_sample_credit_note],
+     Zugpferd::CII::Writer => [build_sample_invoice]}.each do |writer, documents|
       documents.each do |document|
         clean = writer.new.write(document)
         strings = dirty_strings!(document)
@@ -57,7 +57,12 @@ class SanitizingDocumentTest < Minitest::Test
   end
 
   def test_cleans_text_and_cdata_nodes
-    xml = build { |b| b.Note { b.text("a\u0002b\vc"); b.cdata("d\u0000e") } }
+    xml = build { |b|
+      b.Note {
+        b.text("a\u0002b\vc")
+        b.cdata("d\u0000e")
+      }
+    }
 
     assert_equal "ab\ncde", parse(xml).root.text
   end
@@ -92,7 +97,7 @@ class SanitizingDocumentTest < Minitest::Test
   private
 
   def build(&block)
-    Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, Zugpferd::SanitizingDocument.new, &block).to_xml
+    Nokogiri::XML::Builder.new({encoding: "UTF-8"}, Zugpferd::SanitizingDocument.new, &block).to_xml
   end
 
   def parse(xml)

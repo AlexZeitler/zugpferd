@@ -71,7 +71,7 @@ module Zugpferd
       #   1.07.2, 6.2.2: Data for MINIMUM and BASIC WL, whose XML carries
       #   less than the visible invoice; Alternative otherwise.
       def af_relationship
-        %w[2p0 2p1].include?(version) && ["MINIMUM", "BASIC WL"].include?(conformance_level) ? :Data : :Alternative
+        (%w[2p0 2p1].include?(version) && ["MINIMUM", "BASIC WL"].include?(conformance_level)) ? :Data : :Alternative
       end
 
       def namespace_uri

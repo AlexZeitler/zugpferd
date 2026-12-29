@@ -17,7 +17,7 @@ class LineAllowanceChargesTest < Minitest::Test
   SYNTAXES = {
     ubl_invoice: [*UBL, :build_sample_invoice, "//cac:InvoiceLine/cac:AllowanceCharge", "cbc:ChargeIndicator"],
     ubl_credit_note: [*UBL, :build_sample_credit_note, "//cac:CreditNoteLine/cac:AllowanceCharge", "cbc:ChargeIndicator"],
-    cii: [*CII, :build_sample_invoice, "#{CII_LINE}/ram:SpecifiedTradeAllowanceCharge", "ram:ChargeIndicator/udt:Indicator"],
+    cii: [*CII, :build_sample_invoice, "#{CII_LINE}/ram:SpecifiedTradeAllowanceCharge", "ram:ChargeIndicator/udt:Indicator"]
   }.freeze
 
   NAMESPACES = UBL_NS.merge(CII_NS).freeze
@@ -32,7 +32,7 @@ class LineAllowanceChargesTest < Minitest::Test
   FOREIGN = {
     ubl_invoice: [UBL_ENTRY, "<cac:Item>"],
     ubl_credit_note: [UBL_ENTRY, "<cac:Item>"],
-    cii: [CII_ENTRY, "<ram:SpecifiedTradeSettlementLineMonetarySummation>"],
+    cii: [CII_ENTRY, "<ram:SpecifiedTradeSettlementLineMonetarySummation>"]
   }.freeze
 
   # A discount of 10.00 within the price (BT-147), and the text it precedes
@@ -41,7 +41,7 @@ class LineAllowanceChargesTest < Minitest::Test
     ubl_credit_note: [UBL_ENTRY.sub("100.00", "10.00"), "</cac:Price>"],
     cii: ["<ram:GrossPriceProductTradePrice><ram:ChargeAmount>110.00</ram:ChargeAmount>" \
           "#{CII_ENTRY.gsub("Specified", "Applied").sub("100.00", "10.00")}</ram:GrossPriceProductTradePrice>",
-          "<ram:NetPriceProductTradePrice>"],
+      "<ram:NetPriceProductTradePrice>"]
   }.freeze
 
   SYNTAXES.each do |syntax, (writer, reader, sample, entries, indicator)|
@@ -61,12 +61,12 @@ class LineAllowanceChargesTest < Minitest::Test
       doc = reader.new.read(xml)
       line = doc.line_items.first
 
-      assert_equal BigDecimal("10"), line.invoiced_quantity
-      assert_equal BigDecimal("100"), line.price.amount
-      assert_equal BigDecimal("900"), line.line_extension_amount
+      assert_equal BigDecimal(10), line.invoiced_quantity
+      assert_equal BigDecimal(100), line.price.amount
+      assert_equal BigDecimal(900), line.line_extension_amount
       assert_equal 1, line.allowance_charges.size
       assert_entry line.allowance_charges.first, charge: false, amount: "100", base: "1000", percent: "10",
-                                                 code: "95", reason: "Discount"
+        code: "95", reason: "Discount"
       assert_empty doc.allowance_charges
       assert_equal xml, writer.new.write(doc)
     end
@@ -86,7 +86,7 @@ class LineAllowanceChargesTest < Minitest::Test
 
       assert_equal 2, parse_xml(xml).at_xpath(entries, NAMESPACES).element_children.size
       assert_entry reader.new.read(xml).line_items.first.allowance_charges.first,
-                   charge: false, amount: "5", base: nil, percent: nil, code: nil, reason: nil
+        charge: false, amount: "5", base: nil, percent: nil, code: nil, reason: nil
     end
 
     define_method("test_#{syntax}_keeps_line_and_document_level_apart") do
@@ -96,9 +96,9 @@ class LineAllowanceChargesTest < Minitest::Test
       )
       read = reader.new.read(writer.new.write(doc))
 
-      assert_equal [BigDecimal("7")], read.allowance_charges.map(&:amount)
+      assert_equal [BigDecimal(7)], read.allowance_charges.map(&:amount)
       assert_instance_of Zugpferd::Model::AllowanceCharge, read.allowance_charges.first
-      assert_equal [BigDecimal("100")], read.line_items.first.allowance_charges.map(&:amount)
+      assert_equal [BigDecimal(100)], read.line_items.first.allowance_charges.map(&:amount)
       assert_instance_of Zugpferd::Model::LineAllowanceCharge, read.line_items.first.allowance_charges.first
     end
 
@@ -125,14 +125,14 @@ class LineAllowanceChargesTest < Minitest::Test
       assert_equal 1, xml.scan(before).size
       line = reader.new.read(xml.sub(before) { discount + before }).line_items.first
 
-      assert_equal [BigDecimal("100")], line.allowance_charges.map(&:amount)
-      assert_equal BigDecimal("100"), line.price.amount
+      assert_equal [BigDecimal(100)], line.allowance_charges.map(&:amount)
+      assert_equal BigDecimal(100), line.price.amount
     end
 
     define_method("test_#{syntax}_reads_every_notation_of_the_charge_indicator") do
       xml = writer.new.write(with_line_discount(send(sample)))
 
-      { "true" => true, "1" => true, " true\n" => true, "false" => false, "0" => false }.each do |value, charge|
+      {"true" => true, "1" => true, " true\n" => true, "false" => false, "0" => false}.each do |value, charge|
         doc = reader.new.read(replace_text(xml, "#{entries}/#{indicator}", value, NAMESPACES))
 
         assert_equal [charge], doc.line_items.first.allowance_charges.map(&:charge_indicator), value.inspect
@@ -154,14 +154,14 @@ class LineAllowanceChargesTest < Minitest::Test
   end
 
   def test_ubl_writes_the_entry_in_schema_order
-    { build_sample_invoice => "InvoicedQuantity", build_sample_credit_note => "CreditedQuantity" }.each do |doc, quantity|
+    {build_sample_invoice => "InvoicedQuantity", build_sample_credit_note => "CreditedQuantity"}.each do |doc, quantity|
       line = with_period(with_line_discount(doc))
       entry = parse_xml(Zugpferd::UBL::Writer.new.write(line)).at_xpath("//cac:Item/../cac:AllowanceCharge", UBL_NS)
 
       assert_equal ["ID", quantity, "LineExtensionAmount", "InvoicePeriod", "DocumentReference",
-                    "AllowanceCharge", "Item", "Price"], entry.parent.element_children.map(&:name)
+        "AllowanceCharge", "Item", "Price"], entry.parent.element_children.map(&:name)
       assert_equal %w[ChargeIndicator AllowanceChargeReasonCode AllowanceChargeReason MultiplierFactorNumeric
-                      Amount BaseAmount], entry.element_children.map(&:name)
+        Amount BaseAmount], entry.element_children.map(&:name)
       assert_equal %w[false 95 Discount 10 100 1000], entry.element_children.map(&:text)
       assert_equal %w[EUR EUR], entry.xpath("*/@currencyID").map(&:text)
     end
@@ -172,10 +172,10 @@ class LineAllowanceChargesTest < Minitest::Test
     entry = parse_xml(xml).at_xpath("#{CII_LINE}/ram:SpecifiedTradeAllowanceCharge", CII_NS)
 
     assert_equal %w[ApplicableTradeTax BillingSpecifiedPeriod SpecifiedTradeAllowanceCharge
-                    SpecifiedTradeSettlementLineMonetarySummation AdditionalReferencedDocument],
-                 entry.parent.element_children.map(&:name)
+      SpecifiedTradeSettlementLineMonetarySummation AdditionalReferencedDocument],
+      entry.parent.element_children.map(&:name)
     assert_equal %w[ChargeIndicator CalculationPercent BasisAmount ActualAmount ReasonCode Reason],
-                 entry.element_children.map(&:name)
+      entry.element_children.map(&:name)
     assert_equal %w[false 10 1000 100 95 Discount], entry.element_children.map { |e| e.text.strip }
   end
 
@@ -219,6 +219,6 @@ class LineAllowanceChargesTest < Minitest::Test
     expected = [charge, BigDecimal(amount), base && BigDecimal(base), percent && BigDecimal(percent), code, reason]
 
     assert_equal expected, [entry.charge_indicator, entry.amount, entry.base_amount, entry.multiplier_factor,
-                            entry.reason_code, entry.reason]
+      entry.reason_code, entry.reason]
   end
 end

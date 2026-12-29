@@ -32,7 +32,7 @@ class UBLRoundtripTest < Minitest::Test
 
       assert_empty fatals,
         "#{name} roundtrip failed:\n" +
-        fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
+          fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
     end
   end
 end
@@ -61,14 +61,14 @@ class UBLCreditNoteRoundtripTest < Minitest::Test
     doc = Nokogiri::XML(output)
     assert_equal "CreditNote", doc.root.name
     assert_equal "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
-                 doc.root.namespace.href
+      doc.root.namespace.href
 
     errors = schematron_validator.validate(output, rule_set: :cen_ubl)
     fatals = errors.select { |e| e.flag == "fatal" }
 
     assert_empty fatals,
       "Credit note roundtrip failed:\n" +
-      fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
+        fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
   end
 end
 
@@ -84,7 +84,7 @@ class CIIMissingTaxTotalRoundtripTest < Minitest::Test
 
       invoice = Zugpferd::CII::Reader.new.read(File.read(fixture))
 
-      assert_equal BigDecimal("0"), invoice.tax_breakdown.tax_amount
+      assert_equal BigDecimal(0), invoice.tax_breakdown.tax_amount
       assert_equal invoice.currency_code, invoice.tax_breakdown.currency_code
 
       assert_no_fatals Zugpferd::CII::Writer.new.write(invoice), :cen_cii
@@ -151,7 +151,7 @@ class CIIRoundtripTest < Minitest::Test
 
       assert_empty fatals,
         "#{name} roundtrip failed:\n" +
-        fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
+          fatals.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
     end
   end
 end

@@ -29,7 +29,7 @@ class TaxCurrencyTest < Minitest::Test
 
     assert_instance_of Zugpferd::Model::CreditNote, doc
     assert_equal "GBP", doc.tax_currency_code
-    assert_equal BigDecimal("19"), doc.tax_breakdown.tax_amount
+    assert_equal BigDecimal(19), doc.tax_breakdown.tax_amount
     assert_equal BigDecimal("16.5"), doc.tax_breakdown.tax_amount_in_tax_currency
   end
 
@@ -37,7 +37,7 @@ class TaxCurrencyTest < Minitest::Test
     doc = ubl_read(Zugpferd::UBL::Writer.new.write(build_sample_invoice))
 
     assert_nil doc.tax_currency_code
-    assert_equal BigDecimal("19"), doc.tax_breakdown.tax_amount
+    assert_equal BigDecimal(19), doc.tax_breakdown.tax_amount
     assert_nil doc.tax_breakdown.tax_amount_in_tax_currency
   end
 
@@ -53,7 +53,7 @@ class TaxCurrencyTest < Minitest::Test
     [ubl_xml_in_eur, swap_tax_totals(ubl_xml_in_eur, UBL_TAX_TOTALS, UBL_NS)].each do |xml|
       breakdown = ubl_read(xml).tax_breakdown
 
-      assert_equal BigDecimal("19"), breakdown.tax_amount
+      assert_equal BigDecimal(19), breakdown.tax_amount
       assert_equal BigDecimal("16.5"), breakdown.tax_amount_in_tax_currency
     end
   end
@@ -63,7 +63,7 @@ class TaxCurrencyTest < Minitest::Test
     doc.at_xpath("#{UBL_TAX_TOTALS}[2]", UBL_NS).remove
     doc.xpath("#{UBL_TAX_TOTALS}/cac:TaxSubtotal", UBL_NS).remove
 
-    assert_equal BigDecimal("19"), ubl_read(doc.to_xml).tax_breakdown.tax_amount
+    assert_equal BigDecimal(19), ubl_read(doc.to_xml).tax_breakdown.tax_amount
   end
 
   def test_ubl_reads_bt110_without_currency_after_bt111
@@ -71,7 +71,7 @@ class TaxCurrencyTest < Minitest::Test
     doc.at_xpath("#{UBL_TAX_TOTALS}/cbc:TaxAmount[@currencyID='EUR']", UBL_NS).remove_attribute("currencyID")
     breakdown = ubl_read(doc.to_xml).tax_breakdown
 
-    assert_equal BigDecimal("19"), breakdown.tax_amount
+    assert_equal BigDecimal(19), breakdown.tax_amount
     assert_equal BigDecimal("16.5"), breakdown.tax_amount_in_tax_currency
   end
 
@@ -88,7 +88,7 @@ class TaxCurrencyTest < Minitest::Test
 
     assert_equal "GBP", xpath_text(xml, "/ubl:Invoice/cbc:TaxCurrencyCode")
     assert_equal [%w[19 EUR], ["16.5", "GBP"]],
-                 xml.xpath("#{UBL_TAX_TOTALS}/cbc:TaxAmount", UBL_NS).map { |n| [n.text, n["currencyID"]] }
+      xml.xpath("#{UBL_TAX_TOTALS}/cbc:TaxAmount", UBL_NS).map { |n| [n.text, n["currencyID"]] }
     assert_empty xml.xpath("#{UBL_TAX_TOTALS}[2]/cac:TaxSubtotal", UBL_NS)
   end
 
@@ -118,7 +118,7 @@ class TaxCurrencyTest < Minitest::Test
     doc = cii_read(Zugpferd::CII::Writer.new.write(build_sample_invoice))
 
     assert_nil doc.tax_currency_code
-    assert_equal BigDecimal("19"), doc.tax_breakdown.tax_amount
+    assert_equal BigDecimal(19), doc.tax_breakdown.tax_amount
     assert_nil doc.tax_breakdown.tax_amount_in_tax_currency
   end
 
@@ -142,7 +142,7 @@ class TaxCurrencyTest < Minitest::Test
 
     assert_equal "GBP", xpath_text(xml, "//ram:ApplicableHeaderTradeSettlement/ram:TaxCurrencyCode", CII_NS)
     assert_equal [%w[19 EUR], ["16.5", "GBP"]],
-                 xml.xpath(CII_TAX_TOTALS, CII_NS).map { |n| [n.text, n["currencyID"]] }
+      xml.xpath(CII_TAX_TOTALS, CII_NS).map { |n| [n.text, n["currencyID"]] }
   end
 
   def test_cii_output_with_tax_currency_matches_the_xsd
@@ -194,7 +194,7 @@ class TaxCurrencyTest < Minitest::Test
     breakdown = doc.tax_breakdown
 
     assert_equal "GBP", doc.tax_currency_code
-    assert_equal BigDecimal("19"), breakdown.tax_amount
+    assert_equal BigDecimal(19), breakdown.tax_amount
     assert_equal "EUR", breakdown.currency_code
     assert_equal BigDecimal("16.5"), breakdown.tax_amount_in_tax_currency
     assert_equal %w[S], breakdown.subtotals.map(&:category_code)

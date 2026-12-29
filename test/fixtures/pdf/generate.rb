@@ -14,7 +14,7 @@ FIXTURES = {
   "ghostscript-2p1.pdf" => [cii, "2p1", "EN 16931"],
   "ghostscript-2p1-xrechnung.pdf" => [cii, "2p1", "XRECHNUNG"],
   "ghostscript-2p0.pdf" => [cii, "2p0", "EN 16931"],
-  "ghostscript-1p0.pdf" => [zugferd1, "1p0", "BASIC"],
+  "ghostscript-1p0.pdf" => [zugferd1, "1p0", "BASIC"]
 }.freeze
 
 Dir.mktmpdir do |tmp|

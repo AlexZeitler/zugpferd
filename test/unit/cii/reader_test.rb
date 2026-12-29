@@ -57,7 +57,7 @@ class CIIReaderTest < Minitest::Test
     "BT-138" => "#{LINE_ALLOWANCE}/ram:CalculationPercent",
     "BT-141" => "#{LINE_CHARGE}/ram:ActualAmount",
     "BT-142" => "#{LINE_CHARGE}/ram:BasisAmount",
-    "BT-143" => "#{LINE_CHARGE}/ram:CalculationPercent",
+    "BT-143" => "#{LINE_CHARGE}/ram:CalculationPercent"
   }.freeze
 
   CHARGE_INDICATOR_PATH =
@@ -82,7 +82,7 @@ class CIIReaderTest < Minitest::Test
     "BT-73" => "#{SETTLEMENT}/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString",
     "BT-74" => "#{SETTLEMENT}/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString",
     "BT-134" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString",
-    "BT-135" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString",
+    "BT-135" => "#{LINE}/ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString"
   }.freeze
 
   VALID_DATES = {
@@ -90,7 +90,7 @@ class CIIReaderTest < Minitest::Test
     " 20160404\n" => Date.new(2016, 4, 4),
     "20160229" => Date.new(2016, 2, 29),
     "15821010" => Date.new(1582, 10, 10, Date::GREGORIAN),
-    "00010101" => Date.new(1, 1, 1, Date::GREGORIAN),
+    "00010101" => Date.new(1, 1, 1, Date::GREGORIAN)
   }.freeze
 
   # Date.strptime with "%Y%m%d" read "2016044" and "20160404abc"
@@ -130,21 +130,21 @@ class CIIReaderTest < Minitest::Test
     xml = Zugpferd::CII::Writer.new.write(invoice_with(subtotal("S", "19.00")))
     breakdown = read(xml).tax_breakdown
 
-    assert_equal BigDecimal("19"), breakdown.tax_amount
+    assert_equal BigDecimal(19), breakdown.tax_amount
     assert_equal "SEK", breakdown.currency_code
   end
 
   def test_sets_zero_when_tax_total_is_missing_and_breakdown_sums_to_zero
     breakdown = read(without_tax_total(invoice_with(subtotal("O", "0")))).tax_breakdown
 
-    assert_equal BigDecimal("0"), breakdown.tax_amount
+    assert_equal BigDecimal(0), breakdown.tax_amount
   end
 
   def test_sets_zero_for_several_breakdown_entries_summing_to_zero
     invoice = invoice_with(subtotal("O", "0"), subtotal("E", "0.00"))
     breakdown = read(without_tax_total(invoice)).tax_breakdown
 
-    assert_equal BigDecimal("0"), breakdown.tax_amount
+    assert_equal BigDecimal(0), breakdown.tax_amount
     assert_equal %w[O E], breakdown.subtotals.map(&:category_code)
   end
 
@@ -219,14 +219,14 @@ class CIIReaderTest < Minitest::Test
   def test_reads_base_quantity_from_gross_price_when_net_price_has_none
     price = read(with_gross_price(net: nil, gross: ["10", "C62"])).line_items.first.price
 
-    assert_equal BigDecimal("10"), price.base_quantity
+    assert_equal BigDecimal(10), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
   def test_reads_base_quantity_at_both_prices_when_they_are_equal_as_decimals
     price = read(with_gross_price(net: ["1", "C62"], gross: ["1.0000", "C62"])).line_items.first.price
 
-    assert_equal BigDecimal("1"), price.base_quantity
+    assert_equal BigDecimal(1), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
@@ -236,7 +236,7 @@ class CIIReaderTest < Minitest::Test
     end
 
     assert_equal "BT-149", error.business_term
-    assert_equal({ "the net price" => "100", "the gross price" => "10" }, error.values)
+    assert_equal({"the net price" => "100", "the gross price" => "10"}, error.values)
     assert_equal 'BT-149 conflicts: "100" at the net price, "10" at the gross price', error.message
   end
 
@@ -255,7 +255,7 @@ class CIIReaderTest < Minitest::Test
     end
 
     assert_equal "BT-150", error.business_term
-    assert_equal({ "the net price" => "C62", "the gross price" => "XPP" }, error.values)
+    assert_equal({"the net price" => "C62", "the gross price" => "XPP"}, error.values)
     assert_equal 'BT-150 conflicts: "C62" at the net price, "XPP" at the gross price', error.message
   end
 
@@ -275,14 +275,14 @@ class CIIReaderTest < Minitest::Test
   def test_reads_unit_code_from_gross_price_when_net_price_has_none
     price = read(with_gross_price(net: ["100", nil], gross: ["100", "C62"])).line_items.first.price
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal BigDecimal(100), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
   def test_reads_base_quantity_of_net_price_when_gross_price_has_none
     price = read(with_gross_price(net: ["100", "C62"], gross: nil)).line_items.first.price
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal BigDecimal(100), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
@@ -358,8 +358,8 @@ class CIIReaderTest < Minitest::Test
     doc = parse_xml(File.read(FIXTURES.first))
     account = doc.at_xpath("//ram:PayeePartyCreditorFinancialAccount", CII_NS)
     account.children.unlink
-    { "IBANID" => identifiers["IBANID"], "AccountName" => "Seller Clearing",
-      "ProprietaryID" => identifiers["ProprietaryID"] }.compact.each do |name, value|
+    {"IBANID" => identifiers["IBANID"], "AccountName" => "Seller Clearing",
+     "ProprietaryID" => identifiers["ProprietaryID"]}.compact.each do |name, value|
       element = doc.create_element(name, value)
       element.namespace = account.namespace
       account.add_child(element)
@@ -463,7 +463,7 @@ class CIIReaderTest < Minitest::Test
 
   def invoice_with(*subtotals, tax_inclusive_amount: "100.00")
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), currency_code: "SEK")
-    invoice.tax_breakdown = TaxBreakdown.new(tax_amount: subtotals.sum(BigDecimal("0"), &:tax_amount), currency_code: "SEK")
+    invoice.tax_breakdown = TaxBreakdown.new(tax_amount: subtotals.sum(BigDecimal(0), &:tax_amount), currency_code: "SEK")
     invoice.tax_breakdown.subtotals = subtotals
     invoice.monetary_totals = MonetaryTotals.new(
       line_extension_amount: "100.00", tax_exclusive_amount: "100.00",

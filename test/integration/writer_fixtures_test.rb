@@ -35,12 +35,12 @@ class WriterFixturesTest < Minitest::Test
     assert_empty schematron_validator.validate(xml, rule_set: :cen_cii).select { |e| e.flag == "fatal" }
   end
 
-  { Zugpferd::UBL::Writer => %i[ubl_invoice cen_ubl], Zugpferd::CII::Writer => %i[cii cen_cii] }.each do |writer, (schema_key, rule_set)|
+  {Zugpferd::UBL::Writer => %i[ubl_invoice cen_ubl], Zugpferd::CII::Writer => %i[cii cen_cii]}.each do |writer, (schema_key, rule_set)|
     define_method("test_#{schema_key}_with_seller_and_buyer_identifiers") do
       invoice = build_sample_invoice
       invoice.seller.identifiers = [
         Zugpferd::Model::Identifier.new(value: "S-1"),
-        Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088"),
+        Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
       ]
       invoice.buyer.identifier = Zugpferd::Model::Identifier.new(value: "4000001987658", scheme: "0088")
       xml = writer.new.write(invoice)
@@ -64,10 +64,10 @@ class WriterFixturesTest < Minitest::Test
       "#{path} violates the XSD:\n" + schema_errors.map { |e| " #{e}" }.join("\n")
 
     errors = schematron_validator.validate(xml, rule_set:)
-    fatal  = errors.select { |e| e.flag == "fatal" }
+    fatal = errors.select { |e| e.flag == "fatal" }
 
     assert_empty fatal,
       "#{path} has fatal errors:\n" +
-      fatal.map { |e| " [#{e.id}] #{e.text}" }.join("\n")
+        fatal.map { |e| " [#{e.id}] #{e.text}" }.join("\n")
   end
 end

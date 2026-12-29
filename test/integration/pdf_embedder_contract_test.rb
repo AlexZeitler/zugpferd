@@ -80,7 +80,7 @@ class EmbedderParityTest < Minitest::Test
 
   INPUTS = {
     "pdfa" => [EmbedderContract::INPUT, false],
-    "chrome" => [File.expand_path("../fixtures/pdf/producers/chrome.pdf", __dir__), true],
+    "chrome" => [File.expand_path("../fixtures/pdf/producers/chrome.pdf", __dir__), true]
   }.freeze
 
   INPUTS.each do |input_name, (input_path, declare_pdfa)|

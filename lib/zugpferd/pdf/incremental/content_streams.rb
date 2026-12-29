@@ -79,7 +79,7 @@ module Zugpferd
           GLYPH_HINTS = {
             Checks::NOTDEF => "the .notdef glyph, e.g. for a character the font has no glyph for (in Chrome: install " \
                               "a font that has it)",
-            Checks::GLYPHS => "a character its font program has no glyph for (in Prawn: fallback_fonts)",
+            Checks::GLYPHS => "a character its font program has no glyph for (in Prawn: fallback_fonts)"
           }.freeze
 
           def initialize(streams, page, location)

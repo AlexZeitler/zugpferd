@@ -7,11 +7,11 @@ class ModelDatesTest < Minitest::Test
   DATES = {
     Invoice => %i[issue_date due_date delivery_date invoicing_period_start_date invoicing_period_end_date],
     LineItem => %i[period_start_date period_end_date],
-    PrecedingInvoice => %i[issue_date],
+    PrecedingInvoice => %i[issue_date]
   }.freeze
 
   REQUIRED = {
-    Invoice => %i[issue_date],
+    Invoice => %i[issue_date]
   }.freeze
 
   def test_converts_what_the_constructor_gets
@@ -103,7 +103,7 @@ class ModelDatesTest < Minitest::Test
       20_240_615,
       true,
       Object.new,
-      bad_to_date,
+      bad_to_date
     ].each do |value|
       error = assert_raises(ArgumentError, "expected ArgumentError for #{value.inspect}") do
         Invoice.new(number: "RE-1", issue_date: value)
@@ -190,7 +190,7 @@ class ModelDatesTest < Minitest::Test
     [
       Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15)),
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
-      PrecedingInvoice.new(number: "RE-0"),
+      PrecedingInvoice.new(number: "RE-0")
     ]
   end
 end

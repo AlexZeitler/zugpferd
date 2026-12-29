@@ -29,8 +29,8 @@ end
 def png
   chunk = ->(type, data) { [data.bytesize].pack("N") + type + data + [Zlib.crc32(type + data)].pack("N") }
   rows = ("\x00".b + ([51, 102, 153].pack("C*") * 8)) * 8
-  "\x89PNG\r\n\x1A\n".b + chunk.("IHDR", [8, 8, 8, 2, 0, 0, 0].pack("NNCCCCC")) +
-    chunk.("IDAT", Zlib::Deflate.deflate(rows)) + chunk.("IEND", "")
+  "\x89PNG\r\n\x1A\n".b + chunk.call("IHDR", [8, 8, 8, 2, 0, 0, 0].pack("NNCCCCC")) +
+    chunk.call("IDAT", Zlib::Deflate.deflate(rows)) + chunk.call("IEND", "")
 end
 
 HTML = <<~HTML.freeze
@@ -96,9 +96,9 @@ Dir.mktmpdir do |tmp|
   # prawn.pdf makes its link with link_annotation and F: 4, the Print flag
   # PDF/A requires. prawn-inline-link.pdf uses an inline link, for which
   # Prawn writes no /F, so the embedder rejects it.
-  { "prawn.pdf" => :annotation, "prawn-inline-link.pdf" => :inline }.each do |name, link|
-    pdf = Prawn::Document.new(info: { Title: "Rechnung RE-2024-001" }) do |doc|
-      doc.font_families.update("Liberation Sans" => { normal: SANS, bold: SANS_BOLD })
+  {"prawn.pdf" => :annotation, "prawn-inline-link.pdf" => :inline}.each do |name, link|
+    pdf = Prawn::Document.new(info: {Title: "Rechnung RE-2024-001"}) do |doc|
+      doc.font_families.update("Liberation Sans" => {normal: SANS, bold: SANS_BOLD})
       doc.font "Liberation Sans"
       doc.text "Rechnung RE-2024-001", size: 18, style: :bold
       doc.text "Kunde: Müller & Söhne GmbH – Straße 1, 12345 Köln"
@@ -111,7 +111,7 @@ Dir.mktmpdir do |tmp|
         left = doc.bounds.absolute_left + doc.width_of("Summe: 119,00 € · ")
         doc.link_annotation([left, top - doc.font.height, left + doc.width_of("example.com"), top],
           F: 4, Border: [0, 0, 0],
-          A: { Type: :Action, S: :URI, URI: PDF::Core::LiteralString.new("https://example.com") })
+          A: {Type: :Action, S: :URI, URI: PDF::Core::LiteralString.new("https://example.com")})
       end
     end
     File.binwrite(File.join(DIR, name), pdf.render)
@@ -131,10 +131,10 @@ Dir.mktmpdir do |tmp|
     "prawn-text-annotation.pdf" => ->(doc) {
       doc.text "Rechnung RE-2024-001"
       doc.text_annotation([100, 700, 120, 680], "Notiz", F: 4)
-    },
+    }
   }.each do |name, content|
-    pdf = Prawn::Document.new(info: { Title: "Rechnung RE-2024-001" }) do |doc|
-      doc.font_families.update("Liberation Sans" => { normal: SANS })
+    pdf = Prawn::Document.new(info: {Title: "Rechnung RE-2024-001"}) do |doc|
+      doc.font_families.update("Liberation Sans" => {normal: SANS})
       doc.font "Liberation Sans"
       content.call(doc)
     end

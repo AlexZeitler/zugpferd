@@ -14,7 +14,7 @@ class EmbedErrorTest < Minitest::Test
       PDF::InMemoryEmbedder::GhostscriptNotFound,
       PDF::IncrementalEmbedder::NotPdfA,
       PDF::IncrementalEmbedder::Unsupported,
-      PDF::IncrementalEmbedder::PdfReaderNotFound,
+      PDF::IncrementalEmbedder::PdfReaderNotFound
     ].each do |error|
       assert_operator error, :<, PDF::EmbedError, error.name
     end

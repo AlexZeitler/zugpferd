@@ -47,7 +47,7 @@ class IncrementalUpdateTest < Minitest::Test
 
   def test_streams_get_their_length
     update = Incremental::Update.new(@source)
-    stream = update.add_stream({ Type: :Metadata }, "<xmp/>")
+    stream = update.add_stream({Type: :Metadata}, "<xmp/>")
     output = update.to_s(Root: @source.trailer[:Root])
 
     data = PDF::Reader::ObjectHash.new(StringIO.new(output)).deref_stream(stream).unfiltered_data
