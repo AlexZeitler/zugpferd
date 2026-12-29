@@ -91,9 +91,11 @@ module SampleInvoice
 
     invoice.payment_instructions = Zugpferd::Model::PaymentInstructions.new(
       payment_means_code: "58",
-      account_id: "DE89370400440532013000",
-      account_name: "Test Seller Clearing",
-      payment_service_provider_id: "COBADEFFXXX"
+      credit_transfers: [Zugpferd::Model::CreditTransfer.new(
+        account_id: "DE89370400440532013000",
+        account_name: "Test Seller Clearing",
+        payment_service_provider_id: "COBADEFFXXX"
+      )]
     )
 
     invoice

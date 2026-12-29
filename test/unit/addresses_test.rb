@@ -18,7 +18,7 @@ class AddressesTest < Minitest::Test
       doc = reader.new.read(writer.new.write(invoice_with_full_addresses))
 
       {seller: doc.seller.postal_address, buyer: doc.buyer.postal_address,
-       deliver_to: doc.deliver_to_address}.each do |party, address|
+       deliver_to: doc.delivery.deliver_to_address}.each do |party, address|
         assert_full_address address, party.to_s
       end
     end
@@ -28,7 +28,7 @@ class AddressesTest < Minitest::Test
 
       assert_instance_of Zugpferd::Model::SellerAddress, doc.seller.postal_address
       assert_instance_of Zugpferd::Model::BuyerAddress, doc.buyer.postal_address
-      assert_instance_of Zugpferd::Model::DeliverToAddress, doc.deliver_to_address
+      assert_instance_of Zugpferd::Model::DeliverToAddress, doc.delivery.deliver_to_address
     end
 
     define_method("test_#{syntax}_leaves_missing_lines_nil") do
@@ -79,7 +79,7 @@ class AddressesTest < Minitest::Test
     invoice = build_sample_invoice
     invoice.seller.postal_address = full_address(Zugpferd::Model::SellerAddress)
     invoice.buyer.postal_address = full_address(Zugpferd::Model::BuyerAddress)
-    invoice.deliver_to_address = full_address(Zugpferd::Model::DeliverToAddress)
+    invoice.delivery = Zugpferd::Model::Delivery.new(deliver_to_address: full_address(Zugpferd::Model::DeliverToAddress))
     invoice
   end
 

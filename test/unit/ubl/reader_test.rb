@@ -167,7 +167,7 @@ class UBLReaderTest < Minitest::Test
     self.class::FIXTURES.each do |path|
       payment = new_reader.read(File.read(path)).payment_instructions
 
-      assert_equal "COBADEFFXXX", payment.payment_service_provider_id, File.basename(path)
+      assert_equal "COBADEFFXXX", payment.credit_transfers.first.payment_service_provider_id, File.basename(path)
     end
   end
 
@@ -175,7 +175,7 @@ class UBLReaderTest < Minitest::Test
     self.class::FIXTURES.each do |path|
       xml = remove_element(File.read(path), "//cac:FinancialInstitutionBranch", NAMESPACES)
 
-      assert_nil new_reader.read(xml).payment_instructions.payment_service_provider_id, File.basename(path)
+      assert_nil new_reader.read(xml).payment_instructions.credit_transfers.first.payment_service_provider_id, File.basename(path)
     end
   end
 

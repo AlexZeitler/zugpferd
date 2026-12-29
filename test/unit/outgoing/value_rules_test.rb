@@ -8,6 +8,14 @@ class OutgoingValueRulesTest < Minitest::Test
 
   # Amount
 
+  # BT-22 is mandatory in BG-1
+  def test_invoice_note_refuses_a_note_without_text
+    [nil, "", "  "].each do |content|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Outgoing::InvoiceNote.new(content: content) }
+      assert_equal "BT-22", error.business_term
+    end
+  end
+
   def test_amount_takes_up_to_two_decimals
     assert_equal BigDecimal("10.01"), Outgoing::Amount.coerce("BT-131", "10.01")
     assert_equal BigDecimal(10), Outgoing::Amount.coerce("BT-131", 10)

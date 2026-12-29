@@ -57,9 +57,9 @@ module DateReadingTests
     doc = read_date_with("BT-2", self.class::VALID_DATES.keys.first)
 
     assert_equal Date.new(2024, 1, 25), doc.due_date
-    assert_equal Date.new(2024, 1, 10), doc.delivery_date
-    assert_equal Date.new(2024, 1, 1), doc.invoicing_period_start_date
-    assert_equal Date.new(2024, 1, 31), doc.invoicing_period_end_date
+    assert_equal Date.new(2024, 1, 10), doc.delivery.actual_delivery_date
+    assert_equal Date.new(2024, 1, 1), doc.delivery.invoicing_period.start_date
+    assert_equal Date.new(2024, 1, 31), doc.delivery.invoicing_period.end_date
     assert_equal Date.new(2023, 12, 15), doc.preceding_invoices.first.issue_date
     assert_equal Date.new(2024, 1, 2), doc.line_items.first.period_start_date
     assert_equal Date.new(2024, 1, 30), doc.line_items.first.period_end_date
@@ -70,9 +70,10 @@ module DateReadingTests
   # The sample invoice plus every optional date the readers know
   def invoice_with_every_date
     invoice = build_sample_invoice
-    invoice.delivery_date = Date.new(2024, 1, 10)
-    invoice.invoicing_period_start_date = Date.new(2024, 1, 1)
-    invoice.invoicing_period_end_date = Date.new(2024, 1, 31)
+    invoice.delivery = Zugpferd::Model::Delivery.new(
+      actual_delivery_date: Date.new(2024, 1, 10),
+      invoicing_period: Zugpferd::Model::InvoicingPeriod.new(start_date: Date.new(2024, 1, 1), end_date: Date.new(2024, 1, 31))
+    )
     invoice.preceding_invoices << Zugpferd::Model::PrecedingInvoice.new(
       number: "RE-0815", issue_date: Date.new(2023, 12, 15)
     )

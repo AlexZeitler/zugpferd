@@ -26,8 +26,8 @@ class WriterFixturesTest < Minitest::Test
   def test_cii_with_an_account_that_is_no_iban
     invoice = build_sample_invoice
     invoice.payment_instructions.payment_means_code = "30"
-    invoice.payment_instructions.account_id = "0123456789"
-    invoice.payment_instructions.account_name = "Seller Clearing"
+    invoice.payment_instructions.credit_transfers.first.account_id = "0123456789"
+    invoice.payment_instructions.credit_transfers.first.account_name = "Seller Clearing"
     xml = Zugpferd::CII::Writer.new.write(invoice)
 
     assert_includes xml, "<ram:ProprietaryID>0123456789</ram:ProprietaryID>"

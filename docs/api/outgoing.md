@@ -65,7 +65,8 @@ For invoices and credit notes alike: a credit note type code (BT-3) such as `"38
 | `payment_terms` | BT-20 | `String` | Payment terms |
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoices |
 | `additional_documents` | BG-24 | `Array<AdditionalDocument>` | Supporting documents |
-| `customization_id`, `profile_id`, `note`, `buyer_reference`, `purchase_order_reference`, `seller_order_reference`, `contract_reference`, `project_reference`, `buyer_accounting_reference` | BT-24, BT-23, BT-22, BT-10, BT-13, BT-14, BT-12, BT-11, BT-19 | `String` | As in [the data model](/api/models#billingdocument-module) |
+| `notes` | BG-1 | `Array<InvoiceNote>` | Invoice notes, each with its text (BT-22, required) and subject code (BT-21); `invoice.note(content:, subject_code:)` in `build` adds one |
+| `customization_id`, `profile_id`, `buyer_reference`, `purchase_order_reference`, `seller_order_reference`, `contract_reference`, `project_reference`, `buyer_accounting_reference` | BT-24, BT-23, BT-10, BT-13, BT-14, BT-12, BT-11, BT-19 | `String` | As in [the data model](/api/models#billingdocument-module) |
 
 Derived, each with its rule:
 
@@ -128,7 +129,7 @@ Zugpferd::Outgoing::Buyer.new(name: "Buyer AG", postal_address: Zugpferd::Outgoi
 | `postal_address` | BG-5 (required, BR-08) | BG-8 (required, BR-10) | `SellerAddress` / `BuyerAddress` |
 | `identifiers` | BT-29, any number | — | `Array<Identifier>` |
 | `identifier` | — | BT-46 | `Identifier` |
-| `legal_registration_id` | BT-30 | BT-47 | `String` |
+| `legal_registration_id` | BT-30 | BT-47 | `String`, written without a scheme |
 | `vat_identifier` | BT-31 | BT-48 | `String` |
 | `trading_name` | BT-28 | BT-45 | `String` |
 | `tax_registration_identifier` | BT-32 | — | `String` |
@@ -160,7 +161,7 @@ A seller has a seller identifier (BT-29), a legal registration identifier (BT-30
 Zugpferd::Outgoing::PaymentInstructions.new(payment_means_code: "58", account_id: "DE89370400440532013000")
 ```
 
-Takes the arguments of [`Model::PaymentInstructions`](/api/models): `payment_means_code:` (BT-81, required), `payment_id:` (BT-83), `account_id:` (BT-84), `account_name:` (BT-85), `payment_service_provider_id:` (BT-86), `card_account_id:` (BT-87), `card_holder_name:` (BT-88), `card_network_id:`, `mandate_reference:` (BT-89), `creditor_reference_id:` (BT-90) and `debited_account_id:` (BT-91). BT-85 and BT-86 need BT-84 (BR-50), BT-88 needs BT-87, which EN 16931 requires in the payment card information (BG-18).
+Takes `payment_means_code:` (BT-81, required), `payment_id:` (BT-83), the credit transfer (BG-17) with `account_id:` (BT-84), `account_name:` (BT-85) and `payment_service_provider_id:` (BT-86), the payment card (BG-18) with `card_account_id:` (BT-87), `card_holder_name:` (BT-88) and `card_network_id:`, and the direct debit (BG-19) with `mandate_reference:` (BT-89), `creditor_reference_id:` (BT-90) and `debited_account_id:` (BT-91). The writers get them as [`Model::PaymentInstructions`](/api/models) with a `CreditTransfer`, a `PaymentCard` and a `DirectDebit`. BT-85 and BT-86 need BT-84 (BR-50), BT-88 needs BT-87, which EN 16931 requires in the payment card information (BG-18).
 
 ## PrecedingInvoice and AdditionalDocument
 

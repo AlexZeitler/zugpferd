@@ -5,7 +5,9 @@ class ModelDatesTest < Minitest::Test
   include Zugpferd::Model
 
   DATES = {
-    Invoice => %i[issue_date due_date delivery_date invoicing_period_start_date invoicing_period_end_date],
+    Invoice => %i[issue_date due_date tax_point_date],
+    Delivery => %i[actual_delivery_date],
+    InvoicingPeriod => %i[start_date end_date],
     LineItem => %i[period_start_date period_end_date],
     PrecedingInvoice => %i[issue_date]
   }.freeze
@@ -20,19 +22,22 @@ class ModelDatesTest < Minitest::Test
       number: "RE-1",
       issue_date: "2024-06-15",
       due_date: time,
-      delivery_date: time.to_datetime,
-      invoicing_period_start_date: " 2024-06-01\n",
-      invoicing_period_end_date: "2024-06-30+02:00"
+      tax_point_date: time.to_datetime,
+      delivery: Delivery.new(
+        actual_delivery_date: time.to_datetime,
+        invoicing_period: InvoicingPeriod.new(start_date: " 2024-06-01\n", end_date: "2024-06-30+02:00")
+      )
     )
 
     assert_equal Date.new(2024, 6, 15), invoice.issue_date
     assert_instance_of Date, invoice.issue_date
     assert_equal Date.new(2024, 6, 15), invoice.due_date
     assert_instance_of Date, invoice.due_date
-    assert_equal Date.new(2024, 6, 15), invoice.delivery_date
-    assert_instance_of Date, invoice.delivery_date
-    assert_equal Date.new(2024, 6, 1), invoice.invoicing_period_start_date
-    assert_equal Date.new(2024, 6, 30), invoice.invoicing_period_end_date
+    assert_equal Date.new(2024, 6, 15), invoice.tax_point_date
+    assert_equal Date.new(2024, 6, 15), invoice.delivery.actual_delivery_date
+    assert_instance_of Date, invoice.delivery.actual_delivery_date
+    assert_equal Date.new(2024, 6, 1), invoice.delivery.invoicing_period.start_date
+    assert_equal Date.new(2024, 6, 30), invoice.delivery.invoicing_period.end_date
   end
 
   def test_converts_what_a_writer_gets
@@ -163,9 +168,10 @@ class ModelDatesTest < Minitest::Test
       number: "RE-1",
       issue_date: "2024-06-15",
       due_date: Time.new(2024, 6, 29, 23, 30, 0, "+02:00"),
-      delivery_date: DateTime.new(2024, 6, 10, 8, 0, 0, "+02:00"),
-      invoicing_period_start_date: "2024-06-01",
-      invoicing_period_end_date: "2024-06-30"
+      delivery: Delivery.new(
+        actual_delivery_date: DateTime.new(2024, 6, 10, 8, 0, 0, "+02:00"),
+        invoicing_period: InvoicingPeriod.new(start_date: "2024-06-01", end_date: "2024-06-30")
+      )
     )
     invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0", issue_date: "2024-05-01")
     invoice.line_items << LineItem.new(

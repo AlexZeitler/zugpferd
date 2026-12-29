@@ -1,7 +1,7 @@
 require "test_helper"
 
 # Writers with strict: true raise for a code that is not in its code list of
-# EN 16931 (BR-CL-01 to BR-CL-25) instead of writing it: each is a finding of
+# EN 16931 (BR-CL-01 to BR-CL-26) instead of writing it: each is a finding of
 # the StrictError, next to those of the amounts (see StrictAmountsTest).
 class StrictCodesTest < Minitest::Test
   include SampleInvoice
@@ -52,13 +52,25 @@ class StrictCodesTest < Minitest::Test
       "BT-3" => ->(i) { i.type_code = "999" },
       "BT-5" => ->(i) { i.currency_code = "EURO" },
       "BT-6" => ->(i) { i.tax_currency_code = "EURO" },
+      "BT-8" => ->(i) { i.tax_point_date_code = "XX" },
+      "BT-18-1" => ->(i) { i.invoiced_object_identifier = Identifier.new(value: "OK-1", scheme: "XX") },
+      "BT-21" => ->(i) { i.notes << InvoiceNote.new(content: "x", subject_code: "XYZ") },
       "BT-29-1" => ->(i) { i.seller.identifiers << Identifier.new(value: "4000001123452", scheme: "GLN") },
+      "BT-30-1" => ->(i) { i.seller.legal_registration_id = Identifier.new(value: "HRB 1", scheme: "HRB") },
       "BT-34-1" => ->(i) { i.seller.electronic_address.scheme = "EMAIL" },
       "BT-40" => ->(i) { i.seller.postal_address.country_code = "Germany" },
       "BT-46-1" => ->(i) { i.buyer.identifier = Identifier.new(value: "4000001123452", scheme: "GLN") },
+      "BT-47-1" => ->(i) { i.buyer.legal_registration_id = Identifier.new(value: "HRB 1", scheme: "HRB") },
       "BT-49-1" => ->(i) { i.buyer.electronic_address.scheme = "EMAIL" },
       "BT-55" => ->(i) { i.buyer.postal_address.country_code = "XX" },
-      "BT-80" => ->(i) { i.deliver_to_address = DeliverToAddress.new(country_code: "D") },
+      "BT-60-1" => ->(i) { i.payee = Payee.new(name: "x", identifier: Identifier.new(value: "1", scheme: "GLN")) },
+      "BT-61-1" => ->(i) { i.payee = Payee.new(name: "x", legal_registration_id: Identifier.new(value: "1", scheme: "HRB")) },
+      "BT-69" => ->(i) {
+        i.seller_tax_representative = SellerTaxRepresentative.new(name: "x", vat_identifier: "DE1",
+          postal_address: SellerTaxRepresentativeAddress.new(country_code: "Germany"))
+      },
+      "BT-71-1" => ->(i) { i.delivery = Delivery.new(location_identifier: Identifier.new(value: "68", scheme: "GLN")) },
+      "BT-80" => ->(i) { i.delivery = Delivery.new(deliver_to_address: DeliverToAddress.new(country_code: "D")) },
       "BT-81" => ->(i) { i.payment_instructions.payment_means_code = "SEPA" },
       "BT-95" => ->(i) { i.allowance_charges << allowance_charge(false, tax_category_code: "X") },
       "BT-98" => ->(i) { i.allowance_charges << allowance_charge(false, reason_code: "FC") },
@@ -75,7 +87,10 @@ class StrictCodesTest < Minitest::Test
         i.line_items.first.price.base_quantity = 1
         i.line_items.first.price.base_quantity_unit_code = "Stk"
       },
-      "BT-151" => ->(i) { i.line_items.first.item.tax_category = "X" }
+      "BT-151" => ->(i) { i.line_items.first.item.tax_category = "X" },
+      "BT-157-1" => ->(i) { i.line_items.first.item.standard_identifier = Identifier.new(value: "1", scheme: "GTIN") },
+      "BT-158-1" => ->(i) { i.line_items.first.item.classifications << Identifier.new(value: "1", scheme: "CPV") },
+      "BT-159" => ->(i) { i.line_items.first.item.origin_country_code = "Germany" }
     }.each do |business_term, change|
       WRITERS.each do |writer|
         invoice = build_sample_invoice
@@ -137,7 +152,7 @@ class StrictCodesTest < Minitest::Test
     invoice.tax_currency_code = "GBP"
     invoice.seller.identifiers << Identifier.new(value: "4000001123452", scheme: "0088")
     invoice.buyer.identifier = Identifier.new(value: "4000001987658", scheme: "0088")
-    invoice.deliver_to_address = DeliverToAddress.new(country_code: "AT")
+    invoice.delivery = Delivery.new(deliver_to_address: DeliverToAddress.new(country_code: "AT"))
     invoice.allowance_charges << allowance_charge(false, reason_code: "95")
     invoice.allowance_charges << allowance_charge(true, reason_code: "FC")
     invoice.line_items.first.allowance_charges << line_allowance_charge(false, reason_code: "95")

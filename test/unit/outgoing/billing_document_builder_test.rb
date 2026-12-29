@@ -114,6 +114,19 @@ class OutgoingBillingDocumentBuilderTest < Minitest::Test
     assert_instance_of Outgoing::DeliverToAddress, document.deliver_to_address
   end
 
+  # BG-1 is 0..n
+  def test_takes_every_note_with_its_subject_code
+    document = outgoing_document do |invoice|
+      invoice.line(**sample_line("1", "10.00"), vat_category: STANDARD)
+      invoice.note(content: "Thank you for your order", subject_code: "AAI")
+      invoice.note(content: "Delivered in two parts")
+    end
+
+    assert_equal [["AAI", "Thank you for your order"], [nil, "Delivered in two parts"]],
+      document.to_billing_document.notes.map { |note| [note.subject_code, note.content] }
+    assert_instance_of Outgoing::InvoiceNote, document.notes.first
+  end
+
   def test_fails_where_a_wrong_value_is_given
     error = assert_raises(Zugpferd::BusinessRuleError) do
       outgoing_document do |invoice|

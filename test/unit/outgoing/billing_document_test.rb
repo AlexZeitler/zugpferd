@@ -194,7 +194,7 @@ class OutgoingBillingDocumentTest < Minitest::Test
       [billing_document.seller.electronic_address.value, billing_document.seller.electronic_address.scheme]
     assert_instance_of Zugpferd::Model::Buyer, billing_document.buyer
     assert_instance_of Zugpferd::Model::BuyerAddress, billing_document.buyer.postal_address
-    assert_instance_of Zugpferd::Model::DeliverToAddress, billing_document.deliver_to_address
+    assert_instance_of Zugpferd::Model::DeliverToAddress, billing_document.delivery.deliver_to_address
     assert_instance_of Zugpferd::Model::PaymentInstructions, billing_document.payment_instructions
     assert_equal "14 days net", billing_document.payment_terms
     assert_equal ["RE-0", Date.new(2024, 5, 15)],
@@ -235,7 +235,7 @@ class OutgoingBillingDocumentTest < Minitest::Test
     assert_instance_of Zugpferd::Model::Invoice, billing_document
     assert_equal "USD", billing_document.currency_code
     assert_equal [Date.new(2024, 6, 1), Date.new(2024, 6, 30)],
-      [billing_document.invoicing_period_start_date, billing_document.invoicing_period_end_date]
+      [billing_document.delivery.invoicing_period.start_date, billing_document.delivery.invoicing_period.end_date]
     assert_equal BigDecimal(119), billing_document.monetary_totals.payable_amount
     assert_equal BigDecimal(19), billing_document.tax_breakdown.tax_amount
 

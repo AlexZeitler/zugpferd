@@ -39,21 +39,27 @@ invoice = Zugpferd::Model::Invoice.new(
 | `type_code` | BT-3 | `String` | Invoice type code (see [supported types](#supported-type-codes)) |
 | `currency_code` | BT-5 | `String` | Document currency |
 | `tax_currency_code` | BT-6 | `String` | VAT accounting currency, if it differs from BT-5 |
-| `deliver_to_address` | BG-15 | `DeliverToAddress` | Deliver to address |
-| `invoicing_period_start_date` | BT-73 | `Date` | Invoicing period start date |
-| `invoicing_period_end_date` | BT-74 | `Date` | Invoicing period end date |
+| `tax_point_date` | BT-7 | `Date` | Value added tax point date |
+| `tax_point_date_code` | BT-8 | `String` | Value added tax point date code of UNTDID 2005: `"3"` invoice date, `"35"` delivery date, `"432"` payment date. The CII reader and writer translate the codes of UNTDID 2475 that CII uses (`"5"`, `"29"`, `"72"`); a code in neither list stays as it is |
+| `delivery` | BG-13 | `Delivery` | Delivery information, with the invoicing period (BG-14) and the deliver to address (BG-15) |
 | `buyer_reference` | BT-10 | `String` | Buyer reference |
 | `project_reference` | BT-11 | `String` | Project reference |
 | `contract_reference` | BT-12 | `String` | Contract reference |
 | `purchase_order_reference` | BT-13 | `String` | Purchase order reference |
 | `seller_order_reference` | BT-14 | `String` | Sales order reference |
+| `receiving_advice_reference` | BT-15 | `String` | Receiving advice reference |
+| `despatch_advice_reference` | BT-16 | `String` | Despatch advice reference |
+| `tender_or_lot_reference` | BT-17 | `String` | Tender or lot reference |
+| `invoiced_object_identifier` | BT-18 | `Identifier` | Invoiced object identifier, with its scheme (BT-18-1, UNTDID 1153) |
 | `buyer_accounting_reference` | BT-19 | `String` | Buyer accounting reference |
 | `customization_id` | BT-24 | `String` | Specification identifier |
 | `profile_id` | BT-23 | `String` | Business process type |
-| `note` | BT-22 | `String` | Invoice note |
+| `notes` | BG-1 | `Array<InvoiceNote>` | Invoice notes, each with its subject code |
 | `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |
 | `seller` | BG-4 | `Seller` | Seller |
 | `buyer` | BG-7 | `Buyer` | Buyer |
+| `payee` | BG-10 | `Payee` | Payee, if it is not the seller |
+| `seller_tax_representative` | BG-11 | `SellerTaxRepresentative` | Seller tax representative party |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
 | `allowance_charges` | BG-20/21 | `Array<AllowanceCharge>` | Document-level allowances/charges |
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries one, the CII writer raises for more) |
@@ -89,7 +95,7 @@ seller.electronic_address = Zugpferd::Model::Identifier.new(value: "billing@exam
 | `name` | BT-27 | `String` | Seller name (required) |
 | `trading_name` | BT-28 | `String` | Seller trading name |
 | `identifiers` | BT-29 | `Array<Identifier>` | Seller identifiers, each with its scheme (BT-29-1) |
-| `legal_registration_id` | BT-30 | `String` | Seller legal registration identifier |
+| `legal_registration_id` | BT-30 | `Identifier` | Seller legal registration identifier, with its scheme (BT-30-1) |
 | `vat_identifier` | BT-31 | `String` | Seller VAT identifier |
 | `tax_registration_identifier` | BT-32 | `String` | Seller tax registration identifier, e.g. the German tax number |
 | `legal_form` | BT-33 | `String` | Seller additional legal information |
@@ -112,7 +118,7 @@ buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "04011000-1234
 | `name` | BT-44 | `String` | Buyer name (required) |
 | `trading_name` | BT-45 | `String` | Buyer trading name |
 | `identifier` | BT-46 | `Identifier` | Buyer identifier with its scheme (BT-46-1) |
-| `legal_registration_id` | BT-47 | `String` | Buyer legal registration identifier |
+| `legal_registration_id` | BT-47 | `Identifier` | Buyer legal registration identifier, with its scheme (BT-47-1) |
 | `vat_identifier` | BT-48 | `String` | Buyer VAT identifier |
 | `electronic_address` | BT-49 | `Identifier` | Buyer electronic address with its scheme (BT-49-1) |
 | `postal_address` | BG-8 | `BuyerAddress` | Buyer postal address |
@@ -126,12 +132,60 @@ The data type "Identifier" of EN 16931-1, section 6.5.6: an identifier with the 
 
 ```ruby
 Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
+Zugpferd::Model::Identifier.new(value: "0721-880X", scheme: "IB", scheme_version: "88")
 ```
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
 | `value` | `String` | The identifier (required) |
 | `scheme` | `String` | Identification scheme identifier, e.g. an ISO 6523 ICD code such as "0088", or "EM" |
+| `scheme_version` | `String` | Version of the scheme. Of the identifiers of EN 16931 only the item classification identifier has one (BT-158-2) |
+
+## InvoiceNote (BG-1)
+
+```ruby
+invoice.notes << Zugpferd::Model::InvoiceNote.new(content: "Thank you for your order", subject_code: "AAI")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `content` | BT-22 | `String` | Invoice note (required) |
+| `subject_code` | BT-21 | `String` | Invoice note subject code (UNTDID 4451). UBL has no element for it: the writer puts it before the note as `#AAI#`, the reader takes it from there, as BR-CL-08 of the CEN Schematron does |
+
+## Payee (BG-10)
+
+Who receives the payment when that is not the seller, e.g. a factoring company.
+
+```ruby
+invoice.payee = Zugpferd::Model::Payee.new(
+  name: "Factoring AG",
+  identifier: Zugpferd::Model::Identifier.new(value: "4000001987658", scheme: "0088")
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-59 | `String` | Payee name (required) |
+| `identifier` | BT-60 | `Identifier` | Payee identifier, with its scheme (BT-60-1). UBL refuses the scheme SEPA, which it gives the creditor identifier (BT-90) |
+| `legal_registration_id` | BT-61 | `Identifier` | Payee legal registration identifier, with its scheme (BT-61-1) |
+
+With a payee, the UBL writer writes the bank assigned creditor identifier (BT-90) at the payee instead of the seller: it belongs to the party that collects the direct debit.
+
+## SellerTaxRepresentative (BG-11)
+
+```ruby
+invoice.seller_tax_representative = Zugpferd::Model::SellerTaxRepresentative.new(
+  name: "Tax Rep GmbH",
+  vat_identifier: "DE123456789",
+  postal_address: Zugpferd::Model::SellerTaxRepresentativeAddress.new(country_code: "DE")
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-62 | `String` | Seller tax representative name (required) |
+| `vat_identifier` | BT-63 | `String` | Seller tax representative VAT identifier |
+| `postal_address` | BG-12 | `SellerTaxRepresentativeAddress` | Seller tax representative postal address |
 
 ## SellerAddress (BG-5)
 
@@ -165,11 +219,44 @@ buyer.postal_address = Zugpferd::Model::BuyerAddress.new(country_code: "DE", cit
 | `postal_zone` | BT-53 | `String` | Buyer post code |
 | `country_subdivision` | BT-54 | `String` | Buyer country subdivision, such as a federal state |
 
-## DeliverToAddress (BG-15)
+## SellerTaxRepresentativeAddress (BG-12)
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `country_code` | BT-69 | `String` | Tax representative country code (required) |
+| `street_name` | BT-64 | `String` | Tax representative address line 1 |
+| `additional_street_name` | BT-65 | `String` | Tax representative address line 2 |
+| `address_line_3` | BT-164 | `String` | Tax representative address line 3 |
+| `city_name` | BT-66 | `String` | Tax representative city |
+| `postal_zone` | BT-67 | `String` | Tax representative post code |
+| `country_subdivision` | BT-68 | `String` | Tax representative country subdivision, such as a federal state |
+
+## Delivery (BG-13)
 
 ```ruby
-invoice.deliver_to_address = Zugpferd::Model::DeliverToAddress.new(country_code: "AT", city_name: "Wien")
+invoice.delivery = Zugpferd::Model::Delivery.new(
+  actual_delivery_date: Date.new(2024, 6, 15),
+  invoicing_period: Zugpferd::Model::InvoicingPeriod.new(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30)),
+  deliver_to_address: Zugpferd::Model::DeliverToAddress.new(country_code: "AT", city_name: "Wien")
+)
 ```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `party_name` | BT-70 | `String` | Deliver to party name |
+| `location_identifier` | BT-71 | `Identifier` | Deliver to location identifier, with its scheme (BT-71-1) |
+| `actual_delivery_date` | BT-72 | `Date` | Actual delivery date |
+| `invoicing_period` | BG-14 | `InvoicingPeriod` | Invoicing period |
+| `deliver_to_address` | BG-15 | `DeliverToAddress` | Deliver to address |
+
+## InvoicingPeriod (BG-14)
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `start_date` | BT-73 | `Date` | Invoicing period start date |
+| `end_date` | BT-74 | `Date` | Invoicing period end date |
+
+## DeliverToAddress (BG-15)
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
@@ -227,6 +314,8 @@ line = Zugpferd::Model::LineItem.new(
 | `note` | BT-127 | `String` | Line note |
 | `object_identifier` | BT-128 | `String` | Object identifier, e.g. subscription or contract number (document type code 130) |
 | `object_identifier_scheme` | BT-128-1 | `String` | Scheme of the object identifier (UNTDID 1153) |
+| `purchase_order_line_reference` | BT-132 | `String` | Referenced purchase order line |
+| `buyer_accounting_reference` | BT-133 | `String` | Buyer accounting reference of the line |
 | `period_start_date` | BT-134 | `Date` | Invoice line period start date |
 | `period_end_date` | BT-135 | `Date` | Invoice line period end date |
 | `item` | BG-31 | `Item` | Item information |
@@ -274,6 +363,11 @@ item.tax_percent = BigDecimal("19")
 | `name` | BT-153 | `String` | Item name (required) |
 | `description` | BT-154 | `String` | Item description |
 | `sellers_identifier` | BT-155 | `String` | Seller's item ID |
+| `buyers_identifier` | BT-156 | `String` | Buyer's item ID |
+| `standard_identifier` | BT-157 | `Identifier` | Item standard identifier, with its scheme (BT-157-1) |
+| `classifications` | BT-158 | `Array<Identifier>` | Item classification identifiers, each with its scheme (BT-158-1) and scheme version (BT-158-2) |
+| `origin_country_code` | BT-159 | `String` | Item country of origin |
+| `item_attributes` | BG-32 | `Array<ItemAttribute>` | Item attributes. Not `attributes`, which frameworks such as ActiveModel use themselves |
 | `tax_category` | BT-151 | `String` | Tax category code |
 | `tax_percent` | BT-152 | `BigDecimal` | Tax rate |
 
@@ -286,10 +380,23 @@ price = Zugpferd::Model::Price.new(amount: "100.00")
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
 | `amount` | BT-146 | `String` | Item net price (required) |
+| `discount_amount` | BT-147 | `BigDecimal` | Item price discount. CII writes it within the gross price and raises without one |
+| `gross_amount` | BT-148 | `BigDecimal` | Item gross price |
 | `base_quantity` | BT-149 | `BigDecimal` | Item price base quantity |
 | `base_quantity_unit_code` | BT-150 | `String` | Unit of measure code of the base quantity |
 
 CII has a place for the base quantity at the net and at the gross price. The CII reader takes `base_quantity` and `base_quantity_unit_code` each from the net price, and from the gross price if the net price has none. If both prices carry one and the two differ, it raises `Zugpferd::ConflictingValueError`. The CII writer writes them at the net price.
+
+## ItemAttribute (BG-32)
+
+```ruby
+item.item_attributes << Zugpferd::Model::ItemAttribute.new(name: "Colour", value: "Black")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-160 | `String` | Item attribute name (required) |
+| `value` | BT-161 | `String` | Item attribute value (required) |
 
 ## MonetaryTotals (BG-22)
 
@@ -356,24 +463,55 @@ sub = Zugpferd::Model::TaxSubtotal.new(
 
 ```ruby
 payment = Zugpferd::Model::PaymentInstructions.new(
-  payment_means_code: "58"
+  payment_means_code: "58",
+  credit_transfers: [Zugpferd::Model::CreditTransfer.new(account_id: "DE89370400440532013000")]
 )
-payment.account_id = "DE89370400440532013000"
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
 | `payment_means_code` | BT-81 | `String` | Payment means code (required) |
+| `payment_means_text` | BT-82 | `String` | Payment means text |
 | `payment_id` | BT-83 | `String` | Payment reference |
+| `credit_transfers` | BG-17 | `Array<CreditTransfer>` | Credit transfers, the accounts to pay to. Each is a payment means of its own in UBL and CII, with the payment means code |
+| `payment_card` | BG-18 | `PaymentCard` | Payment card information |
+| `direct_debit` | BG-19 | `DirectDebit` | Direct debit |
+
+## CreditTransfer (BG-17)
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
 | `account_id` | BT-84 | `String` | IBAN, or any other account. The CII writer writes what has the form of an IBAN as `ram:IBANID`, anything else as `ram:ProprietaryID` |
 | `account_name` | BT-85 | `String` | Payment account name. Needs `account_id`, the writers raise without it |
 | `payment_service_provider_id` | BT-86 | `String` | Payment service provider identifier, such as the BIC. Needs `account_id`, the writers raise without it |
-| `card_account_id` | BT-87 | `String` | Payment card number |
-| `card_holder_name` | BT-88 | `String` | Card holder name |
-| `card_network_id` | — | `String` | Card network (UBL only) |
-| `mandate_reference` | BT-89 | `String` | Direct debit mandate reference |
-| `creditor_reference_id` | BT-90 | `String` | Bank assigned creditor ID |
-| `debited_account_id` | BT-91 | `String` | Debited account IBAN |
+
+## PaymentCard (BG-18)
+
+```ruby
+payment.payment_card = Zugpferd::Model::PaymentCard.new(account_id: "123456******1234", holder_name: "Max Mustermann")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `account_id` | BT-87 | `String` | Payment card primary account number, at most its first six and last four digits (BR-51) |
+| `holder_name` | BT-88 | `String` | Payment card holder name. Needs `account_id`, the writers raise without it |
+| `network_id` | — | `String` | Card network, no term of EN 16931. UBL requires it in `cac:CardAccount`; without it, the UBL writer writes `mapped-from-cii` |
+
+## DirectDebit (BG-19)
+
+```ruby
+payment.direct_debit = Zugpferd::Model::DirectDebit.new(
+  mandate_reference: "MANDATE-1",
+  creditor_reference_id: "DE98ZZZ09999999999",
+  debited_account_id: "DE02100100109307118603"
+)
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `mandate_reference` | BT-89 | `String` | Mandate reference identifier |
+| `creditor_reference_id` | BT-90 | `String` | Bank assigned creditor identifier. UBL writes it as a party identifier with the scheme `SEPA`: of the payee if there is one, else of the seller |
+| `debited_account_id` | BT-91 | `String` | Debited account identifier |
 
 ## PrecedingInvoice (BG-3)
 

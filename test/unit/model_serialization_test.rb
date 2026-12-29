@@ -9,10 +9,11 @@ class ModelSerializationTest < Minitest::Test
   # Every attribute of a document, sorted
   BILLING_DOCUMENT_ATTRIBUTES = %i[
     additional_documents allowance_charges buyer buyer_accounting_reference buyer_reference
-    contract_reference currency_code customization_id deliver_to_address delivery_date due_date
-    invoicing_period_end_date invoicing_period_start_date issue_date line_items monetary_totals note
-    number payment_instructions payment_terms preceding_invoices profile_id project_reference purchase_order_reference
-    seller seller_order_reference tax_breakdown tax_currency_code type_code
+    contract_reference currency_code customization_id delivery despatch_advice_reference due_date
+    invoiced_object_identifier issue_date line_items monetary_totals notes number payee
+    payment_instructions payment_terms preceding_invoices profile_id project_reference purchase_order_reference
+    receiving_advice_reference seller seller_order_reference seller_tax_representative tax_breakdown
+    tax_currency_code tax_point_date tax_point_date_code tender_or_lot_reference type_code
   ].freeze
 
   def test_to_h_keeps_the_values_of_the_model
@@ -152,8 +153,9 @@ class ModelSerializationTest < Minitest::Test
     seller = Seller.new(name: "Seller GmbH", identifiers: [Identifier.new(value: "4000001123452", scheme: "0088")],
       electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"))
 
-    assert_equal [{scheme: "0088", value: "4000001123452"}], seller.to_h[:identifiers]
-    assert_equal({"scheme" => "EM", "value" => "seller@example.com"}, seller.as_json["electronic_address"])
+    assert_equal [{scheme: "0088", scheme_version: nil, value: "4000001123452"}], seller.to_h[:identifiers]
+    assert_equal({"scheme" => "EM", "scheme_version" => nil, "value" => "seller@example.com"},
+      seller.as_json["electronic_address"])
   end
 
   # The attributes are taken from the writers of a model. An attribute
@@ -194,7 +196,11 @@ class ModelSerializationTest < Minitest::Test
       PaymentInstructions.new(payment_means_code: "58"),
       AllowanceCharge.new(charge_indicator: true, amount: 1),
       PrecedingInvoice.new(number: "RE-0"),
-      AdditionalDocument.new(id: "A-1")
+      AdditionalDocument.new(id: "A-1"),
+      CreditTransfer.new, PaymentCard.new, DirectDebit.new, Delivery.new, InvoicingPeriod.new,
+      InvoiceNote.new(content: "x"),
+      ItemAttribute.new(name: "x", value: "y"), Payee.new(name: "x"),
+      SellerTaxRepresentative.new(name: "x"), SellerTaxRepresentativeAddress.new(country_code: "DE")
     ]
   end
 end

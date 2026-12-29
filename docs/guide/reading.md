@@ -6,6 +6,8 @@ outline: deep
 
 Zugpferd can read XRechnung and ZUGFeRD documents in both UBL 2.1 and UN/CEFACT CII into the same data model.
 
+The readers read the business terms of EN 16931, not the extensions of a CIUS, such as the sub invoice lines (`cac:SubInvoiceLine`) or third party payments (`cac:PrepaidPayment`) of the XRechnung extension.
+
 ## UBL Documents
 
 The UBL reader returns a `CreditNote` for a `<CreditNote>` root element. For an `<Invoice>` it takes the model class from the type code, as the CII reader does:
@@ -55,7 +57,10 @@ doc.due_date          # BT-9: Due date (Date object)
 doc.type_code         # BT-3: Document type code (e.g. "380")
 doc.currency_code     # BT-5: Currency code (e.g. "EUR")
 doc.buyer_reference   # BT-10: Buyer reference
-doc.note              # BT-22: Document note
+doc.notes.each do |note|
+  note.content        # BT-22: Invoice note
+  note.subject_code   # BT-21: its subject code, e.g. "AAI"
+end
 doc.payment_terms     # BT-20: Payment terms
 
 # Parties

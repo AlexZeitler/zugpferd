@@ -71,7 +71,7 @@ module Zugpferd
         Model::Seller.new(
           name: name, postal_address: postal_address.to_seller_address,
           identifiers: identifiers.map(&:to_identifier),
-          legal_registration_id: legal_registration_id, vat_identifier: vat_identifier,
+          legal_registration_id: legal_registration_model, vat_identifier: vat_identifier,
           trading_name: trading_name, tax_registration_identifier: tax_registration_identifier,
           legal_form: legal_form, electronic_address: electronic_address&.to_identifier,
           contact: contact&.to_seller_contact
@@ -79,6 +79,11 @@ module Zugpferd
       end
 
       private
+
+      # BT-30 as {Model::Identifier}, without a scheme
+      def legal_registration_model
+        Model::Identifier.new(value: legal_registration_id) if legal_registration_id
+      end
 
       def check_identification
         return if identifiers.any? || legal_registration_id || vat_identifier
