@@ -99,7 +99,7 @@ module Zugpferd
         country_code: "ram:CountryID",
       }.freeze
 
-      # Contact (BG-6 / BG-9)
+      # Seller contact (BG-6) and buyer contact (BG-9)
       CONTACT = "ram:DefinedTradeContact"
       CONTACT_FIELDS = {
         name:      "ram:PersonName",

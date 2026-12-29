@@ -941,7 +941,7 @@ class CIIWriterTest < Minitest::Test
       identifiers: [Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")],
       legal_registration_id: "HRB 1234", trading_name: "Seller", vat_identifier: "DE123456789",
       electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"),
-      contact: Contact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
+      contact: SellerContact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
       postal_address: SellerAddress.new(
         street_name: "Hauptstr. 1", city_name: "Berlin", postal_zone: "10115", country_code: "DE"
       )

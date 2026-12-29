@@ -43,7 +43,7 @@ module SampleInvoice
       postal_zone: "10115",
       street_name: "Teststr. 1"
       )
-    invoice.seller.contact = Zugpferd::Model::Contact.new(
+    invoice.seller.contact = Zugpferd::Model::SellerContact.new(
       name: "Sample contact",
       telephone: "+49 12345678",
       email: "seller@example.com",

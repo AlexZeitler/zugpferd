@@ -2,13 +2,13 @@ require_relative "serializable"
 
 module Zugpferd
   module Model
-    # Contact information (BG-6 / BG-9).
-    class Contact
+    # Buyer contact (BG-9).
+    class BuyerContact
       include Serializable
 
-      # @return [String, nil] BT-41/BT-56 Contact name
-      # @return [String, nil] BT-42/BT-57 Telephone
-      # @return [String, nil] BT-43/BT-58 Email address
+      # @return [String, nil] BT-56 Buyer contact point
+      # @return [String, nil] BT-57 Buyer contact telephone number
+      # @return [String, nil] BT-58 Buyer contact email address
       attr_accessor :name, :telephone, :email
 
       # @param attrs [Hash] attributes set via accessors

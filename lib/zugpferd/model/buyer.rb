@@ -18,7 +18,7 @@ module Zugpferd
       # @return [String, nil] BT-48 Buyer VAT identifier
       # @return [Identifier, nil] BT-49 Buyer electronic address, with its scheme (BT-49-1)
       # @return [BuyerAddress, nil] BG-8 Buyer postal address
-      # @return [Contact, nil] BG-9 Buyer contact
+      # @return [BuyerContact, nil] BG-9 Buyer contact
       attr_accessor :name, :trading_name, :identifier, :legal_registration_id,
                     :vat_identifier, :electronic_address, :postal_address, :contact
 

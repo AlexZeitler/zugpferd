@@ -184,7 +184,7 @@ class ModelSerializationTest < Minitest::Test
     [
       Seller.new(name: "x"), Buyer.new(name: "x"), Identifier.new(value: "x"),
       SellerAddress.new(country_code: "DE"), BuyerAddress.new(country_code: "DE"),
-      DeliverToAddress.new(country_code: "DE"), Contact.new,
+      DeliverToAddress.new(country_code: "DE"), SellerContact.new, BuyerContact.new,
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
       LineAllowanceCharge.new(charge_indicator: true, amount: 1),
       Item.new(name: "x"), Price.new(amount: 1),

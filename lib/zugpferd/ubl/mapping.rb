@@ -110,7 +110,7 @@ module Zugpferd
         country_code: "cac:Country/cbc:IdentificationCode",
       }.freeze
 
-      # Contact (BG-6 / BG-9)
+      # Seller contact (BG-6) and buyer contact (BG-9)
       CONTACT = "cac:Contact"
       CONTACT_FIELDS = {
         name:      "cbc:Name",

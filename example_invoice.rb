@@ -30,7 +30,7 @@ invoice.seller.postal_address = Zugpferd::Model::SellerAddress.new(
   postal_zone: "60311",
   street_name: "Kaiserstr. 42"
 )
-invoice.seller.contact = Zugpferd::Model::Contact.new(
+invoice.seller.contact = Zugpferd::Model::SellerContact.new(
   name: "Max Mustermann",
   telephone: "+49 69 12345678",
   email: "rechnung@zugpferd.example.com"

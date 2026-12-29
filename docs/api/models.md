@@ -95,7 +95,7 @@ seller.electronic_address = Zugpferd::Model::Identifier.new(value: "billing@exam
 | `legal_form` | BT-33 | `String` | Seller additional legal information |
 | `electronic_address` | BT-34 | `Identifier` | Seller electronic address with its scheme (BT-34-1), e.g. "EM" |
 | `postal_address` | BG-5 | `SellerAddress` | Seller postal address |
-| `contact` | BG-6 | `Contact` | Seller contact |
+| `contact` | BG-6 | `SellerContact` | Seller contact |
 
 The UBL writer raises for a seller identifier with the scheme `SEPA`, see [UBL-Specific Notes](/api/ubl#ubl-specific-notes).
 
@@ -116,7 +116,7 @@ buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "04011000-1234
 | `vat_identifier` | BT-48 | `String` | Buyer VAT identifier |
 | `electronic_address` | BT-49 | `Identifier` | Buyer electronic address with its scheme (BT-49-1) |
 | `postal_address` | BG-8 | `BuyerAddress` | Buyer postal address |
-| `contact` | BG-9 | `Contact` | Buyer contact |
+| `contact` | BG-9 | `BuyerContact` | Buyer contact |
 
 EN 16931 allows one buyer identifier, the schemas of UBL and CII allow more. The readers take the first.
 
@@ -181,20 +181,31 @@ invoice.deliver_to_address = Zugpferd::Model::DeliverToAddress.new(country_code:
 | `postal_zone` | BT-78 | `String` | Deliver to post code |
 | `country_subdivision` | BT-79 | `String` | Deliver to country subdivision, such as a federal state |
 
-## Contact (BG-6 / BG-9)
+## SellerContact (BG-6)
 
 ```ruby
-contact = Zugpferd::Model::Contact.new
-contact.name = "Max Mustermann"
-contact.telephone = "+49 30 12345"
-contact.email = "max@example.com"
+seller.contact = Zugpferd::Model::SellerContact.new(
+  name: "Max Mustermann", telephone: "+49 30 12345", email: "max@example.com"
+)
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
-| `name` | BT-41/56 | `String` | Contact name |
-| `telephone` | BT-42/57 | `String` | Telephone |
-| `email` | BT-43/58 | `String` | Email |
+| `name` | BT-41 | `String` | Seller contact point |
+| `telephone` | BT-42 | `String` | Seller contact telephone number |
+| `email` | BT-43 | `String` | Seller contact email address |
+
+## BuyerContact (BG-9)
+
+```ruby
+buyer.contact = Zugpferd::Model::BuyerContact.new(name: "Erika Musterfrau", email: "erika@example.com")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-56 | `String` | Buyer contact point |
+| `telephone` | BT-57 | `String` | Buyer contact telephone number |
+| `email` | BT-58 | `String` | Buyer contact email address |
 
 ## LineItem (BG-25)
 

@@ -108,7 +108,7 @@ module Zugpferd
           legal_form: text(node, PARTY[:legal_form]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
           postal_address: build_party_address(node, Model::SellerAddress),
-          contact: build_party_contact(node),
+          contact: build_party_contact(node, Model::SellerContact),
         )
       end
 
@@ -123,7 +123,7 @@ module Zugpferd
           vat_identifier: text(node, PARTY[:vat_identifier]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
           postal_address: build_party_address(node, Model::BuyerAddress),
-          contact: build_party_contact(node),
+          contact: build_party_contact(node, Model::BuyerContact),
         )
       end
 
@@ -136,9 +136,9 @@ module Zugpferd
         build_address(addr_node, address_class) if addr_node
       end
 
-      def build_party_contact(party_node)
+      def build_party_contact(party_node, contact_class)
         contact_node = party_node.at_xpath(CONTACT, @ns)
-        build_contact(contact_node) if contact_node
+        build_contact(contact_node, contact_class) if contact_node
       end
 
       def build_address(node, address_class)
@@ -158,8 +158,8 @@ module Zugpferd
         build_address(addr_node, Model::DeliverToAddress) if addr_node
       end
 
-      def build_contact(node)
-        Model::Contact.new(
+      def build_contact(node, contact_class)
+        contact_class.new(
           name: text(node, CONTACT_FIELDS[:name]),
           telephone: text(node, CONTACT_FIELDS[:telephone]),
           email: text(node, CONTACT_FIELDS[:email]),
