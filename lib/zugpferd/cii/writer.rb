@@ -128,8 +128,8 @@ module Zugpferd
       def build_agreement(xml, doc)
         xml["ram"].ApplicableHeaderTradeAgreement do
           xml["ram"].BuyerReference doc.buyer_reference if doc.buyer_reference
-          build_party(xml, "SellerTradeParty", doc.seller, seller: true) if doc.seller
-          build_party(xml, "BuyerTradeParty", doc.buyer) if doc.buyer
+          build_party(xml, "SellerTradeParty", doc.seller, doc.seller.identifiers, seller: true) if doc.seller
+          build_party(xml, "BuyerTradeParty", doc.buyer, [doc.buyer.identifier].compact) if doc.buyer
 
           if doc.seller_order_reference
             xml["ram"].SellerOrderReferencedDocument do
@@ -178,11 +178,11 @@ module Zugpferd
       end
 
       # Seller-only terms are written only for the seller
-      def build_party(xml, element_name, party, seller: false)
+      def build_party(xml, element_name, party, identifiers, seller: false)
         xml["ram"].send(element_name) do
-          if party.identifier
-            xml["ram"].ID party.identifier
-          end
+          with_scheme, without_scheme = identifiers.partition(&:scheme)
+          without_scheme.each { |identifier| xml["ram"].ID identifier.value }
+          with_scheme.each { |identifier| xml["ram"].GlobalID(identifier.value, schemeID: identifier.scheme) }
 
           xml["ram"].Name party.name
 
@@ -202,8 +202,8 @@ module Zugpferd
           if party.electronic_address
             xml["ram"].URIUniversalCommunication do
               attrs = {}
-              attrs[:schemeID] = party.electronic_address_scheme if party.electronic_address_scheme
-              xml["ram"].URIID(party.electronic_address, attrs)
+              attrs[:schemeID] = party.electronic_address.scheme if party.electronic_address.scheme
+              xml["ram"].URIID(party.electronic_address.value, attrs)
             end
           end
 

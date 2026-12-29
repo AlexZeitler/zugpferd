@@ -21,10 +21,9 @@ invoice.customization_id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:ko
 invoice.profile_id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
 
 # Seller
-invoice.seller = Zugpferd::Model::TradeParty.new(name: "Zugpferd GmbH")
+invoice.seller = Zugpferd::Model::Seller.new(name: "Zugpferd GmbH")
 invoice.seller.vat_identifier = "DE123456789"
-invoice.seller.electronic_address = "zugpferd@example.com"
-invoice.seller.electronic_address_scheme = "EM"
+invoice.seller.electronic_address = Zugpferd::Model::Identifier.new(value: "zugpferd@example.com", scheme: "EM")
 invoice.seller.postal_address = Zugpferd::Model::PostalAddress.new(
   country_code: "DE",
   city_name: "Frankfurt am Main",
@@ -38,9 +37,8 @@ invoice.seller.contact = Zugpferd::Model::Contact.new(
 )
 
 # Buyer
-invoice.buyer = Zugpferd::Model::TradeParty.new(name: "Muster AG")
-invoice.buyer.electronic_address = "muster@example.com"
-invoice.buyer.electronic_address_scheme = "EM"
+invoice.buyer = Zugpferd::Model::Buyer.new(name: "Muster AG")
+invoice.buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "muster@example.com", scheme: "EM")
 invoice.buyer.postal_address = Zugpferd::Model::PostalAddress.new(
   country_code: "DE",
   city_name: "Berlin",

@@ -142,10 +142,18 @@ class ModelSerializationTest < Minitest::Test
   end
 
   def test_a_model_of_a_document_on_its_own
-    party = TradeParty.new(name: "Seller GmbH", postal_address: PostalAddress.new(country_code: "DE"))
+    seller = Seller.new(name: "Seller GmbH", postal_address: PostalAddress.new(country_code: "DE"))
 
-    assert_equal({ "country_code" => "DE" }, JSON.parse(party.to_json)["postal_address"].compact)
-    assert_equal "Seller GmbH", party.to_h[:name]
+    assert_equal({ "country_code" => "DE" }, JSON.parse(seller.to_json)["postal_address"].compact)
+    assert_equal "Seller GmbH", seller.to_h[:name]
+  end
+
+  def test_identifiers_are_hashes_with_value_and_scheme
+    seller = Seller.new(name: "Seller GmbH", identifiers: [Identifier.new(value: "4000001123452", scheme: "0088")],
+                        electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"))
+
+    assert_equal [{ scheme: "0088", value: "4000001123452" }], seller.to_h[:identifiers]
+    assert_equal({ "scheme" => "EM", "value" => "seller@example.com" }, seller.as_json["electronic_address"])
   end
 
   # The attributes are taken from the writers of a model. An attribute
@@ -174,7 +182,8 @@ class ModelSerializationTest < Minitest::Test
   # One of each model that is part of a document
   def one_of_each_model
     [
-      TradeParty.new(name: "x"), PostalAddress.new(country_code: "DE"), Contact.new,
+      Seller.new(name: "x"), Buyer.new(name: "x"), Identifier.new(value: "x"),
+      PostalAddress.new(country_code: "DE"), Contact.new,
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
       LineAllowanceCharge.new(charge_indicator: true, amount: 1),
       Item.new(name: "x"), Price.new(amount: 1),

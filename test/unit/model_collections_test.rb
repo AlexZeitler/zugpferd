@@ -12,6 +12,7 @@ class ModelCollectionsTest < Minitest::Test
     Invoice => %i[line_items allowance_charges preceding_invoices additional_documents],
     TaxBreakdown => %i[subtotals],
     LineItem => %i[allowance_charges],
+    Seller => %i[identifiers],
   }.freeze
 
   def test_every_collection_starts_empty
@@ -87,6 +88,7 @@ class ModelCollectionsTest < Minitest::Test
     assert_raises(ArgumentError) do
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1, allowance_charges: nil)
     end
+    assert_raises(ArgumentError) { Seller.new(name: "Seller GmbH", identifiers: nil) }
   end
 
   def test_every_document_class_has_the_collections_of_a_document
@@ -119,6 +121,7 @@ class ModelCollectionsTest < Minitest::Test
       Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15)),
       TaxBreakdown.new(tax_amount: 1, currency_code: "EUR"),
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
+      Seller.new(name: "Seller GmbH"),
     ]
   end
 end

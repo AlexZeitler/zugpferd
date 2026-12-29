@@ -105,8 +105,8 @@ invoice = Zugpferd::Model::Invoice.new(
   currency_code: "EUR",
 )
 
-invoice.seller = Zugpferd::Model::TradeParty.new(name: "Seller GmbH")
-invoice.buyer  = Zugpferd::Model::TradeParty.new(name: "Buyer AG")
+invoice.seller = Zugpferd::Model::Seller.new(name: "Seller GmbH")
+invoice.buyer  = Zugpferd::Model::Buyer.new(name: "Buyer AG")
 
 # ... set line items, tax, totals, payment ...
 
@@ -206,7 +206,9 @@ The model maps to the Business Groups of EN 16931:
 | `Model::SelfBilledInvoice` | BG-0 | Self-billed Invoice (389) |
 | `Model::PartialInvoice` | BG-0 | Partial Invoice (326) |
 | `Model::PrepaymentInvoice` | BG-0 | Prepayment Invoice (386) |
-| `Model::TradeParty` | BG-4 / BG-7 | Seller / Buyer |
+| `Model::Seller` | BG-4 | Seller |
+| `Model::Buyer` | BG-7 | Buyer |
+| `Model::Identifier` | | Identifier with its scheme, e.g. of the seller (BT-29) |
 | `Model::PostalAddress` | BG-5 / BG-8 | Postal address |
 | `Model::Contact` | BG-6 / BG-9 | Contact information |
 | `Model::LineItem` | BG-25 | Invoice line |

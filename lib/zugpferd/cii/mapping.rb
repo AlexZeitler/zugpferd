@@ -76,11 +76,10 @@ module Zugpferd
       # Buyer (BG-7)
       BUYER = "#{AGREEMENT}/ram:BuyerTradeParty"
 
-      # TradeParty fields
       PARTY = {
         name:                  "ram:Name",
         trading_name:          "ram:SpecifiedLegalOrganization/ram:TradingBusinessName",
-        identifier:            "ram:ID",
+        identifiers:           "ram:ID | ram:GlobalID",
         legal_registration_id: "ram:SpecifiedLegalOrganization/ram:ID",
         legal_form:            "ram:Description",
         vat_identifier:        "ram:SpecifiedTaxRegistration/ram:ID[@schemeID='VA']",

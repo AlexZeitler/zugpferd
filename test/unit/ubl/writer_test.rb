@@ -75,19 +75,9 @@ class UBLWriterTest < Minitest::Test
     assert_equal "DE123456789", seller.vat_identifier
   end
 
-  def test_omits_tax_registration_identifier_of_buyer
-    invoice = invoice_with_seller_tax_ids
-    invoice.buyer = TradeParty.new(
-      name: "Buyer AG", vat_identifier: "DE987654321", tax_registration_identifier: "99/999/99999"
-    )
-    schemes = write(invoice).xpath("//cac:AccountingCustomerParty//cac:PartyTaxScheme/cac:TaxScheme/cbc:ID", UBL_NS)
-
-    assert_equal %w[VAT], schemes.map(&:text)
-  end
-
   def test_ignores_tax_registration_identifier_of_buyer_when_reading
     invoice = invoice_with_seller_tax_ids
-    invoice.buyer = TradeParty.new(name: "Buyer AG", vat_identifier: "DE987654321")
+    invoice.buyer = Buyer.new(name: "Buyer AG", vat_identifier: "DE987654321")
     doc = write(invoice)
     vat = doc.at_xpath("//cac:AccountingCustomerParty//cac:PartyTaxScheme", UBL_NS)
     fc = vat.dup
@@ -96,8 +86,82 @@ class UBLWriterTest < Minitest::Test
     vat.add_next_sibling(fc)
     read = Zugpferd::UBL::Reader.new.read(doc.to_xml)
 
-    assert_nil read.buyer.tax_registration_identifier
+    refute_includes read.buyer.to_h.values, "99/999/99999"
     assert_equal "201/113/40209", read.seller.tax_registration_identifier
+  end
+
+  def test_writes_each_seller_identifier_as_party_identification
+    invoice = invoice_with_seller_tax_ids
+    invoice.seller.identifiers = [Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")]
+    ids = write(invoice).xpath("//cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID", UBL_NS)
+
+    assert_equal %w[S-1 4000001123452], ids.map(&:text)
+    assert_equal [nil, "0088"], ids.map { |id| id["schemeID"] }
+  end
+
+  def test_seller_identifiers_and_creditor_identifier_survive_roundtrip
+    invoice = invoice_with_due_date
+    invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
+      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088"),
+    ])
+    invoice.payment_instructions.creditor_reference_id = "DE98ZZZ09999999999"
+    read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice))
+
+    assert_equal [["S-1", nil], ["4000001123452", "0088"]], read.seller.identifiers.map { |id| [id.value, id.scheme] }
+    assert_equal "DE98ZZZ09999999999", read.payment_instructions.creditor_reference_id
+  end
+
+  def test_reads_no_seller_identifier_with_the_scheme_sepa_of_the_creditor_identifier
+    xml = Zugpferd::UBL::Writer.new.write(invoice_with_seller_tax_ids).sub(
+      "<cac:PartyLegalEntity>",
+      '<cac:PartyIdentification><cbc:ID schemeID="SEPA">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification>' \
+      "<cac:PartyLegalEntity>"
+    )
+
+    assert_empty Zugpferd::UBL::Reader.new.read(xml).seller.identifiers
+  end
+
+  def test_raises_for_a_seller_identifier_with_the_scheme_sepa
+    invoice = invoice_with_seller_tax_ids
+    invoice.seller.identifiers << Identifier.new(value: "DE98ZZZ09999999999", scheme: "SEPA")
+
+    error = assert_raises(Zugpferd::UnwritableValueError) { Zugpferd::UBL::Writer.new.write(invoice) }
+    assert_equal "BT-29", error.business_term
+    assert_includes error.ways_out.first, "payment instructions (BG-16)"
+  end
+
+  def test_writes_buyer_identifier_and_electronic_address_with_scheme
+    invoice = invoice_with_seller_tax_ids
+    invoice.buyer = Buyer.new(name: "Buyer AG",
+      identifier: Identifier.new(value: "4000001987658", scheme: "0088"),
+      electronic_address: Identifier.new(value: "04011000-1234512345-06", scheme: "0204"))
+    party = write(invoice).at_xpath("//cac:AccountingCustomerParty/cac:Party", UBL_NS)
+
+    assert_equal %w[EndpointID PartyIdentification PartyLegalEntity], party.element_children.map(&:name)
+    assert_equal "0204", party.at_xpath("cbc:EndpointID", UBL_NS)["schemeID"]
+    assert_equal "0088", party.at_xpath("cac:PartyIdentification/cbc:ID", UBL_NS)["schemeID"]
+  end
+
+  def test_buyer_identifier_and_electronic_address_survive_roundtrip
+    invoice = invoice_with_seller_tax_ids
+    invoice.buyer = Buyer.new(name: "Buyer AG",
+      identifier: Identifier.new(value: "B-1"),
+      electronic_address: Identifier.new(value: "04011000-1234512345-06", scheme: "0204"))
+    read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice)).buyer
+
+    assert_equal ["B-1", nil], [read.identifier.value, read.identifier.scheme]
+    assert_equal %w[04011000-1234512345-06 0204], [read.electronic_address.value, read.electronic_address.scheme]
+  end
+
+  def test_reads_the_first_of_several_buyer_identifiers_that_the_schema_allows
+    invoice = invoice_with_seller_tax_ids
+    invoice.buyer = Buyer.new(name: "Buyer AG", identifier: Identifier.new(value: "B-1"))
+    xml = Zugpferd::UBL::Writer.new.write(invoice).sub(
+      %r{(<cac:AccountingCustomerParty>.*?</cac:PartyIdentification>)}m,
+      '\\1<cac:PartyIdentification><cbc:ID>B-2</cbc:ID></cac:PartyIdentification>'
+    )
+
+    assert_equal "B-1", Zugpferd::UBL::Reader.new.read(xml).buyer.identifier.value
   end
 
   def test_writes_payment_service_provider_identifier_in_the_account
@@ -283,11 +347,10 @@ class UBLWriterTest < Minitest::Test
     assert_equal Date.new(2024, 6, 29), read.due_date
   end
 
-  def test_writes_legal_form_of_seller_only
+  def test_writes_legal_form_of_seller
     doc = write(invoice_with_legal_forms)
 
     assert_equal "Handelsregister Bremen HRB 1", xpath_text(doc, "//cac:AccountingSupplierParty//cbc:CompanyLegalForm")
-    assert_nil doc.at_xpath("//cac:AccountingCustomerParty//cbc:CompanyLegalForm", UBL_NS)
   end
 
   def test_ignores_legal_form_of_buyer_when_reading
@@ -297,7 +360,7 @@ class UBLWriterTest < Minitest::Test
     )
     read = Zugpferd::UBL::Reader.new.read(xml)
 
-    assert_nil read.buyer.legal_form
+    refute_includes read.buyer.to_h.values, "AG"
     assert_equal "Handelsregister Bremen HRB 1", read.seller.legal_form
   end
 
@@ -349,7 +412,7 @@ class UBLWriterTest < Minitest::Test
     invoice = invoice_with_order_reference
     invoice.contract_reference = "C-98765"
     invoice.project_reference = "PROJ-1"
-    invoice.seller = TradeParty.new(name: "Seller GmbH")
+    invoice.seller = Seller.new(name: "Seller GmbH")
     doc = write(invoice)
     names = doc.root.element_children.map(&:name)
 
@@ -594,7 +657,7 @@ class UBLWriterTest < Minitest::Test
 
   def invoice_with_seller_tax_ids
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
-    invoice.seller = TradeParty.new(
+    invoice.seller = Seller.new(
       name: "Seller GmbH", vat_identifier: "DE123456789", tax_registration_identifier: "201/113/40209"
     )
     invoice
@@ -662,8 +725,8 @@ class UBLWriterTest < Minitest::Test
 
   def invoice_with_legal_forms
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15))
-    invoice.seller = TradeParty.new(name: "Seller GmbH", legal_form: "Handelsregister Bremen HRB 1")
-    invoice.buyer = TradeParty.new(name: "Buyer AG", legal_form: "AG")
+    invoice.seller = Seller.new(name: "Seller GmbH", legal_form: "Handelsregister Bremen HRB 1")
+    invoice.buyer = Buyer.new(name: "Buyer AG")
     invoice
   end
 end

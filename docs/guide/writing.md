@@ -23,10 +23,9 @@ invoice.customization_id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:ko
 invoice.profile_id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
 
 # Seller
-invoice.seller = Zugpferd::Model::TradeParty.new(name: "Seller GmbH")
+invoice.seller = Zugpferd::Model::Seller.new(name: "Seller GmbH")
 invoice.seller.vat_identifier = "DE123456789"
-invoice.seller.electronic_address = "seller@example.com"
-invoice.seller.electronic_address_scheme = "EM"
+invoice.seller.electronic_address = Zugpferd::Model::Identifier.new(value: "seller@example.com", scheme: "EM")
 invoice.seller.postal_address = Zugpferd::Model::PostalAddress.new(
   country_code: "DE",
   city_name: "Frankfurt am Main",
@@ -35,9 +34,8 @@ invoice.seller.postal_address = Zugpferd::Model::PostalAddress.new(
 )
 
 # Buyer
-invoice.buyer = Zugpferd::Model::TradeParty.new(name: "Buyer AG")
-invoice.buyer.electronic_address = "buyer@example.com"
-invoice.buyer.electronic_address_scheme = "EM"
+invoice.buyer = Zugpferd::Model::Buyer.new(name: "Buyer AG")
+invoice.buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "buyer@example.com", scheme: "EM")
 invoice.buyer.postal_address = Zugpferd::Model::PostalAddress.new(
   country_code: "DE",
   city_name: "Munich",
@@ -165,6 +163,7 @@ A writer raises `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write
 | Due date (BT-9) of a credit note without payment instructions (BG-16) | UBL writer | Add payment instructions with a payment means code (BT-81), or write CII |
 | Payment account name (BT-85) or payment service provider identifier (BT-86) without the payment account identifier (BT-84) | Both | Add BT-84, or leave BT-85 and BT-86 out |
 | A VAT breakdown entry (BG-23) or a document level allowance or charge (BG-20/BG-21) whose `currency_code` is not the invoice currency (BT-5): CII has no place for its currency | CII writer | Convert the amount to BT-5, or write UBL |
+| A seller identifier (BT-29) with the scheme `SEPA`: UBL writes the bank assigned creditor identifier (BT-90) there, and a recipient would read it as such | UBL writer | Set the creditor identifier as `creditor_reference_id` of the payment instructions (BG-16), or write CII |
 
 The error has the parts of its message as attributes:
 

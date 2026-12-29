@@ -83,8 +83,8 @@ module Zugpferd
           profile_id: text(root, INVOICE[:profile_id]),
           note: text(root, INVOICE[:note]),
           payment_terms: text(root, PAYMENT_TERMS_NOTE),
-          seller: build_party(root.at_xpath(SELLER, @ns), seller: true),
-          buyer: build_party(root.at_xpath(BUYER, @ns)),
+          seller: build_seller(root.at_xpath(SELLER, @ns)),
+          buyer: build_buyer(root.at_xpath(BUYER, @ns)),
           line_items: root.xpath(line_element, @ns).map { |n| build_line_item(n) },
           allowance_charges: root.xpath(ALLOWANCE_CHARGE, @ns).map { |n| build_allowance_charge(n) },
           preceding_invoices: root.xpath(PRECEDING_INVOICE, @ns).map { |n| build_preceding_invoice(n) },
@@ -95,31 +95,50 @@ module Zugpferd
         )
       end
 
-      # Seller-only terms are read only for the seller
-      def build_party(node, seller: false)
+      def build_seller(node)
         return nil unless node
 
-        party = Model::TradeParty.new(
+        Model::Seller.new(
           name: text(node, PARTY[:name]),
           trading_name: text(node, PARTY[:trading_name]),
-          identifier: text(node, PARTY[:identifier]),
+          identifiers: node.xpath(PARTY[:seller_identifiers], @ns).map { |element| build_identifier(element) },
           legal_registration_id: text(node, PARTY[:legal_registration_id]),
-          legal_form: (text(node, PARTY[:legal_form]) if seller),
           vat_identifier: text(node, PARTY[:vat_identifier]),
-          tax_registration_identifier: (text(node, PARTY[:tax_registration_identifier]) if seller),
-          electronic_address: text(node, PARTY[:electronic_address]),
+          tax_registration_identifier: text(node, PARTY[:tax_registration_identifier]),
+          legal_form: text(node, PARTY[:legal_form]),
+          electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
+          postal_address: build_party_address(node),
+          contact: build_party_contact(node),
         )
+      end
 
-        endpoint = node.at_xpath(PARTY[:electronic_address], @ns)
-        party.electronic_address_scheme = endpoint["schemeID"] if endpoint
+      def build_buyer(node)
+        return nil unless node
 
-        addr_node = node.at_xpath(POSTAL_ADDRESS, @ns)
-        party.postal_address = build_postal_address(addr_node) if addr_node
+        Model::Buyer.new(
+          name: text(node, PARTY[:name]),
+          trading_name: text(node, PARTY[:trading_name]),
+          identifier: build_identifier(node.at_xpath(PARTY[:identifiers], @ns)),
+          legal_registration_id: text(node, PARTY[:legal_registration_id]),
+          vat_identifier: text(node, PARTY[:vat_identifier]),
+          electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
+          postal_address: build_party_address(node),
+          contact: build_party_contact(node),
+        )
+      end
 
-        contact_node = node.at_xpath(CONTACT, @ns)
-        party.contact = build_contact(contact_node) if contact_node
+      def build_identifier(element)
+        Model::Identifier.new(value: element.text, scheme: element["schemeID"]) if element
+      end
 
-        party
+      def build_party_address(party_node)
+        addr_node = party_node.at_xpath(POSTAL_ADDRESS, @ns)
+        build_postal_address(addr_node) if addr_node
+      end
+
+      def build_party_contact(party_node)
+        contact_node = party_node.at_xpath(CONTACT, @ns)
+        build_contact(contact_node) if contact_node
       end
 
       def build_postal_address(node)
@@ -151,10 +170,7 @@ module Zugpferd
         means_node = root.at_xpath(PAYMENT_MEANS, @ns)
         return nil unless means_node
 
-        # BT-90: In UBL, creditor reference is a PartyIdentification with schemeID="SEPA" on the seller
-        creditor_ref = root.at_xpath(
-          "#{SELLER}/cac:PartyIdentification/cbc:ID[@schemeID='SEPA']", @ns
-        )&.text
+        creditor_ref = text(root, "#{SELLER}/#{CREDITOR_REFERENCE}")
 
         Model::PaymentInstructions.new(
           payment_means_code: text(means_node, PAYMENT[:payment_means_code]),

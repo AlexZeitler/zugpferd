@@ -52,8 +52,8 @@ invoice = Zugpferd::Model::Invoice.new(
 | `profile_id` | BT-23 | `String` | Business process type |
 | `note` | BT-22 | `String` | Invoice note |
 | `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |
-| `seller` | BG-4 | `TradeParty` | Seller party |
-| `buyer` | BG-7 | `TradeParty` | Buyer party |
+| `seller` | BG-4 | `Seller` | Seller |
+| `buyer` | BG-7 | `Buyer` | Buyer |
 | `line_items` | BG-25 | `Array<LineItem>` | Invoice lines |
 | `allowance_charges` | BG-20/21 | `Array<AllowanceCharge>` | Document-level allowances/charges |
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoice references (CII carries one, the CII writer raises for more) |
@@ -76,27 +76,62 @@ All document types share the same attributes (see table above). When using UBL, 
 
 `Zugpferd::Model::DocumentTypes.class_for(type_code)` returns the model class the readers use for a type code.
 
-## TradeParty (BG-4 / BG-7)
-
-Seller or buyer party.
+## Seller (BG-4)
 
 ```ruby
-party = Zugpferd::Model::TradeParty.new(name: "Company GmbH")
+seller = Zugpferd::Model::Seller.new(name: "Company GmbH")
+seller.identifiers << Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
+seller.electronic_address = Zugpferd::Model::Identifier.new(value: "billing@example.com", scheme: "EM")
 ```
 
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
-| `name` | BT-27/44 | `String` | Legal name (required) |
-| `trading_name` | BT-28/45 | `String` | Trading name |
-| `identifier` | BT-29/46 | `String` | Party identifier |
-| `legal_registration_id` | BT-30/47 | `String` | Legal registration ID |
-| `legal_form` | BT-33 | `String` | Company legal form (seller only) |
-| `vat_identifier` | BT-31/48 | `String` | VAT identifier |
-| `tax_registration_identifier` | BT-32 | `String` | Seller tax registration identifier, e.g. the German tax number (seller only) |
-| `electronic_address` | BT-34/49 | `String` | Electronic address |
-| `electronic_address_scheme` | BT-34-1/49-1 | `String` | Scheme ID (e.g. "EM") |
-| `postal_address` | BG-5/8 | `PostalAddress` | Postal address |
-| `contact` | BG-6/9 | `Contact` | Contact information |
+| `name` | BT-27 | `String` | Seller name (required) |
+| `trading_name` | BT-28 | `String` | Seller trading name |
+| `identifiers` | BT-29 | `Array<Identifier>` | Seller identifiers, each with its scheme (BT-29-1) |
+| `legal_registration_id` | BT-30 | `String` | Seller legal registration identifier |
+| `vat_identifier` | BT-31 | `String` | Seller VAT identifier |
+| `tax_registration_identifier` | BT-32 | `String` | Seller tax registration identifier, e.g. the German tax number |
+| `legal_form` | BT-33 | `String` | Seller additional legal information |
+| `electronic_address` | BT-34 | `Identifier` | Seller electronic address with its scheme (BT-34-1), e.g. "EM" |
+| `postal_address` | BG-5 | `PostalAddress` | Seller postal address |
+| `contact` | BG-6 | `Contact` | Seller contact |
+
+The UBL writer raises for a seller identifier with the scheme `SEPA`, see [UBL-Specific Notes](/api/ubl#ubl-specific-notes).
+
+## Buyer (BG-7)
+
+```ruby
+buyer = Zugpferd::Model::Buyer.new(name: "Customer AG")
+buyer.identifier = Zugpferd::Model::Identifier.new(value: "4000001987658", scheme: "0088")
+buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "04011000-1234512345-06", scheme: "0204")
+```
+
+| Attribute | BT | Type | Description |
+|-----------|-----|------|-------------|
+| `name` | BT-44 | `String` | Buyer name (required) |
+| `trading_name` | BT-45 | `String` | Buyer trading name |
+| `identifier` | BT-46 | `Identifier` | Buyer identifier with its scheme (BT-46-1) |
+| `legal_registration_id` | BT-47 | `String` | Buyer legal registration identifier |
+| `vat_identifier` | BT-48 | `String` | Buyer VAT identifier |
+| `electronic_address` | BT-49 | `Identifier` | Buyer electronic address with its scheme (BT-49-1) |
+| `postal_address` | BG-8 | `PostalAddress` | Buyer postal address |
+| `contact` | BG-9 | `Contact` | Buyer contact |
+
+EN 16931 allows one buyer identifier, the schemas of UBL and CII allow more. The readers take the first.
+
+## Identifier
+
+The data type "Identifier" of EN 16931-1, section 6.5.6: an identifier with the scheme it belongs to.
+
+```ruby
+Zugpferd::Model::Identifier.new(value: "4000001123452", scheme: "0088")
+```
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `value` | `String` | The identifier (required) |
+| `scheme` | `String` | Identification scheme identifier, e.g. an ISO 6523 ICD code such as "0088", or "EM" |
 
 ## PostalAddress (BG-5 / BG-8 / BG-15)
 

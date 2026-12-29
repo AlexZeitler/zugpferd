@@ -29,14 +29,16 @@ module Zugpferd
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
-      #   no payment instructions (BG-16), or if the payment account name (BT-85) or the
-      #   payment service provider identifier (BT-86) comes without the account (BT-84)
+      #   no payment instructions (BG-16), if the payment account name (BT-85) or the
+      #   payment service provider identifier (BT-86) comes without the account (BT-84),
+      #   or if a seller identifier (BT-29) has the scheme SEPA
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
       #   than two decimals; it holds every such amount
       def write(document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
         check_due_date(document)
         check_payment_account(document.payment_instructions, "UBL")
+        check_seller_identifiers(document)
         @strict_findings = []
 
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
@@ -68,6 +70,16 @@ module Zugpferd
           limit: "a credit note has a place for the due date only in the payment instructions (BG-16), " \
                  "and the document has none",
           ways_out: ["add payment instructions (BG-16) with a payment means code (BT-81)", "write CII"])
+      end
+
+      def check_seller_identifiers(doc)
+        return unless doc.seller&.identifiers&.any? { |identifier| identifier.scheme == CREDITOR_REFERENCE_SCHEME }
+
+        raise UnwritableValueError.new("BT-29", syntax: "UBL",
+          limit: "UBL writes a seller identifier with the scheme #{CREDITOR_REFERENCE_SCHEME} where it writes " \
+                 "the bank assigned creditor identifier (BT-90), and a recipient would read it as such",
+          ways_out: ["set the creditor identifier as creditor_reference_id of the payment instructions (BG-16)",
+                     "write CII"])
       end
 
       def build_document(xml, doc)
@@ -117,37 +129,33 @@ module Zugpferd
         date.respond_to?(:strftime) ? date.strftime("%Y-%m-%d") : date.to_s
       end
 
-      def build_supplier(xml, party, payment_instructions = nil)
+      def build_supplier(xml, seller, payment_instructions = nil)
         xml["cac"].AccountingSupplierParty do
-          build_party(xml, party,
+          build_party(xml, seller, seller.identifiers,
             creditor_reference_id: payment_instructions&.creditor_reference_id, seller: true)
         end
       end
 
-      def build_customer(xml, party)
+      def build_customer(xml, buyer)
         xml["cac"].AccountingCustomerParty do
-          build_party(xml, party)
+          build_party(xml, buyer, [buyer.identifier].compact)
         end
       end
 
       # Seller-only terms are written only for the seller
-      def build_party(xml, party, creditor_reference_id: nil, seller: false)
+      def build_party(xml, party, identifiers, creditor_reference_id: nil, seller: false)
         xml["cac"].Party do
-          if party.electronic_address
-            attrs = {}
-            attrs[:schemeID] = party.electronic_address_scheme if party.electronic_address_scheme
-            xml["cbc"].EndpointID(party.electronic_address, attrs)
-          end
+          build_identifier(xml, "EndpointID", party.electronic_address) if party.electronic_address
 
-          if party.identifier
+          identifiers.each do |identifier|
             xml["cac"].PartyIdentification do
-              xml["cbc"].ID party.identifier
+              build_identifier(xml, "ID", identifier)
             end
           end
 
           if creditor_reference_id
             xml["cac"].PartyIdentification do
-              xml["cbc"].ID(creditor_reference_id, schemeID: "SEPA")
+              xml["cbc"].ID(creditor_reference_id, schemeID: CREDITOR_REFERENCE_SCHEME)
             end
           end
 
@@ -185,6 +193,12 @@ module Zugpferd
 
           build_contact(xml, party.contact) if party.contact
         end
+      end
+
+      def build_identifier(xml, element_name, identifier)
+        attrs = {}
+        attrs[:schemeID] = identifier.scheme if identifier.scheme
+        xml["cbc"].send(element_name, identifier.value, attrs)
       end
 
       def build_postal_address(xml, addr)

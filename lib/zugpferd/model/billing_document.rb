@@ -35,8 +35,8 @@ module Zugpferd
       # @return [String, nil] BT-23 Business process type
       # @return [String, nil] BT-22 Invoice note
       # @return [String, nil] BT-20 Payment terms
-      # @return [TradeParty, nil] BG-4 Seller party
-      # @return [TradeParty, nil] BG-7 Buyer party
+      # @return [Seller, nil] BG-4 Seller
+      # @return [Buyer, nil] BG-7 Buyer
       # @return [Array<LineItem>] BG-25 Invoice lines
       # @return [TaxBreakdown, nil] BG-23 VAT breakdown
       # @return [MonetaryTotals, nil] BG-22 Document totals
