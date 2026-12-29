@@ -56,6 +56,7 @@ doc.type_code         # BT-3: Document type code (e.g. "380")
 doc.currency_code     # BT-5: Currency code (e.g. "EUR")
 doc.buyer_reference   # BT-10: Buyer reference
 doc.note              # BT-22: Document note
+doc.payment_terms     # BT-20: Payment terms
 
 # Parties
 doc.seller.name                    # BT-27: Seller name

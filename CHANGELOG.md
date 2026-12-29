@@ -27,12 +27,15 @@
 
 **Breaking:** the collections of the models (`line_items`, `allowance_charges`, `preceding_invoices` and `additional_documents` of a document, `TaxBreakdown#subtotals`, `LineItem#allowance_charges`) raise `ArgumentError` where anything but an Array is assigned, `nil` included. Before, the model kept any value, and the UBL and CII writers raised `NoMethodError` when they wrote the document, e.g. for `nil` or a single line without brackets ([#82](https://github.com/zugpferd-dev/zugpferd/issues/82))
 
+**Breaking:** payment terms (BT-20) are `BillingDocument#payment_terms`. `PaymentInstructions#note` is removed. Before, the terms were the note of the payment instructions (BG-16), though BT-20 belongs to the invoice, as the due date (BT-9) does. Replace `payment_instructions.note` with `payment_terms` on the document
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
 - CII writer writes a payment account identifier (BT-84) that does not have the form of an IBAN as `ram:ProprietaryID`. Before, it wrote every account as `ram:IBANID`
 - UBL and CII writers write the VAT amounts (BT-110, BT-116, BT-117) of a breakdown without a currency of its own in the invoice currency (BT-5). Before, `TaxBreakdown` and `TaxSubtotal` required one, and an invoice whose `currency_code` changed after its breakdown was built kept its VAT in the old currency, which fails BR-CO-15
 - All PDF embedders write the International Color Consortium's `sRGB2014.icc` into the output intent instead of Ghostscript's `default_rgb.icc`, which is AGPL-licensed. The profile ships with the gem, so `bin/setup-schemas` no longer downloads it, and a Gemfile pointing at a git ref works with `IncrementalEmbedder`
+- UBL and CII readers and writers read and write the payment terms (BT-20) of an invoice without payment instructions (BG-16). Before, the readers lost them and the writers had no place for them
 
 ## [0.15.0] - 2026-12-28
 

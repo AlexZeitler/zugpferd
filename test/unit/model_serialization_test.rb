@@ -11,7 +11,7 @@ class ModelSerializationTest < Minitest::Test
     additional_documents allowance_charges buyer buyer_accounting_reference buyer_reference
     contract_reference currency_code customization_id deliver_to_address delivery_date due_date
     invoicing_period_end_date invoicing_period_start_date issue_date line_items monetary_totals note
-    number payment_instructions preceding_invoices profile_id project_reference purchase_order_reference
+    number payment_instructions payment_terms preceding_invoices profile_id project_reference purchase_order_reference
     seller seller_order_reference tax_breakdown tax_currency_code type_code
   ].freeze
 
