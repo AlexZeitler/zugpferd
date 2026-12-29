@@ -95,7 +95,7 @@ module Zugpferd
         build_payment_means(xml, doc.payment_instructions, doc.due_date) if doc.payment_instructions
         build_payment_terms(xml, doc.payment_instructions) if doc.payment_instructions&.note
         doc.allowance_charges.each { |ac| build_allowance_charge(xml, ac, doc.currency_code) }
-        build_tax_total(xml, doc.tax_breakdown) if doc.tax_breakdown
+        build_tax_total(xml, doc.tax_breakdown, doc.currency_code) if doc.tax_breakdown
         build_tax_currency_total(xml, doc) if doc.tax_currency_code && doc.tax_breakdown&.tax_amount_in_tax_currency
         build_monetary_total(xml, doc.monetary_totals, doc.currency_code) if doc.monetary_totals
         doc.line_items.each { |li| build_line(xml, li, doc.currency_code) }
@@ -321,16 +321,18 @@ module Zugpferd
         end
       end
 
-      def build_tax_total(xml, breakdown)
+      # The amounts in the currency the model states, else in the invoice
+      # currency (BT-5)
+      def build_tax_total(xml, breakdown, currency_code)
         xml["cac"].TaxTotal do
           xml["cbc"].TaxAmount(format_decimal(breakdown.tax_amount),
-                               currencyID: breakdown.currency_code)
+                               currencyID: breakdown.currency_code || currency_code)
           breakdown.subtotals.each do |sub|
             xml["cac"].TaxSubtotal do
               xml["cbc"].TaxableAmount(format_decimal(sub.taxable_amount),
-                                       currencyID: sub.currency_code)
+                                       currencyID: sub.currency_code || currency_code)
               xml["cbc"].TaxAmount(format_decimal(sub.tax_amount),
-                                   currencyID: sub.currency_code)
+                                   currencyID: sub.currency_code || currency_code)
               xml["cac"].TaxCategory do
                 xml["cbc"].ID sub.category_code
                 xml["cbc"].Percent format_decimal(sub.percent) if sub.percent
@@ -382,7 +384,10 @@ module Zugpferd
         end
       end
 
+      # The amounts in the currency the model states, else in the invoice
+      # currency (BT-5)
       def build_allowance_charge(xml, ac, currency_code)
+        currency_code = ac.currency_code || currency_code
         xml["cac"].AllowanceCharge do
           xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
           xml["cbc"].AllowanceChargeReasonCode ac.reason_code if ac.reason_code

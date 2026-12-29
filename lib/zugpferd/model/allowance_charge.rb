@@ -37,7 +37,8 @@ module Zugpferd
       # @return [BigDecimal, nil] BT-94/BT-101 Percentage
       # @return [String, nil] BT-95/BT-102 Tax category code
       # @return [BigDecimal, nil] BT-96/BT-103 Tax rate
-      # @return [String, nil] Currency code
+      # @return [String, nil] Currency of the amounts as a document states it.
+      #   +nil+ means the invoice currency (BT-5)
       attr_accessor :charge_indicator, :reason, :reason_code, :tax_category_code, :currency_code
       attr_reader :amount, :base_amount, :multiplier_factor, :tax_percent
 

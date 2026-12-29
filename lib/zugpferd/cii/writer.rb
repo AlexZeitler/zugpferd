@@ -26,10 +26,13 @@ module Zugpferd
       # @param document [Model::BillingDocument] the document to serialize
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
-      #   (BG-3), or if the payment account name (BT-85) or the payment service provider
-      #   identifier (BT-86) comes without the account (BT-84)
+      #   (BG-3), if the payment account name (BT-85) or the payment service provider
+      #   identifier (BT-86) comes without the account (BT-84), or if a VAT breakdown
+      #   entry (BG-23) or a document level allowance or charge (BG-20/BG-21) is in
+      #   another currency than the invoice (BT-5)
       def write(document)
         check_preceding_invoices(document)
+        check_currencies(document)
         check_payment_account(document.payment_instructions, "CII")
 
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
@@ -57,6 +60,21 @@ module Zugpferd
         raise UnwritableValueError.new("BG-3", syntax: "CII",
           limit: "CII has a place for one preceding invoice, and the document has #{count}",
           ways_out: ["keep one and name the others in the note (BT-22)", "write UBL"])
+      end
+
+      # CII states the currency of the VAT totals only. The amounts of the VAT
+      # breakdown and of the allowances and charges are in the invoice
+      # currency (BT-5), so one in another currency has no place
+      def check_currencies(doc)
+        entries = doc.allowance_charges.map { |entry| ["BG-20/BG-21", entry.currency_code] }
+        entries += doc.tax_breakdown.subtotals.map { |entry| ["BG-23", entry.currency_code] } if doc.tax_breakdown
+        business_term, currency = entries.find { |_term, code| code && code != doc.currency_code }
+        return unless business_term
+
+        raise UnwritableValueError.new(business_term, syntax: "CII",
+          limit: "CII writes these amounts in the invoice currency (BT-5) #{doc.currency_code}, " \
+                 "and the document has one in #{currency}",
+          ways_out: ["convert the amount to #{doc.currency_code}", "write UBL"])
       end
 
       def build_document_context(xml, doc)
@@ -273,7 +291,7 @@ module Zugpferd
             end
           end
 
-          build_monetary_total(xml, doc.monetary_totals, doc.tax_breakdown, doc.tax_currency_code) if doc.monetary_totals
+          build_monetary_total(xml, doc.monetary_totals, doc.tax_breakdown, doc.currency_code, doc.tax_currency_code) if doc.monetary_totals
 
           # At most one, see #check_preceding_invoices
           build_preceding_invoice(xml, doc.preceding_invoices.first) if doc.preceding_invoices.any?
@@ -349,7 +367,9 @@ module Zugpferd
         end
       end
 
-      def build_monetary_total(xml, totals, tax_breakdown, tax_currency_code)
+      # BT-110 in the currency the model states, else in the invoice currency
+      # (BT-5); BT-111 in the VAT accounting currency (BT-6)
+      def build_monetary_total(xml, totals, tax_breakdown, currency_code, tax_currency_code)
         xml["ram"].SpecifiedTradeSettlementHeaderMonetarySummation do
           xml["ram"].LineTotalAmount format_decimal(totals.line_extension_amount)
           xml["ram"].ChargeTotalAmount format_decimal(totals.charge_total_amount) if totals.charge_total_amount
@@ -357,7 +377,7 @@ module Zugpferd
           xml["ram"].TaxBasisTotalAmount format_decimal(totals.tax_exclusive_amount)
           if tax_breakdown
             xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount),
-                                      currencyID: tax_breakdown.currency_code)
+                                      currencyID: tax_breakdown.currency_code || currency_code)
           end
           if tax_currency_code && tax_breakdown&.tax_amount_in_tax_currency
             xml["ram"].TaxTotalAmount(format_decimal(tax_breakdown.tax_amount_in_tax_currency),

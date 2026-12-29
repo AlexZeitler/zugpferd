@@ -238,8 +238,7 @@ totals = Zugpferd::Model::MonetaryTotals.new(
 
 ```ruby
 breakdown = Zugpferd::Model::TaxBreakdown.new(
-  tax_amount: "190.00",
-  currency_code: "EUR"
+  tax_amount: "190.00"
 )
 breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(...)
 ```
@@ -247,7 +246,7 @@ breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(...)
 | Attribute | BT | Type | Description |
 |-----------|-----|------|-------------|
 | `tax_amount` | BT-110 | `String` | Total tax amount (required) |
-| `currency_code` | BT-110-1 | `String` | Tax currency (required) |
+| `currency_code` | BT-110-1 | `String` | Currency of BT-110 as a document states it; `nil` (default) means the invoice currency (BT-5) |
 | `subtotals` | — | `Array<TaxSubtotal>` | Tax subtotals |
 | `tax_amount_in_tax_currency` | BT-111 | `BigDecimal` | Total tax amount in the VAT accounting currency (BT-6). Written only if the document has `tax_currency_code` |
 
@@ -260,7 +259,6 @@ sub = Zugpferd::Model::TaxSubtotal.new(
   taxable_amount: "1000.00",
   tax_amount: "190.00",
   category_code: "S",
-  currency_code: "EUR",
   percent: BigDecimal("19")
 )
 ```
@@ -270,7 +268,7 @@ sub = Zugpferd::Model::TaxSubtotal.new(
 | `taxable_amount` | BT-116 | `String` | Tax base (required) |
 | `tax_amount` | BT-117 | `String` | Tax amount (required) |
 | `category_code` | BT-118 | `String` | Tax category code (required) |
-| `currency_code` | — | `String` | Currency (required) |
+| `currency_code` | — | `String` | Currency of BT-116 and BT-117 as a document states it; `nil` (default) means BT-5 |
 | `percent` | BT-119 | `BigDecimal` | Tax rate |
 | `exemption_reason` | BT-120 | `String` | Exemption reason |
 | `exemption_reason_code` | BT-121 | `String` | Exemption reason code |
@@ -335,6 +333,7 @@ charge.tax_percent = BigDecimal("19")
 | `multiplier_factor` | BT-94/101 | `BigDecimal` | Percentage |
 | `tax_category_code` | BT-95/102 | `String` | Tax category |
 | `tax_percent` | BT-96/103 | `BigDecimal` | Tax rate |
+| `currency_code` | — | `String` | Currency of the amounts as a document states it; `nil` (default) means the invoice currency (BT-5) |
 
 ## AdditionalDocument (BG-24)
 

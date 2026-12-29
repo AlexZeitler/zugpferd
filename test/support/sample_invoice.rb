@@ -76,14 +76,12 @@ module SampleInvoice
     invoice.line_items << line
 
     invoice.tax_breakdown = Zugpferd::Model::TaxBreakdown.new(
-      tax_amount: "19.00",
-      currency_code: "EUR"
+      tax_amount: "19.00"
     )
     invoice.tax_breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(
       taxable_amount: "100.00",
       tax_amount: "19.00",
       category_code: "S",
-      currency_code: "EUR",
       percent: BigDecimal("19")
     )
 

@@ -11,7 +11,8 @@ module Zugpferd
       # @return [BigDecimal] BT-117 VAT category tax amount
       # @return [String] BT-118 VAT category code
       # @return [BigDecimal, nil] BT-119 VAT category rate
-      # @return [String] Currency code
+      # @return [String, nil] Currency of BT-116 and BT-117 as a document
+      #   states it. +nil+ means the invoice currency (BT-5)
       # @return [String, nil] BT-120 VAT exemption reason text
       # @return [String, nil] BT-121 VAT exemption reason code
       attr_accessor :category_code, :currency_code,
@@ -21,13 +22,11 @@ module Zugpferd
       # @param taxable_amount [String, BigDecimal] BT-116
       # @param tax_amount [String, BigDecimal] BT-117
       # @param category_code [String] BT-118
-      # @param currency_code [String] Currency code
       # @param rest [Hash] additional attributes set via accessors
-      def initialize(taxable_amount:, tax_amount:, category_code:, currency_code:, **rest)
+      def initialize(taxable_amount:, tax_amount:, category_code:, **rest)
         self.taxable_amount = taxable_amount
         self.tax_amount = tax_amount
         @category_code = category_code
-        @currency_code = currency_code
         rest.each { |k, v| public_send(:"#{k}=", v) }
       end
 
