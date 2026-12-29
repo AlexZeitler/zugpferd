@@ -53,7 +53,7 @@ class UBLReaderTest < Minitest::Test
     "BT-138" => "#{LINE_ALLOWANCE}/cbc:MultiplierFactorNumeric",
     "BT-141" => "#{LINE_CHARGE}/cbc:Amount",
     "BT-142" => "#{LINE_CHARGE}/cbc:BaseAmount",
-    "BT-143" => "#{LINE_CHARGE}/cbc:MultiplierFactorNumeric",
+    "BT-143" => "#{LINE_CHARGE}/cbc:MultiplierFactorNumeric"
   }.freeze
 
   CHARGE_INDICATOR_PATH = "(/ubl:Invoice/cac:AllowanceCharge)[2]/cbc:ChargeIndicator"
@@ -76,7 +76,7 @@ class UBLReaderTest < Minitest::Test
     "BT-73" => "/ubl:Invoice/cac:InvoicePeriod/cbc:StartDate",
     "BT-74" => "/ubl:Invoice/cac:InvoicePeriod/cbc:EndDate",
     "BT-134" => "#{LINE}/cac:InvoicePeriod/cbc:StartDate",
-    "BT-135" => "#{LINE}/cac:InvoicePeriod/cbc:EndDate",
+    "BT-135" => "#{LINE}/cac:InvoicePeriod/cbc:EndDate"
   }.freeze
 
   VALID_DATES = {
@@ -87,7 +87,7 @@ class UBLReaderTest < Minitest::Test
     " 2016-04-04\n" => Date.new(2016, 4, 4),
     "2016-02-29" => Date.new(2016, 2, 29),
     "1582-10-10" => Date.new(1582, 10, 10, Date::GREGORIAN),
-    "0001-01-01" => Date.new(1, 1, 1, Date::GREGORIAN),
+    "0001-01-01" => Date.new(1, 1, 1, Date::GREGORIAN)
   }.freeze
 
   # Date.parse read most of these, some depending on the day of reading
@@ -101,12 +101,12 @@ class UBLReaderTest < Minitest::Test
   CN_NS = {
     "cn" => "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
     "cac" => UBL_NS["cac"],
-    "cbc" => UBL_NS["cbc"],
+    "cbc" => UBL_NS["cbc"]
   }.freeze
 
   def test_checks_credited_quantity_of_a_credit_note
     xml = replace_text(Zugpferd::UBL::Writer.new.write(build_sample_credit_note),
-                       "/cn:CreditNote/cac:CreditNoteLine/cbc:CreditedQuantity", "1e3", CN_NS)
+      "/cn:CreditNote/cac:CreditNoteLine/cbc:CreditedQuantity", "1e3", CN_NS)
     error = assert_raises(Zugpferd::InvalidValueError) { Zugpferd::UBL::Reader.new.read(xml) }
 
     assert_equal "BT-129", error.business_term
@@ -144,7 +144,7 @@ class UBLReaderTest < Minitest::Test
 
   def test_checks_due_date_of_a_credit_note
     xml = replace_text(Zugpferd::UBL::Writer.new.write(build_sample_credit_note),
-                       CREDIT_NOTE_DUE_DATE, "10", CN_NS)
+      CREDIT_NOTE_DUE_DATE, "10", CN_NS)
     error = assert_raises(Zugpferd::InvalidValueError) { Zugpferd::UBL::Reader.new.read(xml) }
 
     assert_equal "BT-9", error.business_term

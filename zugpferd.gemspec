@@ -1,22 +1,22 @@
 Gem::Specification.new do |spec|
-  spec.name          = "zugpferd"
-  spec.version       = "0.15.0"
-  spec.authors       = ["Alexander Zeitler"]
-  spec.summary       = "XRechnung & ZUGFeRD e-invoicing library for Ruby (UBL + CII)"
-  spec.description   = "Read, write and convert XRechnung and ZUGFeRD electronic invoices " \
+  spec.name = "zugpferd"
+  spec.version = "0.15.0"
+  spec.authors = ["Alexander Zeitler"]
+  spec.summary = "XRechnung & ZUGFeRD e-invoicing library for Ruby (UBL + CII)"
+  spec.description = "Read, write and convert XRechnung and ZUGFeRD electronic invoices " \
                         "(e-Rechnung) according to EN 16931. Supports UBL 2.1 and UN/CEFACT CII " \
                         "syntaxes with dedicated classes for Invoice, Credit Note, Corrected Invoice, " \
                         "Self-billed Invoice, Partial Invoice and Prepayment Invoice."
-  spec.license       = "MIT"
-  spec.homepage      = "https://zugpferd.dev/"
+  spec.license = "MIT"
+  spec.homepage = "https://zugpferd.dev/"
   spec.required_ruby_version = ">= 3.2"
 
   spec.metadata = {
-    "source_code_uri"   => "https://github.com/zugpferd-dev/zugpferd",
-    "homepage_uri"      => spec.homepage,
-    "changelog_uri"     => "https://github.com/zugpferd-dev/zugpferd/blob/master/CHANGELOG.md",
+    "source_code_uri" => "https://github.com/zugpferd-dev/zugpferd",
+    "homepage_uri" => spec.homepage,
+    "changelog_uri" => "https://github.com/zugpferd-dev/zugpferd/blob/master/CHANGELOG.md",
     "documentation_uri" => "https://www.rubydoc.info/gems/zugpferd",
-    "bug_tracker_uri"   => "https://github.com/zugpferd-dev/zugpferd/issues",
+    "bug_tracker_uri" => "https://github.com/zugpferd-dev/zugpferd/issues"
   }
 
   spec.files = Dir["lib/**/*.rb"] + Dir["lib/**/*.ps"] + Dir["lib/zugpferd/pdf/icc/*"] + ["bin/setup-schemas"]

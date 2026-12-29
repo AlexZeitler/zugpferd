@@ -77,10 +77,10 @@ module Zugpferd
       # in every Ruby version. Those of a document are in {BillingDocument}
       def attribute_names
         self.class.ancestors
-            .take_while { |ancestor| ancestor != Serializable }
-            .flat_map { |ancestor| ancestor.public_instance_methods(false).grep(/\A\w+=\z/) }
-            .map { |writer| writer.to_s.chomp("=").to_sym }
-            .sort
+          .take_while { |ancestor| ancestor != Serializable }
+          .flat_map { |ancestor| ancestor.public_instance_methods(false).grep(/\A\w+=\z/) }
+          .map { |writer| writer.to_s.chomp("=").to_sym }
+          .sort
       end
     end
   end

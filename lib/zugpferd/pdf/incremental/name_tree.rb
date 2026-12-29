@@ -29,7 +29,7 @@ module Zugpferd
           # Keys of a name tree are sorted by their bytes (ISO 32000-1, 7.9.6).
           pairs << [key.b, value]
           pairs.sort_by! { |name, _| name.to_s.b }
-          names.merge(EmbeddedFiles: { Names: pairs.flatten(1) })
+          names.merge(EmbeddedFiles: {Names: pairs.flatten(1)})
         end
       end
     end

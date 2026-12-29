@@ -20,7 +20,7 @@ class PdfIncrementalEmbeddingTest < Minitest::Test
     "qpdf-object-streams.pdf" => false,
     "ghostscript-pdfa2.pdf" => false,
     "chrome.pdf" => true,
-    "prawn.pdf" => true,
+    "prawn.pdf" => true
   }.freeze
 
   def setup

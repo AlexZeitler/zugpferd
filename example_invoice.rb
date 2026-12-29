@@ -56,7 +56,7 @@ line1 = Zugpferd::Model::LineItem.new(
 line1.item = Zugpferd::Model::Item.new(
   name: "Zugpferd Enterprise License",
   tax_category: "S",
-  tax_percent: BigDecimal("19")
+  tax_percent: BigDecimal(19)
 )
 line1.price = Zugpferd::Model::Price.new(amount: "500.00")
 invoice.line_items << line1
@@ -71,7 +71,7 @@ line2 = Zugpferd::Model::LineItem.new(
 line2.item = Zugpferd::Model::Item.new(
   name: "Technische Beratung E-Invoicing",
   tax_category: "S",
-  tax_percent: BigDecimal("19")
+  tax_percent: BigDecimal(19)
 )
 line2.price = Zugpferd::Model::Price.new(amount: "150.00")
 invoice.line_items << line2
@@ -86,7 +86,7 @@ line3 = Zugpferd::Model::LineItem.new(
 line3.item = Zugpferd::Model::Item.new(
   name: "Workshop: XRechnung & ZUGFeRD in der Praxis (2 Tage)",
   tax_category: "S",
-  tax_percent: BigDecimal("19")
+  tax_percent: BigDecimal(19)
 )
 line3.price = Zugpferd::Model::Price.new(amount: "1800.00")
 invoice.line_items << line3
@@ -103,7 +103,7 @@ invoice.tax_breakdown.subtotals << Zugpferd::Model::TaxSubtotal.new(
   taxable_amount: netto.to_s("F"),
   tax_amount: steuer.to_s("F"),
   category_code: "S",
-  percent: BigDecimal("19")
+  percent: BigDecimal(19)
 )
 
 # --- Summen ---

@@ -13,7 +13,7 @@ class JsonTest < Minitest::Test
     "XRECHNUNG_TESTSUITE_PATH",
     File.expand_path("../../vendor/testsuite", __dir__)
   )
-  readers = { "_ubl.xml" => Zugpferd::UBL::Reader, "_uncefact.xml" => Zugpferd::CII::Reader }
+  readers = {"_ubl.xml" => Zugpferd::UBL::Reader, "_uncefact.xml" => Zugpferd::CII::Reader}
 
   readers.each do |suffix, reader|
     Dir.glob(File.join(testsuite_path, "src/test/business-cases/standard/*#{suffix}")).sort.each do |fixture|
@@ -28,9 +28,9 @@ class JsonTest < Minitest::Test
         assert_equal doc.issue_date.iso8601, parsed["issue_date"]
         assert_equal doc.monetary_totals.payable_amount, BigDecimal(parsed["monetary_totals"]["payable_amount"])
         assert_equal doc.line_items.map(&:line_extension_amount),
-                     parsed["line_items"].map { |line| BigDecimal(line["line_extension_amount"]) }
+          parsed["line_items"].map { |line| BigDecimal(line["line_extension_amount"]) }
         assert_equal doc.additional_documents.map(&:content),
-                     parsed["additional_documents"].map { |document| document["content"]&.unpack1("m0") }
+          parsed["additional_documents"].map { |document| document["content"]&.unpack1("m0") }
       end
     end
   end
@@ -50,7 +50,7 @@ class JsonTest < Minitest::Test
 
       assert_equal from_ubl["number"], from_cii["number"], File.basename(ubl)
       assert_equal from_ubl["monetary_totals"].slice(*MANDATORY_TOTALS), from_cii["monetary_totals"].slice(*MANDATORY_TOTALS),
-                   File.basename(ubl)
+        File.basename(ubl)
     end
   end
 end

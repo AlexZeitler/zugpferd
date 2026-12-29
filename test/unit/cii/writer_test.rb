@@ -12,7 +12,7 @@ class CIIWriterTest < Minitest::Test
   # return. A vertical tab and a form feed are line breaks of Word
   def test_cleans_the_characters_that_xml_does_not_allow
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
-                          note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+      note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
     xml = Zugpferd::CII::Writer.new.write(invoice)
     doc = Nokogiri::XML(xml) { |config| config.strict }
@@ -70,9 +70,9 @@ class CIIWriterTest < Minitest::Test
     doc = write(invoice)
 
     assert_equal "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
-                 text(doc, "//rsm:ExchangedDocumentContext/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID")
+      text(doc, "//rsm:ExchangedDocumentContext/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID")
     assert_equal "urn:cen.eu:en16931:2017",
-                 text(doc, "//rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID")
+      text(doc, "//rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID")
   end
 
   def test_writes_empty_document_context_when_ids_not_set
@@ -92,7 +92,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_buyer_reference
     assert_equal "04011000-12345-34",
-                 text(write(full_invoice), "//ram:ApplicableHeaderTradeAgreement/ram:BuyerReference")
+      text(write(full_invoice), "//ram:ApplicableHeaderTradeAgreement/ram:BuyerReference")
   end
 
   def test_writes_purchase_order_reference
@@ -111,7 +111,7 @@ class CIIWriterTest < Minitest::Test
     agreement = write(invoice).at_xpath("//ram:ApplicableHeaderTradeAgreement", CII_NS)
 
     assert_equal %w[BuyerReference SellerTradeParty BuyerTradeParty BuyerOrderReferencedDocument],
-                 child_names(agreement)
+      child_names(agreement)
   end
 
   def test_omits_purchase_order_reference_when_not_set
@@ -213,7 +213,7 @@ class CIIWriterTest < Minitest::Test
     invoice = minimal_invoice
     invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
       Identifier.new(value: "4000001123452", scheme: "0088"), Identifier.new(value: "S-1"),
-      Identifier.new(value: "123456789", scheme: "0060"), Identifier.new(value: "S-2"),
+      Identifier.new(value: "123456789", scheme: "0060"), Identifier.new(value: "S-2")
     ])
     seller = write(invoice).at_xpath(SELLER, CII_NS)
 
@@ -225,7 +225,7 @@ class CIIWriterTest < Minitest::Test
   def test_seller_identifiers_survive_roundtrip
     invoice = full_invoice
     invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
-      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088"),
+      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")
     ])
     read = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).seller
 
@@ -422,7 +422,7 @@ class CIIWriterTest < Minitest::Test
     date = ref.at_xpath("ram:FormattedIssueDateTime/qdt:DateTimeString", CII_NS.merge("qdt" => "urn:un:unece:uncefact:data:standard:QualifiedDataType:100"))
 
     assert_equal %w[SpecifiedTradeSettlementHeaderMonetarySummation InvoiceReferencedDocument],
-                 child_names(settlement).last(2)
+      child_names(settlement).last(2)
     assert_equal "RE-0", text(ref, "ram:IssuerAssignedID")
     assert_equal "20240501", date.text
     assert_equal "102", date["format"]
@@ -435,7 +435,7 @@ class CIIWriterTest < Minitest::Test
     settlement = write(invoice).at_xpath(SETTLEMENT, CII_NS)
 
     assert_equal %w[InvoiceReferencedDocument ReceivableSpecifiedTradeAccountingAccount],
-                 child_names(settlement).last(2)
+      child_names(settlement).last(2)
     assert_equal "4217:65000", text(settlement, "ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID")
   end
 
@@ -534,7 +534,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_what_has_the_form_of_an_iban_as_iban
     ["DE89370400440532013000", "DE89 3704 0044 0532 0130 00", "de89370400440532013000",
-     "DE00370400440532013000", "NO9386011117947", "MT84MALT011000012345MTLCAST001S"].each do |iban|
+      "DE00370400440532013000", "NO9386011117947", "MT84MALT011000012345MTLCAST001S"].each do |iban|
       account = written_account(iban)
 
       assert_equal %w[IBANID AccountName], child_names(account), iban
@@ -555,7 +555,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_any_other_account_after_the_account_name
     ["0123456789", "12-3456-7890123-00", "GIRO 4711", "DE8937040044", "DEXX370400440532013000",
-     "DE89#{"1" * 31}"].each do |other|
+      "DE89#{"1" * 31}"].each do |other|
       account = written_account(other)
 
       assert_equal %w[AccountName ProprietaryID], child_names(account), other
@@ -601,7 +601,7 @@ class CIIWriterTest < Minitest::Test
     tax = write(invoice).at_xpath("#{SETTLEMENT}/ram:ApplicableTradeTax", CII_NS)
 
     assert_equal %w[CalculatedAmount TypeCode ExemptionReason BasisAmount CategoryCode ExemptionReasonCode],
-                 child_names(tax)
+      child_names(tax)
     assert_equal "Steuerbefreit", text(tax, "ram:ExemptionReason")
     assert_equal "VATEX-EU-132", text(tax, "ram:ExemptionReasonCode")
   end
@@ -733,7 +733,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_price_base_quantity_after_charge_amount
     invoice = full_invoice
-    invoice.line_items.first.price.base_quantity = BigDecimal("100")
+    invoice.line_items.first.price.base_quantity = BigDecimal(100)
     invoice.line_items.first.price.base_quantity_unit_code = "C62"
     price = write(invoice).at_xpath("#{LINE}/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice", CII_NS)
 
@@ -744,7 +744,7 @@ class CIIWriterTest < Minitest::Test
 
   def test_writes_price_base_quantity_without_unit_code
     invoice = full_invoice
-    invoice.line_items.first.price.base_quantity = BigDecimal("100")
+    invoice.line_items.first.price.base_quantity = BigDecimal(100)
     quantity = write(invoice).at_xpath("#{LINE}/ram:SpecifiedLineTradeAgreement//ram:BasisQuantity", CII_NS)
 
     assert_nil quantity["unitCode"]
@@ -758,11 +758,11 @@ class CIIWriterTest < Minitest::Test
 
   def test_price_base_quantity_survives_roundtrip
     invoice = full_invoice
-    invoice.line_items.first.price.base_quantity = BigDecimal("100")
+    invoice.line_items.first.price.base_quantity = BigDecimal(100)
     invoice.line_items.first.price.base_quantity_unit_code = "C62"
     price = Zugpferd::CII::Reader.new.read(Zugpferd::CII::Writer.new.write(invoice)).line_items.first.price
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal BigDecimal(100), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
@@ -781,7 +781,7 @@ class CIIWriterTest < Minitest::Test
     ref = settlement.at_xpath("ram:AdditionalReferencedDocument", CII_NS)
 
     assert_equal %w[SpecifiedTradeSettlementLineMonetarySummation AdditionalReferencedDocument],
-                 child_names(settlement).last(2)
+      child_names(settlement).last(2)
     assert_equal %w[IssuerAssignedID TypeCode ReferenceTypeCode], child_names(ref)
     assert_equal %w[V-4711 130 ABZ], ref.element_children.map(&:text)
   end
@@ -816,7 +816,7 @@ class CIIWriterTest < Minitest::Test
     period = settlement.at_xpath("ram:BillingSpecifiedPeriod", CII_NS)
 
     assert_equal %w[ApplicableTradeTax BillingSpecifiedPeriod SpecifiedTradeSettlementLineMonetarySummation],
-                 child_names(settlement)
+      child_names(settlement)
     assert_equal %w[20240601 20240630], period.xpath(".//udt:DateTimeString", CII_NS).map(&:text)
     assert_equal %w[102 102], period.xpath(".//udt:DateTimeString", CII_NS).map { |n| n["format"] }
   end
@@ -846,7 +846,7 @@ class CIIWriterTest < Minitest::Test
     ], child_names(line)
     assert_empty line.at_xpath("ram:SpecifiedLineTradeAgreement", CII_NS).element_children
     assert_equal %w[SpecifiedTradeSettlementLineMonetarySummation],
-                 child_names(line.at_xpath("ram:SpecifiedLineTradeSettlement", CII_NS))
+      child_names(line.at_xpath("ram:SpecifiedLineTradeSettlement", CII_NS))
   end
 
   def test_strips_trailing_zeros_from_decimals
@@ -957,26 +957,26 @@ class CIIWriterTest < Minitest::Test
     invoice.tax_breakdown = TaxBreakdown.new(tax_amount: "19.00", currency_code: "EUR")
     invoice.tax_breakdown.subtotals << TaxSubtotal.new(
       taxable_amount: "100.00", tax_amount: "19.00", category_code: "S", currency_code: "EUR",
-      percent: BigDecimal("19")
+      percent: BigDecimal(19)
     )
     invoice.allowance_charges << AllowanceCharge.new(
-      charge_indicator: false, amount: "5.00", base_amount: BigDecimal("100"),
-      multiplier_factor: BigDecimal("5"), reason_code: "95", reason: "Rabatt",
-      tax_category_code: "S", tax_percent: BigDecimal("19")
+      charge_indicator: false, amount: "5.00", base_amount: BigDecimal(100),
+      multiplier_factor: BigDecimal(5), reason_code: "95", reason: "Rabatt",
+      tax_category_code: "S", tax_percent: BigDecimal(19)
     )
     invoice.allowance_charges << AllowanceCharge.new(charge_indicator: true, amount: "5.00")
     invoice.line_items << LineItem.new(
       id: "1", invoiced_quantity: "2", unit_code: "H87", line_extension_amount: "100.00",
       note: "Line note",
       item: Item.new(name: "Widget", description: "Blue widget", sellers_identifier: "ART-1",
-                     tax_category: "S", tax_percent: BigDecimal("19")),
+        tax_category: "S", tax_percent: BigDecimal(19)),
       price: Price.new(amount: "50.00")
     )
     invoice.monetary_totals = MonetaryTotals.new(
       line_extension_amount: "100.00", tax_exclusive_amount: "100.00",
       tax_inclusive_amount: "119.00", payable_amount: "109.00",
-      charge_total_amount: BigDecimal("5"), allowance_total_amount: BigDecimal("5"),
-      prepaid_amount: BigDecimal("10")
+      charge_total_amount: BigDecimal(5), allowance_total_amount: BigDecimal(5),
+      prepaid_amount: BigDecimal(10)
     )
     invoice
   end

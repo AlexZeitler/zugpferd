@@ -124,7 +124,7 @@ module Zugpferd
       end
 
       def ghostscript_command(xml_file:, input_pdf:, output:, version:, conformance_level:, xml_modified_at:,
-                              options: [], preludes: [])
+        options: [], preludes: [])
         profile = Profile.new(version: version, conformance_level: conformance_level)
         [
           "gs",
@@ -148,7 +148,7 @@ module Zugpferd
           zugferd_ps_path,
           catalog_af_ps_path,
           af_relationship_ps_path,
-          input_pdf,
+          input_pdf
         ]
       end
     end

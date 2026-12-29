@@ -19,12 +19,12 @@ module Zugpferd
         cen_ubl: "schematron/cen/ubl/xslt/EN16931-UBL-validation.xslt",
         cen_cii: "schematron/cen/cii/xslt/EN16931-CII-validation.xslt",
         xrechnung_ubl: "schematron/xrechnung/schematron/ubl/XRechnung-UBL-validation.xsl",
-        xrechnung_cii: "schematron/xrechnung/schematron/cii/XRechnung-CII-validation.xsl",
+        xrechnung_cii: "schematron/xrechnung/schematron/cii/XRechnung-CII-validation.xsl"
       }.freeze
 
       SAXON_JARS = [
         "saxon/saxon-he-12.5.jar",
-        "saxon/xmlresolver-5.2.2.jar",
+        "saxon/xmlresolver-5.2.2.jar"
       ].freeze
 
       class TransformError < StandardError; end
@@ -63,18 +63,20 @@ module Zugpferd
 
       def resolve_xslt(rule_set)
         path = File.join(@schemas_path, XSLT_PATHS.fetch(rule_set))
-        raise ArgumentError,
-          "XSLT not found: #{path} – run bin/setup-schemas" \
-          unless File.exist?(path)
+        unless File.exist?(path)
+          raise ArgumentError,
+            "XSLT not found: #{path} – run bin/setup-schemas"
+        end
         path
       end
 
       def saxon_classpath
         SAXON_JARS.map do |jar|
           path = File.join(@schemas_path, jar)
-          raise ArgumentError,
-            "#{jar} not found: #{path} – run bin/setup-schemas" \
-            unless File.exist?(path)
+          unless File.exist?(path)
+            raise ArgumentError,
+              "#{jar} not found: #{path} – run bin/setup-schemas"
+          end
           path
         end.join(":")
       end

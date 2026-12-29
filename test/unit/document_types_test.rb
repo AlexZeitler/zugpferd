@@ -11,7 +11,7 @@ class DocumentTypesTest < Minitest::Test
   CN_NS = {
     "cn" => "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
     "cac" => UBL_NS["cac"],
-    "cbc" => UBL_NS["cbc"],
+    "cbc" => UBL_NS["cbc"]
   }.freeze
 
   def test_maps_every_credit_note_code_of_en16931_to_credit_note
@@ -80,7 +80,7 @@ class DocumentTypesTest < Minitest::Test
     skip "Schemas not available, run bin/setup-schemas" unless Dir.exist?(schemas_path)
 
     errors = schema_validator.validate(Zugpferd::UBL::Writer.new.write(credit_note("396")),
-                                       schema_key: :ubl_credit_note)
+      schema_key: :ubl_credit_note)
     assert_empty errors, errors.map { |e| " #{e}" }.join("\n")
   end
 
@@ -121,7 +121,7 @@ class DocumentTypesTest < Minitest::Test
     sample = build_sample_invoice
     doc = model_class.new(number: sample.number, issue_date: sample.issue_date)
     %i[due_date customization_id profile_id currency_code buyer_reference seller buyer line_items
-       tax_breakdown monetary_totals payment_instructions].each do |attr|
+      tax_breakdown monetary_totals payment_instructions].each do |attr|
       doc.public_send(:"#{attr}=", sample.public_send(attr))
     end
     doc

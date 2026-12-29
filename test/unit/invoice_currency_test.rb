@@ -30,7 +30,7 @@ class InvoiceCurrencyTest < Minitest::Test
     invoice.tax_breakdown.tax_amount_in_tax_currency = "17.50"
     ubl = parse_xml(Zugpferd::UBL::Writer.new.write(invoice)).xpath("/ubl:Invoice/cac:TaxTotal/cbc:TaxAmount", UBL_NS)
     cii = parse_xml(Zugpferd::CII::Writer.new.write(invoice))
-            .xpath("//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount", CII_NS)
+      .xpath("//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount", CII_NS)
 
     [ubl, cii].each do |tax_totals|
       assert_equal [%w[USD 19], %w[EUR 17.5]], tax_totals.map { |total| [total["currencyID"], total.text] }

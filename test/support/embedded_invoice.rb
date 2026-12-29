@@ -9,7 +9,7 @@ require "stringio"
 class EmbeddedInvoice
   XMP_NAMESPACES = {
     "pdfaid" => "http://www.aiim.org/pdfa/ns/id/",
-    "pdfaSchema" => "http://www.aiim.org/pdfa/ns/schema#",
+    "pdfaSchema" => "http://www.aiim.org/pdfa/ns/schema#"
   }.freeze
   INVOICE_PROPERTIES = %w[ConformanceLevel DocumentFileName DocumentType Version].freeze
 
@@ -35,8 +35,8 @@ class EmbeddedInvoice
 
   # @return [Hash] everything above, for one assert_equal
   def to_h
-    { file_name: file_name, xml: xml, af_relationship: af_relationship, description: description,
-      subtype: subtype, size: size, mod_date: mod_date, xmp: xmp }
+    {file_name: file_name, xml: xml, af_relationship: af_relationship, description: description,
+     subtype: subtype, size: size, mod_date: mod_date, xmp: xmp}
   end
 
   private
@@ -73,7 +73,7 @@ class EmbeddedInvoice
       schema: schema.at_xpath("pdfaSchema:schema", XMP_NAMESPACES).text,
       namespace: namespace,
       prefix: schema.at_xpath("pdfaSchema:prefix", XMP_NAMESPACES).text,
-      values: values,
+      values: values
     }
   end
 

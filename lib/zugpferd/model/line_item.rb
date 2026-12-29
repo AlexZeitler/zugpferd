@@ -21,9 +21,9 @@ module Zugpferd
       # @return [Item, nil] BG-31 Item information
       # @return [Price, nil] BG-29 Price details
       attr_accessor :id, :unit_code, :note, :object_identifier,
-                    :object_identifier_scheme, :item, :price
+        :object_identifier_scheme, :item, :price
       attr_reader :invoiced_quantity, :line_extension_amount,
-                  :period_start_date, :period_end_date
+        :period_start_date, :period_end_date
 
       # @return [Array<LineAllowanceCharge>] BG-27/BG-28 Allowances and charges of the line
       attr_reader :allowance_charges
@@ -34,7 +34,7 @@ module Zugpferd
       # @param line_extension_amount [String, BigDecimal] BT-131 Line total
       # @param rest [Hash] additional attributes set via accessors
       def initialize(id:, invoiced_quantity:, unit_code:,
-                     line_extension_amount:, **rest)
+        line_extension_amount:, **rest)
         @id = id
         self.invoiced_quantity = invoiced_quantity
         @unit_code = unit_code

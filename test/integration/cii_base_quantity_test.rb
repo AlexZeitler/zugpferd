@@ -12,21 +12,21 @@ class CIIBaseQuantityTest < Minitest::Test
   def test_reads_base_quantity_at_net_price_only
     price = price_of("03.05a", 0)
 
-    assert_equal BigDecimal("366"), price.base_quantity
+    assert_equal BigDecimal(366), price.base_quantity
     assert_equal "DAY", price.base_quantity_unit_code
   end
 
   def test_reads_base_quantity_at_both_prices
     price = price_of("01.20a", 0)
 
-    assert_equal BigDecimal("1"), price.base_quantity
+    assert_equal BigDecimal(1), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
   def test_reads_base_quantity_at_gross_price_only
     price = price_of("03.07a", 0)
 
-    assert_equal BigDecimal("1"), price.base_quantity
+    assert_equal BigDecimal(1), price.base_quantity
     assert_equal "XPP", price.base_quantity_unit_code
   end
 

@@ -7,8 +7,8 @@ class UnwritableValuesTest < Minitest::Test
   include XmlHelper
   include Zugpferd::Model
 
-  WRITERS = { "UBL" => Zugpferd::UBL::Writer, "CII" => Zugpferd::CII::Writer }.freeze
-  READERS = { "UBL" => Zugpferd::UBL::Reader, "CII" => Zugpferd::CII::Reader }.freeze
+  WRITERS = {"UBL" => Zugpferd::UBL::Writer, "CII" => Zugpferd::CII::Writer}.freeze
+  READERS = {"UBL" => Zugpferd::UBL::Reader, "CII" => Zugpferd::CII::Reader}.freeze
 
   NO_ACCOUNT = "EN 16931 requires the payment account identifier (BT-84) for a credit transfer (BR-50), " \
                "and the document has none".freeze
@@ -124,7 +124,7 @@ class UnwritableValuesTest < Minitest::Test
   # BT-85 and BT-86
 
   WRITERS.each_key do |syntax|
-    { "BT-85" => { provider: nil }, "BT-86" => { name: nil }, "BT-85 and BT-86" => {} }.each do |business_term, given|
+    {"BT-85" => {provider: nil}, "BT-86" => {name: nil}, "BT-85 and BT-86" => {}}.each do |business_term, given|
       define_method("test_#{syntax.downcase}_raises_for_#{business_term.tr("- ", "_").downcase}_without_an_account") do
         error = assert_unwritable(syntax, without_account(build_sample_invoice, **given))
 

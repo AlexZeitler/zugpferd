@@ -19,7 +19,7 @@ module Zugpferd
     # Data passes positional arguments as keywords too, so this gives
     # every member its default however the configuration is built.
     def initialize(zugferd_ps_path: nil)
-      super(zugferd_ps_path:)
+      super
     end
   end
 

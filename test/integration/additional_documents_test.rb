@@ -36,12 +36,12 @@ class AdditionalDocumentsIntegrationTest < Minitest::Test
       description: "Timesheet January 2024",
       content: "%PDF-1.4\n%EOF\n",
       mime_code: "application/pdf",
-      filename: "timesheet-001.pdf",
+      filename: "timesheet-001.pdf"
     )
     doc.additional_documents << Zugpferd::Model::AdditionalDocument.new(
       id: "SPEC-002",
       description: "External specification",
-      external_uri: "https://example.com/spec-002.pdf",
+      external_uri: "https://example.com/spec-002.pdf"
     )
     doc
   end

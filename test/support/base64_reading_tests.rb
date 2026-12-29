@@ -16,7 +16,7 @@ module Base64ReadingTests
     "SGVs\nbG8=" => "Hello".b,
     "  SGVs\r\n\tbG8=  " => "Hello".b,
     "" => "".b,
-    " \n " => "".b,
+    " \n " => "".b
   }.freeze
 
   INVALID_BASE64 = [
@@ -27,7 +27,7 @@ module Base64ReadingTests
     "AB==",
     "SGVsbG8=SGVs",
     "SGVs\u00A0bG8=",
-    "SGVs_bG8=",
+    "SGVs_bG8="
   ].freeze
 
   def test_reads_valid_base64_attachments
@@ -65,7 +65,7 @@ module Base64ReadingTests
       id: "DOC-001",
       content: "Hello",
       mime_code: "application/pdf",
-      filename: "doc.pdf",
+      filename: "doc.pdf"
     )
     invoice
   end

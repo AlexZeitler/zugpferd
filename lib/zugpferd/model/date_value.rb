@@ -25,12 +25,12 @@ module Zugpferd
         return nil if value.nil? && !required
 
         date = case value
-               when ::DateTime then value.to_date
-               when ::Date then value.instance_of?(::Date) ? value : ::Date.new(value.year, value.month, value.day, value.start)
-               when ::Time then value.to_date
-               when ::String then parse(value)
-               else convert_to_date(value)
-               end
+        when ::DateTime then value.to_date
+        when ::Date then value.instance_of?(::Date) ? value : ::Date.new(value.year, value.month, value.day, value.start)
+        when ::Time then value.to_date
+        when ::String then parse(value)
+        else convert_to_date(value)
+        end
         return date if date.instance_of?(::Date)
 
         raise ArgumentError, "#{name} must be a date, got #{InvalidValueError.shorten(value.inspect)}"

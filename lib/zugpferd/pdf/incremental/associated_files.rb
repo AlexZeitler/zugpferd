@@ -1,5 +1,3 @@
-require "set"
-
 module Zugpferd
   module PDF
     module Incremental

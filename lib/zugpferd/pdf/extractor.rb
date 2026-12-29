@@ -1,5 +1,4 @@
 require "nokogiri"
-require "set"
 require "zlib"
 
 module Zugpferd
@@ -45,7 +44,7 @@ module Zugpferd
       ROOTS = {
         ["urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100", "CrossIndustryInvoice"] => :cii,
         ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2", "Invoice"] => :ubl,
-        ["urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2", "CreditNote"] => :ubl,
+        ["urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2", "CreditNote"] => :ubl
       }.freeze
 
       # The extracted attachment. Frozen; a missing member raises
@@ -141,7 +140,7 @@ module Zugpferd
 
         XMP_NAMESPACES = {
           "rdf" => "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-          "fx" => "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#",
+          "fx" => "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"
         }.freeze
 
         def initialize(objects, max_xml_bytes, max_name_tree_depth)
@@ -187,7 +186,7 @@ module Zugpferd
 
           xmp = Nokogiri::XML(decode_stream(stream, "XMP metadata")) { |config| config.strict.nonet }
           xmp.at_xpath("//rdf:Description/fx:DocumentFileName | //rdf:Description/@fx:DocumentFileName",
-                       XMP_NAMESPACES)&.text
+            XMP_NAMESPACES)&.text
         rescue Nokogiri::XML::SyntaxError
           nil
         end

@@ -8,7 +8,7 @@ class UBLWriterTest < Minitest::Test
   # return. A vertical tab and a form feed are line breaks of Word
   def test_cleans_the_characters_that_xml_does_not_allow
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15),
-                          note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
+      note: "Zeile 1\vZeile 2\fZeile 3\u0000\u0002 \tä€\u{1F600}\uFFFE")
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C\u000262", line_extension_amount: 10)
     xml = Zugpferd::UBL::Writer.new.write(invoice)
     doc = Nokogiri::XML(xml) { |config| config.strict }
@@ -27,10 +27,10 @@ class UBLWriterTest < Minitest::Test
   def test_writes_a_time_as_its_day
     time = Time.new(2024, 6, 15, 23, 30, 0, "+02:00")
     invoice = Invoice.new(number: "RE-1", issue_date: time, due_date: time, delivery_date: time.to_datetime,
-                          invoicing_period_start_date: time, invoicing_period_end_date: time)
+      invoicing_period_start_date: time, invoicing_period_end_date: time)
     invoice.preceding_invoices << PrecedingInvoice.new(number: "RE-0", issue_date: time)
     invoice.line_items << LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 10,
-                                       period_start_date: time, period_end_date: time)
+      period_start_date: time, period_end_date: time)
     dates = write(invoice).xpath("//*[contains(local-name(), 'Date')][not(*)]").map(&:text)
 
     assert_equal 8, dates.size
@@ -102,7 +102,7 @@ class UBLWriterTest < Minitest::Test
   def test_seller_identifiers_and_creditor_identifier_survive_roundtrip
     invoice = invoice_with_due_date
     invoice.seller = Seller.new(name: "Seller GmbH", identifiers: [
-      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088"),
+      Identifier.new(value: "S-1"), Identifier.new(value: "4000001123452", scheme: "0088")
     ])
     invoice.payment_instructions.creditor_reference_id = "DE98ZZZ09999999999"
     read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice))
@@ -310,7 +310,7 @@ class UBLWriterTest < Minitest::Test
 
     assert_equal "4217:65000", xpath_text(doc, "/ubl:Invoice/cbc:AccountingCost")
     assert_equal %w[DocumentCurrencyCode AccountingCost BuyerReference],
-                 names[names.index("DocumentCurrencyCode"), 3]
+      names[names.index("DocumentCurrencyCode"), 3]
   end
 
   def test_omits_buyer_accounting_reference_when_not_set
@@ -363,7 +363,7 @@ class UBLWriterTest < Minitest::Test
 
     assert_nil doc.at_xpath("/*/cbc:DueDate", UBL_NS)
     assert_equal %w[PaymentMeansCode PaymentDueDate],
-                 doc.at_xpath("/*/cac:PaymentMeans", UBL_NS).element_children.map(&:name)
+      doc.at_xpath("/*/cac:PaymentMeans", UBL_NS).element_children.map(&:name)
     assert_equal "2024-06-29", xpath_text(doc, "/*/cac:PaymentMeans/cbc:PaymentDueDate")
   end
 
@@ -450,7 +450,7 @@ class UBLWriterTest < Minitest::Test
 
     assert_equal "PROJ-1", xpath_text(doc, "/ubl:Invoice/cac:ProjectReference/cbc:ID")
     assert_equal %w[ContractDocumentReference ProjectReference AccountingSupplierParty],
-                 names[names.index("ContractDocumentReference"), 3]
+      names[names.index("ContractDocumentReference"), 3]
   end
 
   def test_writes_project_reference_of_credit_note_as_additional_document_reference
@@ -485,7 +485,7 @@ class UBLWriterTest < Minitest::Test
   end
 
   def test_writes_price_base_quantity_after_price_amount
-    price = write(build_document(Invoice, line_with_price(base_quantity: BigDecimal("100"), base_quantity_unit_code: "C62")))
+    price = write(build_document(Invoice, line_with_price(base_quantity: BigDecimal(100), base_quantity_unit_code: "C62")))
       .at_xpath("/ubl:Invoice/cac:InvoiceLine/cac:Price", UBL_NS)
 
     assert_equal %w[PriceAmount BaseQuantity], price.element_children.map(&:name)
@@ -500,11 +500,11 @@ class UBLWriterTest < Minitest::Test
   end
 
   def test_price_base_quantity_survives_roundtrip
-    line = line_with_price(base_quantity: BigDecimal("100"), base_quantity_unit_code: "C62")
+    line = line_with_price(base_quantity: BigDecimal(100), base_quantity_unit_code: "C62")
     read = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(build_document(Invoice, line)))
     price = read.line_items.first.price
 
-    assert_equal BigDecimal("100"), price.base_quantity
+    assert_equal BigDecimal(100), price.base_quantity
     assert_equal "C62", price.base_quantity_unit_code
   end
 
@@ -515,7 +515,7 @@ class UBLWriterTest < Minitest::Test
     assert_equal "2024-06-01", xpath_text(line, "cac:InvoicePeriod/cbc:StartDate")
     assert_equal "2024-06-30", xpath_text(line, "cac:InvoicePeriod/cbc:EndDate")
     assert_equal %w[ID InvoicedQuantity LineExtensionAmount InvoicePeriod Item],
-                 line.element_children.map(&:name)
+      line.element_children.map(&:name)
   end
 
   def test_writes_line_item_period_in_credit_note
@@ -550,7 +550,7 @@ class UBLWriterTest < Minitest::Test
     ref = node.at_xpath("cac:DocumentReference", UBL_NS)
 
     assert_equal %w[ID InvoicedQuantity LineExtensionAmount InvoicePeriod DocumentReference Item],
-                 node.element_children.map(&:name)
+      node.element_children.map(&:name)
     assert_equal %w[ID DocumentTypeCode], ref.element_children.map(&:name)
     assert_equal "V-4711", xpath_text(ref, "cbc:ID")
     assert_equal "ABZ", ref.at_xpath("cbc:ID", UBL_NS)["schemeID"]
@@ -595,7 +595,7 @@ class UBLWriterTest < Minitest::Test
     assert_nil refs.last.at_xpath("cbc:IssueDate", UBL_NS)
     names = doc.root.element_children.map(&:name)
     assert_equal %w[InvoicePeriod BillingReference BillingReference],
-                 names[names.index("InvoicePeriod"), 3]
+      names[names.index("InvoicePeriod"), 3]
   end
 
   def test_omits_billing_reference_without_preceding_invoices

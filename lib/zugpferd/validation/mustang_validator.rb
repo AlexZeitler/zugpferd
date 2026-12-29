@@ -21,7 +21,7 @@ module Zugpferd
           "-v", "#{dir}:/data:ro",
           IMAGE,
           "--action", "validate",
-          "--source", "/data/#{filename}",
+          "--source", "/data/#{filename}"
         ]
 
         stdout, stderr, status = Open3.capture3(*cmd)

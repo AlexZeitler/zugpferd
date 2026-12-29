@@ -21,12 +21,12 @@ module EmbedderContract
     [:cii, "2p0", "EN 16931", "zugferd-invoice.xml", "2p0", "EN 16931"],
     [:cii, "2p0", "XRECHNUNG", "xrechnung.xml", "2p0", "XRECHNUNG"],
     [:cii, "1p0", "BASIC", "ZUGFeRD-invoice.xml", "1.0", "BASIC"],
-    [:cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml", "RC", "BASIC"],
+    [:cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml", "RC", "BASIC"]
   ].freeze
 
   def self.xml(syntax)
     invoice = Object.new.extend(SampleInvoice).build_sample_invoice
-    syntax == :ubl ? Zugpferd::UBL::Writer.new.write(invoice) : Zugpferd::CII::Writer.new.write(invoice)
+    (syntax == :ubl) ? Zugpferd::UBL::Writer.new.write(invoice) : Zugpferd::CII::Writer.new.write(invoice)
   end
 
   def test_contract_embeds_every_version_and_level
@@ -60,7 +60,7 @@ module EmbedderContract
       Time.new(2024, 6, 15, 12, 30, 45, "+02:00") => "D:20240615123045+02'00'",
       Time.new(2024, 1, 5, 8, 7, 9, "-03:30") => "D:20240105080709-03'30'",
       Time.new(2024, 1, 1, 0, 0, 0, "-00:30") => "D:20240101000000-00'30'",
-      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'",
+      Time.utc(2024, 12, 31, 23, 59, 59) => "D:20241231235959+00'00'"
     }.each do |xml_modified_at, mod_date|
       pdf = embed(File.binread(INPUT), EmbedderContract.xml(:cii), "2p1", "EN 16931", xml_modified_at: xml_modified_at)
 

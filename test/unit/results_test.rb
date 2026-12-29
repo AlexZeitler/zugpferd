@@ -6,12 +6,12 @@ require "zugpferd/validation/pdf_validator"
 # The results the extractor and the validators return (Data.define).
 class ResultsTest < Minitest::Test
   RESULTS = {
-    Zugpferd::PDF::Extractor::Result => { xml: "<x/>", filename: "factur-x.xml", syntax: nil },
-    Zugpferd::Validation::MustangValidator::Result => { valid: true, output: "ok" },
-    Zugpferd::Validation::PdfValidator::Result => { compliant: false, failures: [] },
+    Zugpferd::PDF::Extractor::Result => {xml: "<x/>", filename: "factur-x.xml", syntax: nil},
+    Zugpferd::Validation::MustangValidator::Result => {valid: true, output: "ok"},
+    Zugpferd::Validation::PdfValidator::Result => {compliant: false, failures: []},
     Zugpferd::Validation::SchematronValidator::Result => {
-      id: "BR-CO-25", location: "/Invoice", text: "Payment terms or due date", flag: "fatal",
-    },
+      id: "BR-CO-25", location: "/Invoice", text: "Payment terms or due date", flag: "fatal"
+    }
   }.freeze
 
   def test_holds_what_it_was_given

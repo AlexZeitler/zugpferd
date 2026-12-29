@@ -135,7 +135,7 @@ module Zugpferd
         )
 
         ALL = [HEADER, ENCRYPTION, ATTACHMENTS, FONTS, ANNOTATIONS, APPEARANCES, ACTIONS, INTERPOLATE, OUTPUT_INTENT,
-               INFO_DATES, DEVICE_CMYK, NOTDEF, GLYPHS].freeze
+          INFO_DATES, DEVICE_CMYK, NOTDEF, GLYPHS].freeze
 
         # What a PDF the caller vouches for may still get wrong: these are
         # not checked.
@@ -172,7 +172,7 @@ module Zugpferd
           "transparency and blend modes",
           "inline images, but for their colour space",
           "the font dictionaries agree with their font programs, e.g. glyph widths",
-          "every other rule of ISO 19005-3",
+          "every other rule of ISO 19005-3"
         ].freeze
       end
     end

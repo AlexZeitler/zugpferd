@@ -10,15 +10,15 @@ class AddressesTest < Minitest::Test
 
   SYNTAXES = {
     ubl: [Zugpferd::UBL::Writer, Zugpferd::UBL::Reader, :ubl_invoice],
-    cii: [Zugpferd::CII::Writer, Zugpferd::CII::Reader, :cii],
+    cii: [Zugpferd::CII::Writer, Zugpferd::CII::Reader, :cii]
   }.freeze
 
   SYNTAXES.each do |syntax, (writer, reader, schema_key)|
     define_method("test_#{syntax}_reads_and_writes_every_address_line") do
       doc = reader.new.read(writer.new.write(invoice_with_full_addresses))
 
-      { seller: doc.seller.postal_address, buyer: doc.buyer.postal_address,
-        deliver_to: doc.deliver_to_address }.each do |party, address|
+      {seller: doc.seller.postal_address, buyer: doc.buyer.postal_address,
+       deliver_to: doc.deliver_to_address}.each do |party, address|
         assert_full_address address, party.to_s
       end
     end
@@ -53,7 +53,7 @@ class AddressesTest < Minitest::Test
     address = xml.at_xpath("//cac:AccountingSupplierParty//cac:PostalAddress", UBL_NS)
 
     assert_equal %w[StreetName AdditionalStreetName CityName PostalZone CountrySubentity AddressLine Country],
-                 address.element_children.map(&:name)
+      address.element_children.map(&:name)
     assert_equal "Hinterhaus", xpath_text(address, "cac:AddressLine/cbc:Line")
   end
 
@@ -62,7 +62,7 @@ class AddressesTest < Minitest::Test
     address = xml.at_xpath("//ram:SellerTradeParty/ram:PostalTradeAddress", CII_NS)
 
     assert_equal %w[PostcodeCode LineOne LineTwo LineThree CityName CountryID CountrySubDivisionName],
-                 address.element_children.map(&:name)
+      address.element_children.map(&:name)
   end
 
   private

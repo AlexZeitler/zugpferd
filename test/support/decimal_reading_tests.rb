@@ -52,7 +52,7 @@ module DecimalReadingTests
   end
 
   def test_reads_short_forms_of_xsd_decimal
-    assert_equal BigDecimal("1"), read_with("BT-115", "1.").monetary_totals.payable_amount
+    assert_equal BigDecimal(1), read_with("BT-115", "1.").monetary_totals.payable_amount
     assert_equal BigDecimal("0.5"), read_with("BT-115", ".5").monetary_totals.payable_amount
     assert_equal BigDecimal("-0.5"), read_with("BT-115", "-.5").monetary_totals.payable_amount
   end
@@ -113,14 +113,14 @@ module DecimalReadingTests
   # differs from BT-5 (EUR), so BT-111 is written as a total of its own
   def invoice_with_every_decimal
     invoice = build_sample_invoice
-    invoice.line_items.first.price.base_quantity = BigDecimal("1")
+    invoice.line_items.first.price.base_quantity = BigDecimal(1)
     invoice.tax_currency_code = "GBP"
     invoice.tax_breakdown.tax_amount_in_tax_currency = BigDecimal("16.50")
 
     totals = invoice.monetary_totals
-    totals.allowance_total_amount = BigDecimal("10")
-    totals.charge_total_amount = BigDecimal("5")
-    totals.prepaid_amount = BigDecimal("1")
+    totals.allowance_total_amount = BigDecimal(10)
+    totals.charge_total_amount = BigDecimal(5)
+    totals.prepaid_amount = BigDecimal(1)
     totals.payable_rounding_amount = BigDecimal("0.01")
 
     invoice.allowance_charges << allowance_charge(false, "10.00", "Rabatt")
@@ -136,8 +136,8 @@ module DecimalReadingTests
   def allowance_charge(charge, amount, reason)
     Zugpferd::Model::AllowanceCharge.new(
       charge_indicator: charge, amount: amount, base_amount: "100.00",
-      multiplier_factor: BigDecimal("10"), reason: reason,
-      tax_category_code: "S", tax_percent: BigDecimal("19")
+      multiplier_factor: BigDecimal(10), reason: reason,
+      tax_category_code: "S", tax_percent: BigDecimal(19)
     )
   end
 end

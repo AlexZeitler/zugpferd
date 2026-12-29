@@ -116,7 +116,6 @@ module Zugpferd
           end
         end
 
-
         private
 
         def raise_encrypted

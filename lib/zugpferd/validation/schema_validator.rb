@@ -11,7 +11,7 @@ module Zugpferd
       XSD_PATHS = {
         ubl_invoice: "ubl/xsd/maindoc/UBL-Invoice-2.1.xsd",
         ubl_credit_note: "ubl/xsd/maindoc/UBL-CreditNote-2.1.xsd",
-        cii: "cii/CrossIndustryInvoice_100pD16B.xsd",
+        cii: "cii/CrossIndustryInvoice_100pD16B.xsd"
       }.freeze
 
       # @param schemas_path [String] path to the schemas directory

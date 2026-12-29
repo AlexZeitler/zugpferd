@@ -44,7 +44,7 @@ class SmokeTest < Minitest::Test
 
     assert_empty fatal,
       "#{File.basename(fixture)} has fatal errors:\n" +
-      fatal.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
+        fatal.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
   end
 
   def test_validates_kosit_cii_fixture
@@ -57,6 +57,6 @@ class SmokeTest < Minitest::Test
 
     assert_empty fatal,
       "#{File.basename(fixture)} has fatal errors:\n" +
-      fatal.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
+        fatal.map { |e| "  [#{e.id}] #{e.text}" }.join("\n")
   end
 end

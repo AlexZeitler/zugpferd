@@ -94,7 +94,7 @@ module Zugpferd
           additional_documents: agreement ? build_additional_documents(agreement) : [],
           tax_breakdown: build_tax_breakdown(settlement),
           monetary_totals: build_monetary_totals(settlement&.at_xpath(MONETARY_TOTAL, NS)),
-          payment_instructions: build_payment_instructions(settlement),
+          payment_instructions: build_payment_instructions(settlement)
         )
       end
 
@@ -111,7 +111,7 @@ module Zugpferd
           legal_form: text(node, PARTY[:legal_form]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], NS)),
           postal_address: build_party_address(node, Model::SellerAddress),
-          contact: build_party_contact(node, Model::SellerContact),
+          contact: build_party_contact(node, Model::SellerContact)
         )
       end
 
@@ -126,7 +126,7 @@ module Zugpferd
           vat_identifier: text(node, PARTY[:vat_identifier]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], NS)),
           postal_address: build_party_address(node, Model::BuyerAddress),
-          contact: build_party_contact(node, Model::BuyerContact),
+          contact: build_party_contact(node, Model::BuyerContact)
         )
       end
 
@@ -152,7 +152,7 @@ module Zugpferd
           address_line_3: text(node, ADDRESS[:address_line_3]),
           city_name: text(node, ADDRESS[:city_name]),
           postal_zone: text(node, ADDRESS[:postal_zone]),
-          country_subdivision: text(node, ADDRESS[:country_subdivision]),
+          country_subdivision: text(node, ADDRESS[:country_subdivision])
         )
       end
 
@@ -165,7 +165,7 @@ module Zugpferd
         contact_class.new(
           name: text(node, CONTACT_FIELDS[:name]),
           telephone: text(node, CONTACT_FIELDS[:telephone]),
-          email: text(node, CONTACT_FIELDS[:email]),
+          email: text(node, CONTACT_FIELDS[:email])
         )
       end
 
@@ -185,7 +185,7 @@ module Zugpferd
           card_holder_name: text(means_node, PAYMENT[:card_holder_name]),
           debited_account_id: text(means_node, PAYMENT[:debited_account_id]),
           creditor_reference_id: text(settlement_node, CREDITOR_REFERENCE_ID),
-          mandate_reference: text(settlement_node, PAYMENT_TERMS_MANDATE),
+          mandate_reference: text(settlement_node, PAYMENT_TERMS_MANDATE)
         )
       end
 
@@ -207,13 +207,13 @@ module Zugpferd
             percent: decimal(sub, TAX[:percent], "BT-119"),
             currency_code: currency,
             exemption_reason: text(sub, TAX[:exemption_reason]),
-            exemption_reason_code: text(sub, TAX[:exemption_reason_code]),
+            exemption_reason_code: text(sub, TAX[:exemption_reason_code])
           )
         end
 
         breakdown = Model::TaxBreakdown.new(
           tax_amount: tax_total_node ? tax_total(tax_total_node, "BT-110") : zero_tax_total(subtotals),
-          currency_code: currency,
+          currency_code: currency
         )
         breakdown.subtotals = subtotals
 
@@ -241,12 +241,12 @@ module Zugpferd
       # BR-CO-15 lets CII omit BT-110 on invoices without VAT. A breakdown
       # that shows VAT contradicts that, even where the Schematron passes it.
       def zero_tax_total(subtotals)
-        sum = subtotals.sum(BigDecimal("0"), &:tax_amount)
+        sum = subtotals.sum(BigDecimal(0), &:tax_amount)
         return sum if subtotals.any? && sum.zero?
 
         raise MissingTaxTotalError,
-              "Invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) " \
-              "#{subtotals.empty? ? "is empty" : "sums to #{sum.to_s("F")}"}"
+          "Invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) " \
+          "#{subtotals.empty? ? "is empty" : "sums to #{sum.to_s("F")}"}"
       end
 
       def build_monetary_totals(node)
@@ -260,7 +260,7 @@ module Zugpferd
           payable_rounding_amount: decimal(node, TOTALS[:payable_rounding_amount], "BT-114"),
           allowance_total_amount: decimal(node, TOTALS[:allowance_total_amount], "BT-107"),
           charge_total_amount: decimal(node, TOTALS[:charge_total_amount], "BT-108"),
-          payable_amount: required_decimal(node, TOTALS[:payable_amount], "BT-115"),
+          payable_amount: required_decimal(node, TOTALS[:payable_amount], "BT-115")
         )
       end
 
@@ -284,7 +284,7 @@ module Zugpferd
           period_end_date: date(period_node, LINE_PERIOD_FIELDS[:end_date], "BT-135"),
           allowance_charges: node.xpath(LINE_ALLOWANCE_CHARGE, NS).map { |n| build_line_allowance_charge(n) },
           item: build_item(item_node, tax_node),
-          price: build_price(price_node, gross_price_node),
+          price: build_price(price_node, gross_price_node)
         )
       end
 
@@ -297,7 +297,7 @@ module Zugpferd
           reason_code: text(node, ALLOWANCE_CHARGE_FIELDS[:reason_code]),
           amount: required_decimal(node, ALLOWANCE_CHARGE_FIELDS[:amount], terms[:amount]),
           base_amount: decimal(node, ALLOWANCE_CHARGE_FIELDS[:base_amount], terms[:base_amount]),
-          multiplier_factor: decimal(node, ALLOWANCE_CHARGE_FIELDS[:multiplier_factor], terms[:multiplier_factor]),
+          multiplier_factor: decimal(node, ALLOWANCE_CHARGE_FIELDS[:multiplier_factor], terms[:multiplier_factor])
         )
       end
 
@@ -309,7 +309,7 @@ module Zugpferd
           description: text(node, ITEM_FIELDS[:description]),
           sellers_identifier: text(node, ITEM_FIELDS[:sellers_identifier]),
           tax_category: tax_node ? text(tax_node, ITEM_TAX_FIELDS[:tax_category]) : nil,
-          tax_percent: decimal(tax_node, ITEM_TAX_FIELDS[:tax_percent], "BT-152"),
+          tax_percent: decimal(tax_node, ITEM_TAX_FIELDS[:tax_percent], "BT-152")
         )
       end
 
@@ -319,7 +319,7 @@ module Zugpferd
         Model::Price.new(
           amount: required_decimal(node, PRICE_FIELDS[:amount], "BT-146"),
           base_quantity: base_quantity(node, gross_node),
-          base_quantity_unit_code: base_quantity_unit_code(node, gross_node),
+          base_quantity_unit_code: base_quantity_unit_code(node, gross_node)
         )
       end
 
@@ -357,7 +357,7 @@ module Zugpferd
         settlement_node.xpath(PRECEDING_INVOICE, NS).map do |node|
           Model::PrecedingInvoice.new(
             number: text(node, PRECEDING_INVOICE_FIELDS[:number]),
-            issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26"),
+            issue_date: date(node, PRECEDING_INVOICE_FIELDS[:issue_date], "BT-26")
           )
         end
       end
@@ -371,7 +371,7 @@ module Zugpferd
             external_uri: text(node, ADDITIONAL_DOCUMENT_FIELDS[:external_uri]),
             content: parse_base64(simple_text(binary, "BT-125"), "BT-125"),
             mime_code: binary&.[]("mimeCode"),
-            filename: binary&.[]("filename"),
+            filename: binary&.[]("filename")
           )
         end
       end
@@ -388,7 +388,7 @@ module Zugpferd
             base_amount: decimal(node, ALLOWANCE_CHARGE_FIELDS[:base_amount], terms[:base_amount]),
             multiplier_factor: decimal(node, ALLOWANCE_CHARGE_FIELDS[:multiplier_factor], terms[:multiplier_factor]),
             tax_category_code: text(node, ALLOWANCE_CHARGE_FIELDS[:tax_category_code]),
-            tax_percent: decimal(node, ALLOWANCE_CHARGE_FIELDS[:tax_percent], terms[:tax_percent]),
+            tax_percent: decimal(node, ALLOWANCE_CHARGE_FIELDS[:tax_percent], terms[:tax_percent])
           )
         end
       end
@@ -411,7 +411,7 @@ module Zugpferd
         if format && format != DATE_FORMAT
           shown = InvalidValueError.shorten(format).inspect
           raise InvalidValueError.new(business_term, element.text,
-                                      "date in format #{DATE_FORMAT} (format attribute is #{shown})")
+            "date in format #{DATE_FORMAT} (format attribute is #{shown})")
         end
 
         parse_date_102(simple_text(element, business_term), business_term)

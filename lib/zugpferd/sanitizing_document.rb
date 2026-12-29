@@ -63,7 +63,7 @@ module Zugpferd
     private
 
     def utf8(value, place)
-      text = value.encoding == Encoding::UTF_8 ? value : value.encode(Encoding::UTF_8)
+      text = (value.encoding == Encoding::UTF_8) ? value : value.encode(Encoding::UTF_8)
       return text if text.valid_encoding?
 
       raise ArgumentError, "Cannot write #{place}: its text is no valid UTF-8"

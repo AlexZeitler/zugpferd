@@ -27,7 +27,7 @@ class PartiesTest < Minitest::Test
     invoice.seller.contact = SellerContact.new(name: "Max Muster")
     invoice.buyer.contact = BuyerContact.new(email: "buyer@example.com")
 
-    { Zugpferd::UBL::Writer => Zugpferd::UBL::Reader, Zugpferd::CII::Writer => Zugpferd::CII::Reader }.each do |writer, reader|
+    {Zugpferd::UBL::Writer => Zugpferd::UBL::Reader, Zugpferd::CII::Writer => Zugpferd::CII::Reader}.each do |writer, reader|
       read = reader.new.read(writer.new.write(invoice))
 
       assert_instance_of SellerContact, read.seller.contact, reader.name

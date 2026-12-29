@@ -16,21 +16,21 @@ class IncrementalContentStreamsTest < Minitest::Test
   # Prawn writes k for a colour given as four numbers.
   def test_finds_the_cmyk_operators
     assert_equal ["page 1: k operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)",
-                  "page 1: K operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)"],
+      "page 1: K operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)"],
       problems(PdfBuilder.new.render_page(content: "0 0 0 1 k 0 1 0 0 K 0 0 10 10 re B"))
   end
 
   # Prawn sets a CMYK colour with cs and scn.
   def test_finds_the_cmyk_colour_space_set_by_operator
     assert_equal ["page 1: cs operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)",
-                  "page 1: CS operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)"],
+      "page 1: CS operator #{CMYK} (in Prawn: give colours as RGB hex) (ISO 19005-3, 6.2.4.3)"],
       problems(PdfBuilder.new.render_page(content: "/DeviceCMYK cs 0 1 1 0 scn /DeviceCMYK CS"))
   end
 
   def test_finds_an_indexed_colour_space_with_a_cmyk_base
     resources = "<< /ColorSpace << /CS0 [/Indexed /DeviceCMYK 0 <00000000>] >> >>"
 
-    assert_match(%r{colour space /CS0 #{CMYK}}, problems(PdfBuilder.new.render_page(content: "/CS0 cs", resources: resources)).first)
+    assert_match(%r{colour space /CS0 #{CMYK}}o, problems(PdfBuilder.new.render_page(content: "/CS0 cs", resources: resources)).first)
   end
 
   def test_accepts_an_icc_based_colour_space_with_four_components
@@ -78,13 +78,13 @@ class IncrementalContentStreamsTest < Minitest::Test
     resources = "<< /Shading << /Sh0 << /ShadingType 2 /ColorSpace /DeviceCMYK /Coords [0 0 1 0] " \
                 "/Function << /FunctionType 2 /Domain [0 1] /N 1 /C0 [0 0 0 0] /C1 [0 0 0 1] >> >> >> >>"
 
-    assert_match(%r{shading /Sh0 #{CMYK}}, problems(PdfBuilder.new.render_page(content: "/Sh0 sh", resources: resources)).first)
+    assert_match(%r{shading /Sh0 #{CMYK}}o, problems(PdfBuilder.new.render_page(content: "/Sh0 sh", resources: resources)).first)
   end
 
   def test_finds_a_cmyk_inline_image
     content = "BI /W 1 /H 1 /CS /CMYK /BPC 8 ID \x00\x00\x00\xFF EI"
 
-    assert_match(/inline image #{CMYK}/, problems(PdfBuilder.new.render_page(content: content)).first)
+    assert_match(/inline image #{CMYK}/o, problems(PdfBuilder.new.render_page(content: content)).first)
   end
 
   def test_finds_cmyk_in_an_appearance_stream
@@ -92,7 +92,7 @@ class IncrementalContentStreamsTest < Minitest::Test
     appearance = pdf.stream("/Type /XObject /Subtype /Form /BBox [0 0 10 10]", "0 0 0 1 k 0 0 10 10 re f")
     annotation = pdf.add("<< /Type /Annot /Subtype /Square /Rect [0 0 10 10] /F 4 /AP << /N #{appearance} >> >>")
 
-    assert_match(/\Apage 1, Square annotation: k operator #{CMYK}/,
+    assert_match(/\Apage 1, Square annotation: k operator #{CMYK}/o,
       problems(pdf.render_page(page: "/Annots [#{annotation}]")).first)
   end
 

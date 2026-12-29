@@ -40,7 +40,7 @@ module Zugpferd
         response = Net::HTTP.get_response(uri)
         response.code == "200"
       rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError, Net::OpenTimeout,
-             EOFError, Errno::ECONNRESET, Net::ReadTimeout
+        EOFError, Errno::ECONNRESET, Net::ReadTimeout
         false
       end
 
@@ -89,7 +89,7 @@ module Zugpferd
             test_number: rule["testNumber"],
             description: rule["description"],
             object: rule["object"],
-            checks: rule["checks"]&.select { |c| c["status"] == "failed" },
+            checks: rule["checks"]&.select { |c| c["status"] == "failed" }
           }
         end
       end

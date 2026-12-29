@@ -14,7 +14,7 @@ module Zugpferd
       # @return [String, nil] BT-54 Buyer country subdivision, such as a federal state
       # @return [String] BT-55 Buyer country code
       attr_accessor :street_name, :additional_street_name, :address_line_3,
-                    :city_name, :postal_zone, :country_subdivision, :country_code
+        :city_name, :postal_zone, :country_subdivision, :country_code
 
       # @param country_code [String] BT-55 Buyer country code (ISO 3166-1 alpha-2)
       # @param rest [Hash] additional attributes set via accessors

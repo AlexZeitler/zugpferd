@@ -10,7 +10,7 @@ module Zugpferd
       # lists what that leaves out.
       class VouchedContent
         FORBIDDEN_ACTIONS = %i[Launch Sound Movie ResetForm ImportData Hide SetOCGState Rendition Trans GoTo3DView
-                               JavaScript].freeze
+          JavaScript].freeze
         FONT_PROGRAMS = %i[FontFile FontFile2 FontFile3].freeze
         # Font subtypes that need a program; a Type 3 font draws its glyphs
         # with content streams, and a Type 0 font's program sits in its

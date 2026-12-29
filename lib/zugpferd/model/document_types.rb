@@ -13,7 +13,7 @@ module Zugpferd
         "384" => CorrectedInvoice,
         "389" => SelfBilledInvoice,
         "326" => PartialInvoice,
-        "386" => PrepaymentInvoice,
+        "386" => PrepaymentInvoice
       ).freeze
 
       # @param type_code [String, #to_s, nil] BT-3; +to_s+ so that an Integer

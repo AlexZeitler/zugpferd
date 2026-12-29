@@ -14,7 +14,7 @@ module Zugpferd
           "pdfaid" => "http://www.aiim.org/pdfa/ns/id/",
           "pdfaExtension" => "http://www.aiim.org/pdfa/ns/extension/",
           "pdfaSchema" => "http://www.aiim.org/pdfa/ns/schema#",
-          "pdfaProperty" => "http://www.aiim.org/pdfa/ns/property#",
+          "pdfaProperty" => "http://www.aiim.org/pdfa/ns/property#"
         }.freeze
 
         # @!attribute [r] part
