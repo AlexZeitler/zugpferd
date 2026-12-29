@@ -269,10 +269,8 @@ module Zugpferd
 
           build_payment_means(xml, doc.payment_instructions) if doc.payment_instructions
 
-          if doc.tax_breakdown
-            doc.tax_breakdown.subtotals.each do |sub|
-              build_tax_subtotal(xml, sub)
-            end
+          doc.tax_breakdown&.subtotals&.each do |sub|
+            build_tax_subtotal(xml, sub)
           end
 
           if doc.invoicing_period_start_date || doc.invoicing_period_end_date
