@@ -315,9 +315,9 @@ module Zugpferd
               end
             end
           end
-          if payment.mandate_reference
+          if payment.mandate_reference || payment.debited_account_id
             xml["cac"].PaymentMandate do
-              xml["cbc"].ID payment.mandate_reference
+              xml["cbc"].ID payment.mandate_reference if payment.mandate_reference
               if payment.debited_account_id
                 xml["cac"].PayerFinancialAccount do
                   xml["cbc"].ID payment.debited_account_id

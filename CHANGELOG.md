@@ -42,6 +42,7 @@
 - UBL and CII writers write the VAT amounts (BT-110, BT-116, BT-117) of a breakdown without a currency of its own in the invoice currency (BT-5). Before, `TaxBreakdown` and `TaxSubtotal` required one, and an invoice whose `currency_code` changed after its breakdown was built kept its VAT in the old currency, which fails BR-CO-15
 - All PDF embedders write the International Color Consortium's `sRGB2014.icc` into the output intent instead of Ghostscript's `default_rgb.icc`, which is AGPL-licensed. The profile ships with the gem, so `bin/setup-schemas` no longer downloads it, and a Gemfile pointing at a git ref works with `IncrementalEmbedder`
 - UBL and CII readers and writers read and write the payment terms (BT-20) of an invoice without payment instructions (BG-16). Before, the readers lost them and the writers had no place for them
+- UBL writer writes the debited account identifier (BT-91) without the mandate reference identifier (BT-89), in a `cac:PaymentMandate` without `cbc:ID` ([#25](https://github.com/zugpferd-dev/zugpferd/issues/25)). Before, it wrote BT-91 only together with BT-89 and dropped it without notice otherwise. CII already wrote it
 
 ## [0.15.0] - 2026-12-28
 
