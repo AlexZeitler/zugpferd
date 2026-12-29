@@ -84,7 +84,7 @@ class ModelSerializationTest < Minitest::Test
   end
 
   def test_as_json_keeps_strings_booleans_and_nil_as_they_are
-    address = PostalAddress.new(country_code: "DE", postal_zone: "01067")
+    address = SellerAddress.new(country_code: "DE", postal_zone: "01067")
 
     assert_equal "01067", address.as_json["postal_zone"]
     assert_nil address.as_json["street_name"]
@@ -142,7 +142,7 @@ class ModelSerializationTest < Minitest::Test
   end
 
   def test_a_model_of_a_document_on_its_own
-    seller = Seller.new(name: "Seller GmbH", postal_address: PostalAddress.new(country_code: "DE"))
+    seller = Seller.new(name: "Seller GmbH", postal_address: SellerAddress.new(country_code: "DE"))
 
     assert_equal({ "country_code" => "DE" }, JSON.parse(seller.to_json)["postal_address"].compact)
     assert_equal "Seller GmbH", seller.to_h[:name]
@@ -183,7 +183,8 @@ class ModelSerializationTest < Minitest::Test
   def one_of_each_model
     [
       Seller.new(name: "x"), Buyer.new(name: "x"), Identifier.new(value: "x"),
-      PostalAddress.new(country_code: "DE"), Contact.new,
+      SellerAddress.new(country_code: "DE"), BuyerAddress.new(country_code: "DE"),
+      DeliverToAddress.new(country_code: "DE"), Contact.new,
       LineItem.new(id: "1", invoiced_quantity: 1, unit_code: "C62", line_extension_amount: 1),
       LineAllowanceCharge.new(charge_indicator: true, amount: 1),
       Item.new(name: "x"), Price.new(amount: 1),

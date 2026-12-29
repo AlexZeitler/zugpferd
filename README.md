@@ -209,7 +209,9 @@ The model maps to the Business Groups of EN 16931:
 | `Model::Seller` | BG-4 | Seller |
 | `Model::Buyer` | BG-7 | Buyer |
 | `Model::Identifier` | | Identifier with its scheme, e.g. of the seller (BT-29) |
-| `Model::PostalAddress` | BG-5 / BG-8 | Postal address |
+| `Model::SellerAddress` | BG-5 | Seller postal address |
+| `Model::BuyerAddress` | BG-8 | Buyer postal address |
+| `Model::DeliverToAddress` | BG-15 | Deliver to address |
 | `Model::Contact` | BG-6 / BG-9 | Contact information |
 | `Model::LineItem` | BG-25 | Invoice line |
 | `Model::Item` | BG-31 | Item information |

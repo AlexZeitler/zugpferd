@@ -107,7 +107,7 @@ module Zugpferd
           tax_registration_identifier: text(node, PARTY[:tax_registration_identifier]),
           legal_form: text(node, PARTY[:legal_form]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
-          postal_address: build_party_address(node),
+          postal_address: build_party_address(node, Model::SellerAddress),
           contact: build_party_contact(node),
         )
       end
@@ -122,7 +122,7 @@ module Zugpferd
           legal_registration_id: text(node, PARTY[:legal_registration_id]),
           vat_identifier: text(node, PARTY[:vat_identifier]),
           electronic_address: build_identifier(node.at_xpath(PARTY[:electronic_address], @ns)),
-          postal_address: build_party_address(node),
+          postal_address: build_party_address(node, Model::BuyerAddress),
           contact: build_party_contact(node),
         )
       end
@@ -131,9 +131,9 @@ module Zugpferd
         Model::Identifier.new(value: element.text, scheme: element["schemeID"]) if element
       end
 
-      def build_party_address(party_node)
+      def build_party_address(party_node, address_class)
         addr_node = party_node.at_xpath(POSTAL_ADDRESS, @ns)
-        build_postal_address(addr_node) if addr_node
+        build_address(addr_node, address_class) if addr_node
       end
 
       def build_party_contact(party_node)
@@ -141,8 +141,8 @@ module Zugpferd
         build_contact(contact_node) if contact_node
       end
 
-      def build_postal_address(node)
-        Model::PostalAddress.new(
+      def build_address(node, address_class)
+        address_class.new(
           country_code: text(node, ADDRESS[:country_code]),
           street_name: text(node, ADDRESS[:street_name]),
           additional_street_name: text(node, ADDRESS[:additional_street_name]),
@@ -155,7 +155,7 @@ module Zugpferd
 
       def build_deliver_to_address(delivery_node)
         addr_node = delivery_node&.at_xpath(DELIVER_TO_ADDRESS, @ns)
-        build_postal_address(addr_node) if addr_node
+        build_address(addr_node, Model::DeliverToAddress) if addr_node
       end
 
       def build_contact(node)

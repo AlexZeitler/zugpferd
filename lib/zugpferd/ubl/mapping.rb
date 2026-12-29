@@ -98,7 +98,7 @@ module Zugpferd
         electronic_address:      "cbc:EndpointID",
       }.freeze
 
-      # PostalAddress (BG-5 / BG-8)
+      # Postal address (BG-5 / BG-8)
       POSTAL_ADDRESS = "cac:PostalAddress"
       ADDRESS = {
         street_name:  "cbc:StreetName",

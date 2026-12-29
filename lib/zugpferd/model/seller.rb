@@ -19,7 +19,7 @@ module Zugpferd
       # @return [String, nil] BT-32 Seller tax registration identifier
       # @return [String, nil] BT-33 Seller additional legal information
       # @return [Identifier, nil] BT-34 Seller electronic address, with its scheme (BT-34-1)
-      # @return [PostalAddress, nil] BG-5 Seller postal address
+      # @return [SellerAddress, nil] BG-5 Seller postal address
       # @return [Contact, nil] BG-6 Seller contact
       attr_accessor :name, :trading_name, :legal_registration_id, :vat_identifier,
                     :tax_registration_identifier, :legal_form, :electronic_address,

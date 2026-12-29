@@ -87,7 +87,7 @@ module Zugpferd
         electronic_address:    "ram:URIUniversalCommunication/ram:URIID",
       }.freeze
 
-      # PostalAddress (BG-5 / BG-8)
+      # Postal address (BG-5 / BG-8)
       POSTAL_ADDRESS = "ram:PostalTradeAddress"
       ADDRESS = {
         street_name:  "ram:LineOne",

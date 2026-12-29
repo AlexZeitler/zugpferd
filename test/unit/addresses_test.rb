@@ -3,7 +3,7 @@ require "test_helper"
 # Address line 2 (BT-36/51/76), address line 3 (BT-162/163/165) and the
 # country subdivision (BT-39/54/79) of the seller, buyer and deliver to
 # addresses.
-class PostalAddressTest < Minitest::Test
+class AddressesTest < Minitest::Test
   include XmlHelper
   include SampleInvoice
   include ValidatorHelper
@@ -21,6 +21,14 @@ class PostalAddressTest < Minitest::Test
         deliver_to: doc.deliver_to_address }.each do |party, address|
         assert_full_address address, party.to_s
       end
+    end
+
+    define_method("test_#{syntax}_reads_each_address_into_the_class_of_its_business_group") do
+      doc = reader.new.read(writer.new.write(invoice_with_full_addresses))
+
+      assert_instance_of Zugpferd::Model::SellerAddress, doc.seller.postal_address
+      assert_instance_of Zugpferd::Model::BuyerAddress, doc.buyer.postal_address
+      assert_instance_of Zugpferd::Model::DeliverToAddress, doc.deliver_to_address
     end
 
     define_method("test_#{syntax}_leaves_missing_lines_nil") do
@@ -59,8 +67,8 @@ class PostalAddressTest < Minitest::Test
 
   private
 
-  def full_address
-    Zugpferd::Model::PostalAddress.new(
+  def full_address(address_class)
+    address_class.new(
       country_code: "DE", street_name: "Teststr. 1", additional_street_name: "Aufgang B",
       address_line_3: "Hinterhaus", city_name: "Berlin", postal_zone: "10115",
       country_subdivision: "Berlin"
@@ -69,9 +77,9 @@ class PostalAddressTest < Minitest::Test
 
   def invoice_with_full_addresses
     invoice = build_sample_invoice
-    invoice.seller.postal_address = full_address
-    invoice.buyer.postal_address = full_address
-    invoice.deliver_to_address = full_address
+    invoice.seller.postal_address = full_address(Zugpferd::Model::SellerAddress)
+    invoice.buyer.postal_address = full_address(Zugpferd::Model::BuyerAddress)
+    invoice.deliver_to_address = full_address(Zugpferd::Model::DeliverToAddress)
     invoice
   end
 

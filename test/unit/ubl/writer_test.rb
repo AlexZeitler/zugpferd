@@ -695,7 +695,7 @@ class UBLWriterTest < Minitest::Test
   def invoice_with_deliver_to_address
     invoice = invoice_with_period
     invoice.delivery_date = Date.new(2024, 6, 10)
-    invoice.deliver_to_address = PostalAddress.new(
+    invoice.deliver_to_address = DeliverToAddress.new(
       street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT"
     )
     invoice

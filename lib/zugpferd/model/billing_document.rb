@@ -25,7 +25,7 @@ module Zugpferd
       # @return [String] BT-5 Document currency code (default: "EUR")
       # @return [String, nil] BT-6 VAT accounting currency code
       # @return [Date, nil] BT-72 Actual delivery date
-      # @return [PostalAddress, nil] BG-15 Deliver to address
+      # @return [DeliverToAddress, nil] BG-15 Deliver to address
       # @return [Array<PrecedingInvoice>] BG-3 Preceding invoice references
       # @return [Date, nil] BT-73 Invoicing period start date
       # @return [Date, nil] BT-74 Invoicing period end date

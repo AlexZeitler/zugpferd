@@ -37,7 +37,7 @@ module SampleInvoice
     invoice.seller = Zugpferd::Model::Seller.new(name: "Test Seller GmbH")
     invoice.seller.vat_identifier = "DE123456789"
     invoice.seller.electronic_address = Zugpferd::Model::Identifier.new(value: "seller@example.com", scheme: "EM")
-    invoice.seller.postal_address = Zugpferd::Model::PostalAddress.new(
+    invoice.seller.postal_address = Zugpferd::Model::SellerAddress.new(
       country_code: "DE",
       city_name: "Berlin",
       postal_zone: "10115",
@@ -51,7 +51,7 @@ module SampleInvoice
 
     invoice.buyer = Zugpferd::Model::Buyer.new(name: "Test Buyer AG")
     invoice.buyer.electronic_address = Zugpferd::Model::Identifier.new(value: "buyer@example.com", scheme: "EM")
-    invoice.buyer.postal_address = Zugpferd::Model::PostalAddress.new(
+    invoice.buyer.postal_address = Zugpferd::Model::BuyerAddress.new(
       country_code: "DE",
       city_name: "Munich",
       postal_zone: "80331"

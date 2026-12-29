@@ -928,7 +928,7 @@ class CIIWriterTest < Minitest::Test
   end
 
   def deliver_to_address
-    PostalAddress.new(street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT")
+    DeliverToAddress.new(street_name: "Lagerstr. 1", city_name: "Wien", postal_zone: "1100", country_code: "AT")
   end
 
   def full_invoice
@@ -942,7 +942,7 @@ class CIIWriterTest < Minitest::Test
       legal_registration_id: "HRB 1234", trading_name: "Seller", vat_identifier: "DE123456789",
       electronic_address: Identifier.new(value: "seller@example.com", scheme: "EM"),
       contact: Contact.new(name: "Max Muster", telephone: "+49 30 123", email: "max@example.com"),
-      postal_address: PostalAddress.new(
+      postal_address: SellerAddress.new(
         street_name: "Hauptstr. 1", city_name: "Berlin", postal_zone: "10115", country_code: "DE"
       )
     )
