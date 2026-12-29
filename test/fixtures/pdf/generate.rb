@@ -24,7 +24,7 @@ Dir.mktmpdir do |tmp|
   system("gs", "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", "-o", base, ps, exception: true)
 
   FIXTURES.each do |name, (xml, version, level)|
-    Zugpferd::PDF::Embedder.new.embed(
+    Zugpferd::PDF::Embedder.new(zugferd_ps_path: File.expand_path("../../../vendor/zugferd/zugferd.ps", dir)).embed(
       pdf_path: base, xml: xml, output_path: File.join(dir, name),
       version: version, conformance_level: level, xml_modified_at: Time.utc(2026, 1, 1)
     )

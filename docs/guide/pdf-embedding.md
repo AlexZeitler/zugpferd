@@ -24,13 +24,42 @@ brew install ghostscript
 gs --version
 ```
 
-Then download the required PDF artifacts:
+### zugferd.ps
 
-```bash
-bin/setup-schemas
+`Embedder` and `InMemoryEmbedder` also need `zugferd.ps`, the PostScript program from the Ghostscript project that builds the ZUGFeRD PDF. It belongs to Ghostscript and comes under Ghostscript's licence (AGPL), so it is not part of the zugpferd gem. The embedders take:
+
+1. **A path you give**, with `zugferd_ps_path:` or `Zugpferd.configure`. It is used as it is, and nothing is looked up.
+2. Without one, **Ghostscript's own copy**, on its search path (including `GS_LIB`), looked up once per process. Homebrew's Ghostscript includes it; Debian's and Ubuntu's packages leave it out.
+
+If neither gives a `zugferd.ps`, `embed` raises `Zugpferd::PDF::EmbedError` and names the ways out.
+
+Where the file comes from is your choice. To pin and vet it yourself, take the `zugferd.ps` of your Ghostscript from Artifex's `ghostpdl` repository (`lib/zugferd.ps`; zugpferd is tested with Ghostscript 10.08.1's). Put it in place when you build your image or server, since production file systems are often read-only, and set its path once for the whole application, e.g. in a Rails initializer:
+
+```ruby
+# config/initializers/zugpferd.rb
+Zugpferd.configure do |config|
+  config.zugferd_ps_path = "/opt/zugferd/zugferd.ps"
+end
 ```
 
-This downloads `zugferd.ps` into `vendor/zugferd/`.
+or for one embedder, which wins over the configuration:
+
+```ruby
+embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: "/opt/zugferd/zugferd.ps")
+```
+
+The path can also point into a gem that ships `zugferd.ps`, such as `zugpferd-zugferd-ps` (from 10.08.1.1). zugpferd does not depend on it or look for it; your app decides:
+
+```ruby
+# Gemfile: gem "zugpferd-zugferd-ps"
+require "zugpferd/zugferd_ps"
+
+Zugpferd.configure do |config|
+  config.zugferd_ps_path = Zugpferd::ZugferdPs.path
+end
+```
+
+`IncrementalEmbedder` needs neither Ghostscript nor `zugferd.ps`, for PDFs that already meet PDF/A. See [Without Ghostscript](#without-ghostscript-experimental).
 
 ## Basic Usage
 
@@ -160,11 +189,11 @@ end
 Under the hood, the embedder:
 
 1. Writes the XML to a temporary file
-2. Invokes Ghostscript with `-dPDFA=3` and the vendored `zugferd.ps` PostScript program
+2. Invokes Ghostscript with `-dPDFA=3` and the `zugferd.ps` PostScript program
 3. Ghostscript converts the input PDF to PDF/A-3, embeds the XML with correct AF arrays, AFRelationship, XMP metadata, and ICC color profile
 4. Cleans up temporary files
 
-The vendored `zugferd.ps` is sourced from the Ghostscript project, ensuring consistent behavior independent of the installed Ghostscript version.
+zugpferd is tested with the `zugferd.ps` of Ghostscript 10.08.1. It runs small PostScript files of its own before and after it, to correct the XMP version and the AFRelationship it writes, and to set the catalog's /AF where Ghostscript before 10.04.0 does not.
 
 The ICC color profile is the International Color Consortium's `sRGB2014.icc`, shipped with the gem. Its license allows embedding it without restriction, so the output PDF carries no Ghostscript (AGPL) file. All embedders, including `IncrementalEmbedder`, write this profile into the output intent.
 

@@ -158,21 +158,33 @@ else
 fi
 echo "    OK"
 
-# --- ZUGFeRD PDF artifacts ---
+# --- Ghostscript's zugferd.ps, for the tests ---
+# It is not part of the gem. The tests pass this copy to the
+# Ghostscript embedders as zugferd_ps_path:. Keep the tag in step with
+# Zugpferd::PDF::BaseEmbedder::TESTED_GHOSTSCRIPT.
 
 echo ""
-echo "==> Downloading ZUGFeRD PDF artifacts..."
+echo "==> Downloading zugferd.ps for the tests..."
 ZUGFERD_DIR="$VENDOR_DIR/zugferd"
 mkdir -p "$ZUGFERD_DIR"
 
-GS_REF="master"
-GS_RAW="https://raw.githubusercontent.com/ArtifexSoftware/ghostpdl/$GS_REF"
+GS_REF="ghostpdl-10.08.1"
+ZUGFERD_PS_SHA256="9bdcb12d7fdc3c360cb02028c68c3f54c31539be4f236466728885143bd9ecee"
 
-if [ ! -f "$ZUGFERD_DIR/zugferd.ps" ]; then
-  echo "    Downloading zugferd.ps..."
-  curl -fsSL -A "$CURL_UA" "$GS_RAW/lib/zugferd.ps" -o "$ZUGFERD_DIR/zugferd.ps"
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d" " -f1
+}
+
+if [ ! -f "$ZUGFERD_DIR/zugferd.ps" ] || [ "$(sha256 "$ZUGFERD_DIR/zugferd.ps")" != "$ZUGFERD_PS_SHA256" ]; then
+  echo "    Downloading zugferd.ps of $GS_REF..."
+  curl -fsSL -A "$CURL_UA" "https://raw.githubusercontent.com/ArtifexSoftware/ghostpdl/$GS_REF/lib/zugferd.ps" \
+    -o "$ZUGFERD_DIR/zugferd.ps"
+  if [ "$(sha256 "$ZUGFERD_DIR/zugferd.ps")" != "$ZUGFERD_PS_SHA256" ]; then
+    echo "    zugferd.ps of $GS_REF does not have SHA-256 $ZUGFERD_PS_SHA256" >&2
+    exit 1
+  fi
 else
-  echo "    zugferd.ps already present"
+  echo "    zugferd.ps of $GS_REF already present"
 fi
 echo "    OK"
 

@@ -223,7 +223,8 @@ puts "Basis-PDF erzeugt: #{base_pdf}"
 
 # --- 4. XML in PDF/A-3 einbetten ---
 output_pdf = "example_invoice_zugferd.pdf"
-embedder = Zugpferd::PDF::Embedder.new
+# zugferd.ps: Homebrews Ghostscript bringt es mit; sonst den Pfad in ZUGFERD_PS angeben
+embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ENV["ZUGFERD_PS"])
 embedder.embed(
   pdf_path: base_pdf,
   xml: xml,

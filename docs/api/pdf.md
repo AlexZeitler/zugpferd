@@ -19,6 +19,14 @@ embedder.embed(
 )
 ```
 
+### `new(zugferd_ps_path: nil)`
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `zugferd_ps_path` | `String`, `Pathname` | `Zugpferd.configuration.zugferd_ps_path` | Path to Ghostscript's `zugferd.ps`, used as it is. Without one: Ghostscript's own copy on its search path, looked up once per process. See [zugferd.ps](/guide/pdf-embedding#zugferd-ps) |
+
+`InMemoryEmbedder.new` takes the same parameter.
+
 ### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now) → String`
 
 Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
@@ -41,7 +49,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::Embedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed or `zugferd.ps` missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed, or no `zugferd.ps` found |
 | `ArgumentError` | Invalid version, conformance level, or input file not found |
 
 ## InMemoryEmbedder
@@ -78,7 +86,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::InMemoryEmbedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or no `zugferd.ps` found |
 | `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 
 ## Constants
@@ -107,7 +115,7 @@ Inherits from `Zugpferd::PDF::EmbedError`. Raised when the `gs` binary cannot be
 
 ### `Zugpferd::PDF::EmbedError`
 
-Inherits from `Zugpferd::Error`. The parent of every error an embedder raises when embedding fails, for `Embedder`, `InMemoryEmbedder` and `IncrementalEmbedder`, so one `rescue` keeps working when you switch embedders. Raised itself when Ghostscript returns a non-zero exit code, or when the vendored `zugferd.ps` is missing. A wrong argument raises `ArgumentError`, not `EmbedError`.
+Inherits from `Zugpferd::Error`. The parent of every error an embedder raises when embedding fails, for `Embedder`, `InMemoryEmbedder` and `IncrementalEmbedder`, so one `rescue` keeps working when you switch embedders. Raised itself when Ghostscript returns a non-zero exit code, or when no `zugferd.ps` is found. A wrong argument raises `ArgumentError`, not `EmbedError`.
 
 ## IncrementalEmbedder
 

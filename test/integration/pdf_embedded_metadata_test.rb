@@ -12,10 +12,9 @@ module EmbeddedMetadataTests
   include SampleInvoice
   include RequiredTools
 
-  VENDOR_ZUGFERD = File.expand_path("../../vendor/zugferd", __dir__)
 
   def setup
-    require_tool File.exist?(File.join(VENDOR_ZUGFERD, "zugferd.ps")), "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
   end
 
@@ -110,7 +109,7 @@ class EmbedderMetadataTest < Minitest::Test
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
-      Zugpferd::PDF::Embedder.new.embed(pdf_path: input, xml: xml, output_path: output,
+      Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
         version: version, conformance_level: level)
       File.binread(output)
     end
@@ -123,6 +122,6 @@ class InMemoryEmbedderMetadataTest < Minitest::Test
   private
 
   def embed(pdf, xml, version, level)
-    Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: pdf, xml: xml, version: version, conformance_level: level)
+    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, version: version, conformance_level: level)
   end
 end

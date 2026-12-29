@@ -44,7 +44,7 @@ module Zugpferd
       end
 
       def run_ghostscript(pdf_path, xml_path, output_path, version, conformance_level, xml_modified_at)
-        ensure_vendor_files!
+        ensure_zugferd_ps!
 
         cmd = build_command(pdf_path, xml_path, output_path, version, conformance_level, xml_modified_at)
         stdout, stderr, status = Open3.capture3(*cmd)

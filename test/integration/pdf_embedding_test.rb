@@ -11,10 +11,9 @@ class PdfEmbeddingTest < Minitest::Test
   include SampleInvoice
   include RequiredTools
 
-  VENDOR_ZUGFERD = File.expand_path("../../vendor/zugferd", __dir__)
 
   def setup
-    require_tool File.exist?(File.join(VENDOR_ZUGFERD, "zugferd.ps")), "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
     require_tool testsuite_available?, "Testsuite not available"
   end
@@ -27,7 +26,7 @@ class PdfEmbeddingTest < Minitest::Test
       invoice = build_sample_invoice
       xml = Zugpferd::CII::Writer.new.write(invoice)
 
-      embedder = Zugpferd::PDF::Embedder.new
+      embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH)
       result = embedder.embed(
         pdf_path: base_pdf,
         xml: xml,
@@ -54,7 +53,7 @@ class PdfEmbeddingTest < Minitest::Test
       invoice = build_sample_invoice
       xml = Zugpferd::UBL::Writer.new.write(invoice)
 
-      embedder = Zugpferd::PDF::Embedder.new
+      embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH)
       embedder.embed(
         pdf_path: base_pdf,
         xml: xml,
@@ -73,7 +72,7 @@ class PdfEmbeddingTest < Minitest::Test
       base_pdf = create_base_pdf(dir)
       invoice = build_sample_invoice
       xml = Zugpferd::CII::Writer.new.write(invoice)
-      embedder = Zugpferd::PDF::Embedder.new
+      embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH)
 
       %w[1p0 2p0 2p1].each do |version|
         level = (version == "1p0") ? "BASIC" : "EN 16931"
@@ -107,7 +106,7 @@ class PdfEmbeddingTest < Minitest::Test
         [cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml"],
       ].each do |xml, version, level, filename|
         output_pdf = File.join(dir, "roundtrip_#{version}_#{level.tr(" ", "_")}.pdf")
-        Zugpferd::PDF::Embedder.new.embed(
+        Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
           pdf_path: base_pdf, xml: xml, output_path: output_pdf,
           version: version, conformance_level: level
         )
@@ -150,7 +149,7 @@ class PdfEmbeddingTest < Minitest::Test
       base_pdf = create_base_pdf(dir)
       output_pdf = File.join(dir, "fixture_zugferd.pdf")
 
-      embedder = Zugpferd::PDF::Embedder.new
+      embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH)
       embedder.embed(
         pdf_path: base_pdf,
         xml: xml,
@@ -170,7 +169,7 @@ class PdfEmbeddingTest < Minitest::Test
   def embedded_file_mod_date(**options)
     Dir.mktmpdir do |dir|
       output_pdf = File.join(dir, "mod_date.pdf")
-      Zugpferd::PDF::Embedder.new.embed(
+      Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
         pdf_path: create_base_pdf(dir), xml: Zugpferd::CII::Writer.new.write(build_sample_invoice),
         output_path: output_pdf, **options
       )
@@ -212,10 +211,9 @@ class PdfVeraPdfValidationTest < Minitest::Test
   include SampleInvoice
   include RequiredTools
 
-  VENDOR_ZUGFERD = File.expand_path("../../vendor/zugferd", __dir__)
 
   def setup
-    require_tool File.exist?(File.join(VENDOR_ZUGFERD, "zugferd.ps")), "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
     @pdf_validator = Zugpferd::Validation::PdfValidator.new(port: 8081)
     require_tool @pdf_validator.available?, "veraPDF not available (start with: docker compose up -d verapdf)"
@@ -261,7 +259,7 @@ class PdfVeraPdfValidationTest < Minitest::Test
     invoice = build_sample_invoice
     xml = Zugpferd::CII::Writer.new.write(invoice)
 
-    Zugpferd::PDF::Embedder.new.embed(
+    Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
       pdf_path: base_pdf,
       xml: xml,
       output_path: output_pdf,
@@ -278,10 +276,9 @@ class PdfMustangValidationTest < Minitest::Test
   include SampleInvoice
   include RequiredTools
 
-  VENDOR_ZUGFERD = File.expand_path("../../vendor/zugferd", __dir__)
 
   def setup
-    require_tool File.exist?(File.join(VENDOR_ZUGFERD, "zugferd.ps")), "zugferd.ps not found (run bin/setup-schemas)"
+    require_tool ZugferdPs.available?, "zugferd.ps not found (run bin/setup-schemas)"
     require_tool ghostscript_available?, "Ghostscript not available"
     @mustang_validator = Zugpferd::Validation::MustangValidator.new
     require_tool @mustang_validator.available?, "Mustangproject not available (build with: docker compose build mustang)"
@@ -326,7 +323,7 @@ class PdfMustangValidationTest < Minitest::Test
     invoice = build_sample_invoice
     xml = Zugpferd::CII::Writer.new.write(invoice)
 
-    Zugpferd::PDF::Embedder.new.embed(
+    Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
       pdf_path: base_pdf,
       xml: xml,
       output_path: output_pdf,

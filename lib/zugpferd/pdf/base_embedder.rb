@@ -1,6 +1,7 @@
 require "open3"
 require_relative "profile"
 require_relative "embed_error"
+require_relative "../configuration"
 
 module Zugpferd
   module PDF
@@ -17,14 +18,51 @@ module Zugpferd
       # because it goes into every output PDF. See icc/NOTICE.
       SRGB_PROFILE_PATH = File.expand_path("icc/sRGB2014.icc", __dir__)
 
+      # The Ghostscript whose zugferd.ps zugpferd is tested with.
+      TESTED_GHOSTSCRIPT = "10.08.1"
+
       class GhostscriptNotFound < EmbedError; end
+
+      # zugferd.ps belongs to Ghostscript and comes under its licence
+      # (AGPL), so it is not part of the gem.
+      #
+      # @param zugferd_ps_path [String, Pathname, nil] the zugferd.ps to run.
+      #   Default: {Configuration#zugferd_ps_path}. A path given either way
+      #   is used as it is, and nothing is looked up. Without one: the
+      #   zugferd.ps on Ghostscript's own search path, as Homebrew's
+      #   Ghostscript installs it; Debian's and Ubuntu's do not
+      def initialize(zugferd_ps_path: Zugpferd.configuration.zugferd_ps_path)
+        @zugferd_ps_path = zugferd_ps_path&.to_s
+      end
+
+      # The zugferd.ps Ghostscript finds without a path, or nil. Looked up
+      # once per process: it does not change while the process runs, and
+      # many apps create an embedder per invoice. Two threads may both look
+      # it up; they find the same file.
+      #
+      # @return [String, nil]
+      def self.found_zugferd_ps
+        return @found_zugferd_ps if defined?(@found_zugferd_ps)
+
+        @found_zugferd_ps = ghostscripts_zugferd_ps
+      end
+
+      # Asks Ghostscript for the zugferd.ps on its search path, which
+      # includes GS_LIB. -P- leaves out the current directory.
+      def self.ghostscripts_zugferd_ps
+        stdout, _, status = Open3.capture3("gs", "-q", "-dNODISPLAY", "-dBATCH", "-dNOPAUSE", "-P-",
+          "-c", "(zugferd.ps) findlibfile { pop print } { pop } ifelse")
+        stdout if status.success? && !stdout.empty?
+      rescue Errno::ENOENT
+        nil
+      end
+
+      private_class_method :ghostscripts_zugferd_ps
 
       private
 
-      def vendor_dir = File.expand_path("../../../vendor/zugferd", __dir__)
-
       def zugferd_ps_path
-        @zugferd_ps_path ||= File.join(vendor_dir, "zugferd.ps")
+        @zugferd_ps_path || BaseEmbedder.found_zugferd_ps
       end
 
       # Sets /AF in the Catalog where Ghostscript before 10.04.0 does not.
@@ -49,10 +87,16 @@ module Zugpferd
         raise GhostscriptNotFound, "Ghostscript (gs) not found in PATH"
       end
 
-      def ensure_vendor_files!
-        unless File.exist?(zugferd_ps_path)
-          raise EmbedError, "zugferd.ps not found at #{zugferd_ps_path}. Run bin/setup-schemas."
+      def ensure_zugferd_ps!
+        if zugferd_ps_path.nil?
+          raise EmbedError, "No zugferd.ps found: Ghostscript has none of its own, and it is not part of zugpferd. " \
+            "Set zugferd_ps_path: (or Zugpferd.configure) to the zugferd.ps of your Ghostscript " \
+            "(zugpferd is tested with #{TESTED_GHOSTSCRIPT}'s), " \
+            "or use IncrementalEmbedder for a PDF that already meets PDF/A"
         end
+        return if File.file?(zugferd_ps_path)
+
+        raise EmbedError, "zugferd.ps not found at #{zugferd_ps_path}"
       end
 
       def validate_version!(version, conformance_level)

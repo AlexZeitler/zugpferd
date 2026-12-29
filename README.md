@@ -144,7 +144,7 @@ invoice.to_json  # amounts as decimal strings ("119.5"), dates in ISO 8601, atta
 
 ### Creating a ZUGFeRD / Factur-X PDF
 
-Requires [Ghostscript](https://ghostscript.com/) installed on the system.
+Requires [Ghostscript](https://ghostscript.com/) installed on the system, and its `zugferd.ps`: Homebrew's Ghostscript includes it; on Debian and Ubuntu set its path with `Zugpferd.configure { |config| config.zugferd_ps_path = ... }`. See [zugferd.ps](https://zugpferd.dev/guide/pdf-embedding#zugferd-ps).
 
 ```ruby
 require "zugpferd"
