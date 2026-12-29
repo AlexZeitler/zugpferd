@@ -49,7 +49,11 @@ The lookup has two steps:
 1. The catalog's `/AF` array, where PDF/A-3 lists associated files.
 2. Only if that holds no invoice: the `/Names /EmbeddedFiles` name tree, including trees split across `/Kids`.
 
-The name comes from the file specification's `/UF` entry, or `/F` when `/UF` is missing. If more than one attachment has an invoice name, `extract` raises `AmbiguousInvoice` instead of guessing.
+The name comes from the file specification's `/UF` entry, or `/F` when `/UF` is missing.
+
+If more than one attachment has an invoice name, `extract` takes the one that the PDF's XMP metadata names in `fx:DocumentFileName`. Factur-X and ZUGFeRD require that value to equal the attachment's file name. Some PDFs carry a ZUGFeRD 1.0 `ZUGFeRD-invoice.xml` next to a `factur-x.xml`, for example. The extractor finds `fx` by its namespace URI, `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`, whatever the prefix, and reads the value as an element or as an attribute of `rdf:Description`. It reads the metadata only when it has to choose, so a PDF with one invoice attachment is read even if its metadata is missing or broken.
+
+If the metadata is missing, has no `fx:DocumentFileName`, or does not name exactly one of the attachments, `extract` raises `AmbiguousInvoice` instead of guessing.
 
 ## ZUGFeRD 1.0
 
@@ -85,7 +89,7 @@ rescue Zugpferd::PDF::Extractor::PdfReaderNotFound
 rescue Zugpferd::PDF::Extractor::InvoiceNotFound
   # a plain PDF, or no attachment with an invoice file name
 rescue Zugpferd::PDF::Extractor::AmbiguousInvoice
-  # more than one invoice attachment
+  # more than one invoice attachment, and the XMP metadata does not decide
 rescue Zugpferd::PDF::Extractor::UnsupportedSyntax
   # e.g. ZUGFeRD 1.0; result.xml is still available
 rescue Zugpferd::PDF::Extractor::ExtractError => e
@@ -97,4 +101,4 @@ end
 
 ## Out of Scope
 
-The extractor does not validate the PDF or its XMP metadata, does not read ZUGFeRD 1.0 into the model, and does not repair broken PDFs. To validate a received PDF, use [veraPDF or Mustangproject](./pdf-embedding#validating-the-output).
+The extractor does not validate the PDF or its XMP metadata; it reads `fx:DocumentFileName` only to choose between invoice attachments. It does not read ZUGFeRD 1.0 into the model, and does not repair broken PDFs. To validate a received PDF, use [veraPDF or Mustangproject](./pdf-embedding#validating-the-output).

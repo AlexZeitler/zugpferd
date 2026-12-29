@@ -49,11 +49,12 @@ class PdfBuilder
 
   # @param af [Array<String>] file spec references for the catalog's /AF
   # @param embedded_files [String, nil] reference to the EmbeddedFiles name tree root
-  def render(af: [], embedded_files: nil)
+  def render(af: [], embedded_files: nil, metadata: nil)
     pages = add("<< /Type /Pages /Kids [] /Count 0 >>")
     catalog = "<< /Type /Catalog /Pages #{pages}"
     catalog += " /AF [#{af.join(" ")}]" if af.any?
     catalog += " /Names << /EmbeddedFiles #{embedded_files} >>" if embedded_files
+    catalog += " /Metadata #{stream("/Type /Metadata /Subtype /XML", metadata)}" if metadata
     write(add(catalog + " >>"))
   end
 
