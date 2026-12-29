@@ -181,6 +181,8 @@ Finds the attachment named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml
 
 ### `Result`
 
+A frozen value object (`Data.define`): compared by value, with `to_h` and pattern matching, and without setters.
+
 | Method | Returns |
 |--------|---------|
 | `xml` | `String` — the embedded XML, byte for byte |

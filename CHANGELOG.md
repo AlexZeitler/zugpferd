@@ -23,6 +23,8 @@
 - `TaxBreakdown.new` and `TaxSubtotal.new` no longer require `currency_code:`. Without one, the writers write the amounts in the invoice currency (BT-5)
 - UBL writer writes the amounts of a document level allowance or charge (BG-20/BG-21) in its `currency_code`, if it has one, as a reader found it. Before, it wrote them in BT-5
 
+**Breaking:** `PDF::Extractor::Result` and the `Result` of `Validation::MustangValidator`, `Validation::PdfValidator` and `Validation::SchematronValidator` are frozen value objects (`Data.define`) instead of a `Struct` with `keyword_init: true`. A missing member raises `ArgumentError`; before, it was `nil`. They no longer have setters, `[]`, `to_a` or `each` ([#81](https://github.com/zugpferd-dev/zugpferd/issues/81))
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
