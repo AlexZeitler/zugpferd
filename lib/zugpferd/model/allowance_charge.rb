@@ -1,4 +1,5 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
@@ -12,6 +13,8 @@ module Zugpferd
     #   allowance = AllowanceCharge.new(charge_indicator: false, amount: "10.00")
     #   allowance.allowance? # => true
     class AllowanceCharge
+      include Serializable
+
       # The charge indicator has no business term of its own; it tells the
       # groups of allowances (BG-20) and charges (BG-21) apart
       INDICATOR_TERM = "BG-20/BG-21"

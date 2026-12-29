@@ -1,5 +1,6 @@
 require "bigdecimal"
 require_relative "date_value"
+require_relative "serializable"
 
 module Zugpferd
   module Model
@@ -14,6 +15,8 @@ module Zugpferd
     #     TYPE_CODE = "380"
     #   end
     module BillingDocument
+      include Serializable
+
       # @return [String] BT-1 Invoice number
       # @return [Date] BT-2 Issue date
       # @return [Date, nil] BT-9 Payment due date

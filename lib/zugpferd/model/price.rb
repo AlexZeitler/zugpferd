@@ -1,9 +1,12 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # Price details (BG-29).
     class Price
+      include Serializable
+
       # @return [BigDecimal] BT-146 Item net price
       # @return [BigDecimal, nil] BT-149 Item price base quantity
       # @return [String, nil] BT-150 Item price base quantity unit of measure code

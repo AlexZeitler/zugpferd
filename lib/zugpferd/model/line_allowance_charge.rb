@@ -1,4 +1,5 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
@@ -14,6 +15,8 @@ module Zugpferd
     #     multiplier_factor: "10", reason_code: "95", reason: "Discount"
     #   )
     class LineAllowanceCharge
+      include Serializable
+
       # The charge indicator has no business term of its own; it tells the
       # groups of allowances (BG-27) and charges (BG-28) apart
       INDICATOR_TERM = "BG-27/BG-28"

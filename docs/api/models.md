@@ -359,3 +359,6 @@ invoice.additional_documents << Zugpferd::Model::AdditionalDocument.new(
 | `mime_code` | BT-125-1 | `String` | Attached document MIME code (e.g. `"application/pdf"`) |
 | `filename` | BT-125-2 | `String` | Attached document filename |
 
+## Hash and JSON
+
+Every model has `to_h`, `as_json` and `to_json` (`Model::Serializable`). The keys are the attribute names above, sorted, also for unset attributes. `to_h` keeps the values of the model; `as_json` and `to_json` write a `BigDecimal` as a string of its digits, a `Date` in ISO 8601 and the content of an `AdditionalDocument` in Base64. See [Reading Documents](/guide/reading#hash-and-json).

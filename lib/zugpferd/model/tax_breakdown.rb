@@ -1,9 +1,12 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # VAT breakdown (BG-23).
     class TaxBreakdown
+      include Serializable
+
       # @return [BigDecimal] BT-110 Invoice total VAT amount
       # @return [String] Tax currency code
       # @return [Array<TaxSubtotal>] Individual VAT category breakdowns

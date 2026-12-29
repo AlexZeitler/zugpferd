@@ -32,6 +32,7 @@ Built for Ruby developers integrating XRechnung or ZUGFeRD e-invoicing into thei
   - `386` — Prepayment Invoice
 - No Rails dependency
 - BigDecimal for all monetary amounts
+- Hash and JSON of every document (`to_h`, `to_json`), the same for UBL and CII
 
 ## Installation
 
@@ -131,6 +132,14 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 # Read CII, write as UBL
 invoice = Zugpferd::CII::Reader.new.read(cii_xml)
 ubl_xml = Zugpferd::UBL::Writer.new.write(invoice)
+```
+
+### Converting to JSON
+
+```ruby
+invoice = Zugpferd::CII::Reader.new.read(cii_xml)
+invoice.to_h     # every attribute, values as in the model (BigDecimal, Date)
+invoice.to_json  # amounts as decimal strings ("119.5"), dates in ISO 8601, attachments in Base64
 ```
 
 ### Creating a ZUGFeRD / Factur-X PDF

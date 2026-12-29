@@ -24,5 +24,8 @@ module Zugpferd
 
       decimal.to_s("F").sub(/\.?0+$/, "")
     end
+    # Also +ValueFormatter.format_decimal+, for the JSON of the models
+    # (Model::Serializable), so that it writes a decimal as the writers do
+    module_function :format_decimal
   end
 end

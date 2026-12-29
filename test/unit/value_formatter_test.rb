@@ -24,6 +24,13 @@ class ValueFormatterTest < Minitest::Test
     assert_equal "19.00", format_decimal("19.00")
   end
 
+  # For the JSON of the models; the writers keep it private
+  def test_format_decimal_is_a_method_of_the_module_as_well
+    assert_equal "100.5", Zugpferd::ValueFormatter.format_decimal(BigDecimal("100.50"))
+    refute_respond_to Zugpferd::UBL::Writer.new, :format_decimal
+    refute_respond_to Zugpferd::CII::Writer.new, :format_decimal
+  end
+
   def test_raises_for_a_value_that_is_no_number
     [Float::NAN, Float::INFINITY, -Float::INFINITY, BigDecimal("NaN"), BigDecimal("Infinity")].each do |value|
       assert_raises(ArgumentError) { format_decimal(value) }

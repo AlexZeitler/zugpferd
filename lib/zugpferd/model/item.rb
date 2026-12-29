@@ -1,9 +1,12 @@
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # Item information (BG-31).
     class Item
+      include Serializable
+
       # @return [String] BT-153 Item name
       # @return [String, nil] BT-154 Item description
       # @return [String, nil] BT-155 Seller's item identifier

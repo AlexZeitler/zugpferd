@@ -1,10 +1,13 @@
 require_relative "date_value"
 require_relative "decimal"
+require_relative "serializable"
 
 module Zugpferd
   module Model
     # An invoice line (BG-25).
     class LineItem
+      include Serializable
+
       # @return [String] BT-126 Line identifier
       # @return [BigDecimal] BT-129 Invoiced quantity
       # @return [String] BT-130 Unit of measure code
