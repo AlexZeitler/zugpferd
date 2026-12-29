@@ -1,7 +1,4 @@
 module Zugpferd
-  # Checks the credit transfer (BG-17) for the writers. They write the payment
-  # account name (BT-85) and the payment service provider identifier (BT-86)
-  # with the payment account identifier (BT-84) only.
   module PaymentAccountCheck
     private
 
@@ -21,6 +18,18 @@ module Zugpferd
         limit: "EN 16931 requires the payment account identifier (BT-84) for a credit transfer (BR-50), " \
                "and the document has none",
         ways_out: ["add BT-84", "leave #{business_term} out"])
+    end
+
+    # @param payment [Model::PaymentInstructions, nil] the payment instructions
+    # @param syntax [String] the syntax to be written, "UBL" or "CII"
+    # @raise [UnwritableValueError] if BT-88 is given without BT-87
+    def check_payment_card(payment, syntax)
+      return if payment.nil? || payment.card_account_id || !payment.card_holder_name
+
+      raise UnwritableValueError.new("BT-88", syntax: syntax,
+        limit: "EN 16931 requires the payment card primary account number (BT-87) " \
+               "in the payment card information (BG-18), and the document has none",
+        ways_out: ["add BT-87", "leave BT-88 out"])
     end
   end
 end

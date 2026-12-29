@@ -12,6 +12,8 @@ class UnwritableValuesTest < Minitest::Test
 
   NO_ACCOUNT = "EN 16931 requires the payment account identifier (BT-84) for a credit transfer (BR-50), " \
                "and the document has none".freeze
+  NO_CARD = "EN 16931 requires the payment card primary account number (BT-87) " \
+            "in the payment card information (BG-18), and the document has none".freeze
 
   # The value is in the XML or there is no XML, whatever the error is called
 
@@ -26,6 +28,10 @@ class UnwritableValuesTest < Minitest::Test
   WRITERS.each_key do |syntax|
     define_method("test_#{syntax.downcase}_loses_no_payment_account_name") do
       assert_not_lost "Test Seller Clearing", syntax, without_account(build_sample_invoice, provider: nil)
+    end
+
+    define_method("test_#{syntax.downcase}_loses_no_payment_card_holder_name") do
+      assert_not_lost "Max Muster", syntax, with_card(build_sample_invoice, account: nil)
     end
 
     define_method("test_#{syntax.downcase}_loses_no_payment_service_provider_identifier") do
@@ -147,6 +153,31 @@ class UnwritableValuesTest < Minitest::Test
     end
   end
 
+  WRITERS.each_key do |syntax|
+    define_method("test_#{syntax.downcase}_raises_for_bt_88_without_a_card_number") do
+      error = assert_unwritable(syntax, with_card(build_sample_invoice, account: nil))
+
+      assert_equal "BT-88", error.business_term
+      assert_equal NO_CARD, error.limit
+      assert_equal ["add BT-87", "leave BT-88 out"], error.ways_out
+      assert_equal "Cannot write BT-88 to #{syntax}: #{NO_CARD}. Either add BT-87, or leave BT-88 out", error.message
+    end
+
+    define_method("test_#{syntax.downcase}_writes_the_card_holder_name_with_a_card_number") do
+      payment = roundtrip(syntax, with_card(build_sample_invoice)).payment_instructions
+
+      assert_equal "1234", payment.card_account_id
+      assert_equal "Max Muster", payment.card_holder_name
+    end
+
+    define_method("test_#{syntax.downcase}_writes_a_card_number_without_holder_name") do
+      payment = roundtrip(syntax, with_card(build_sample_invoice, holder: nil)).payment_instructions
+
+      assert_equal "1234", payment.card_account_id
+      assert_nil payment.card_holder_name
+    end
+  end
+
   def test_the_error_names_the_first_case_found
     invoice = without_account(with_two_preceding_invoices(build_sample_invoice))
 
@@ -188,6 +219,14 @@ class UnwritableValuesTest < Minitest::Test
     payment.account_id = nil
     payment.account_name = name
     payment.payment_service_provider_id = provider
+    document
+  end
+
+  def with_card(document, account: "1234", holder: "Max Muster")
+    payment = document.payment_instructions
+    payment.payment_means_code = "48"
+    payment.card_account_id = account
+    payment.card_holder_name = holder
     document
   end
 
