@@ -352,7 +352,7 @@ class CIIReaderTest < Minitest::Test
 
   def test_reads_department_name_as_contact_point_for_seller_and_buyer
     xml = with_contact("SellerTradeParty", "DepartmentName" => "Buchhaltung")
-    xml = with_contact("BuyerTradeParty", { "DepartmentName" => "Kreditorenbuchhaltung" }, xml)
+    xml = with_contact("BuyerTradeParty", {"DepartmentName" => "Kreditorenbuchhaltung"}, xml)
     invoice = read(xml)
 
     assert_equal "Buchhaltung", invoice.seller.contact.name
