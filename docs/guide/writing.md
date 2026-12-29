@@ -164,6 +164,7 @@ A writer raises `Zugpferd::UnwritableValueError`, a `Zugpferd::Error`, and write
 | More than one preceding invoice (BG-3) | CII writer | Keep one and name the others in the note (BT-22), or write UBL |
 | Due date (BT-9) of a credit note without payment instructions (BG-16) | UBL writer | Add payment instructions with a payment means code (BT-81), or write CII |
 | Payment account name (BT-85) or payment service provider identifier (BT-86) without the payment account identifier (BT-84) | Both | Add BT-84, or leave BT-85 and BT-86 out |
+| Payment card holder name (BT-88) without the payment card primary account number (BT-87) | Both | Add BT-87, or leave BT-88 out |
 | A VAT breakdown entry (BG-23) or a document level allowance or charge (BG-20/BG-21) whose `currency_code` is not the invoice currency (BT-5): CII has no place for its currency | CII writer | Convert the amount to BT-5, or write UBL |
 
 The error has the parts of its message as attributes:

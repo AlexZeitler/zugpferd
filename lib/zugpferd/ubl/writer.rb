@@ -30,13 +30,15 @@ module Zugpferd
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
       #   no payment instructions (BG-16), or if the payment account name (BT-85) or the
-      #   payment service provider identifier (BT-86) comes without the account (BT-84)
+      #   payment service provider identifier (BT-86) comes without the account (BT-84), or if
+      #   the payment card holder name (BT-88) comes without the card number (BT-87)
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
       #   than two decimals; it holds every such amount
       def write(document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
         check_due_date(document)
         check_payment_account(document.payment_instructions, "UBL")
+        check_payment_card(document.payment_instructions, "UBL")
         @strict_findings = []
 
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|
