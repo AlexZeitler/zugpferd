@@ -174,7 +174,7 @@ invoice = result.read
 
 ### `extract(pdf_path:) → Result`
 
-Finds the attachment named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `ZUGFeRD-invoice.xml`, first in the catalog's `/AF` array, then in the `EmbeddedFiles` name tree.
+Finds the attachment named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `ZUGFeRD-invoice.xml`, first in the catalog's `/AF` array, then in the `EmbeddedFiles` name tree. If more than one matches, it takes the one named in `fx:DocumentFileName` of the XMP metadata.
 
 **Raises:**
 
@@ -182,7 +182,7 @@ Finds the attachment named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml
 |-----------|------|
 | `Zugpferd::PDF::Extractor::PdfReaderNotFound` | the `pdf-reader` gem is not installed |
 | `Zugpferd::PDF::Extractor::InvoiceNotFound` | no attachment has an invoice file name |
-| `Zugpferd::PDF::Extractor::AmbiguousInvoice` | more than one attachment has one |
+| `Zugpferd::PDF::Extractor::AmbiguousInvoice` | more than one attachment has one, and `fx:DocumentFileName` in the XMP metadata does not name exactly one of them |
 | `Zugpferd::PDF::Extractor::LimitExceeded` | the attachment or the name tree passes a limit |
 | `Zugpferd::PDF::Extractor::ExtractError` | the PDF cannot be read, or the attachment uses a filter other than `FlateDecode` |
 | `ArgumentError` | the input file does not exist |

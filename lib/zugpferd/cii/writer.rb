@@ -34,7 +34,8 @@ module Zugpferd
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
       #   (BG-3), if the payment account name (BT-85) or the payment service provider
-      #   identifier (BT-86) comes without the account (BT-84), or if a VAT breakdown
+      #   identifier (BT-86) comes without the account (BT-84), if the payment card holder
+      #   name (BT-88) comes without the card number (BT-87), or if a VAT breakdown
       #   entry (BG-23) or a document level allowance or charge (BG-20/BG-21) is in
       #   another currency than the invoice (BT-5)
       # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
@@ -43,6 +44,7 @@ module Zugpferd
         check_preceding_invoices(document)
         check_currencies(document)
         check_payment_account(document.payment_instructions, "CII")
+        check_payment_card(document.payment_instructions, "CII")
         @strict_findings = []
 
         builder = Nokogiri::XML::Builder.new({ encoding: "UTF-8" }, SanitizingDocument.new) do |xml|

@@ -29,6 +29,8 @@
 
 **Breaking:** the collections of the models (`line_items`, `allowance_charges`, `preceding_invoices` and `additional_documents` of a document, `TaxBreakdown#subtotals`, `LineItem#allowance_charges`) raise `ArgumentError` where anything but an Array is assigned, `nil` included. Before, the model kept any value, and the UBL and CII writers raised `NoMethodError` when they wrote the document, e.g. for `nil` or a single line without brackets ([#82](https://github.com/zugpferd-dev/zugpferd/issues/82))
 
+**Breaking:** both writers raise `Zugpferd::UnwritableValueError` for a payment card holder name (BT-88) without the payment card primary account number (BT-87), which EN 16931 requires in the payment card information (BG-18) ([#25](https://github.com/zugpferd-dev/zugpferd/issues/25)). Before, they left BT-88 out without notice. Add BT-87, or leave BT-88 out
+
 **Breaking:** payment terms (BT-20) are `BillingDocument#payment_terms`. `PaymentInstructions#note` is removed. Before, the terms were the note of the payment instructions (BG-16), though BT-20 belongs to the invoice, as the due date (BT-9) does. Replace `payment_instructions.note` with `payment_terms` on the document
 
 **Breaking:** `zugferd.ps`, which `PDF::Embedder` and `PDF::InMemoryEmbedder` run, is no longer part of the gem. It belongs to Ghostscript and comes under Ghostscript's licence (AGPL). Both take `zugferd_ps_path:` in `new`, by default from `Zugpferd.configure` (see Added); a path given either way is used as it is. Without one they use Ghostscript's own copy on its search path, as Homebrew's Ghostscript installs it, looked up once per process. Debian's and Ubuntu's Ghostscript has no `zugferd.ps`: there set the path to one of your choice (zugpferd is tested with Ghostscript 10.08.1's). If none is found, `embed` raises `Zugpferd::PDF::EmbedError` and names the ways out. `PDF::IncrementalEmbedder` needs no `zugferd.ps`. `bin/setup-schemas` downloads it for the tests only, from Ghostscript 10.08.1 instead of the master branch, and checks its SHA-256
@@ -45,6 +47,8 @@
 - UBL and CII readers and writers read and write every seller identifier (BT-29) with its scheme. CII writes one without a scheme as `ram:ID`, one with a scheme as `ram:GlobalID`, every `ram:ID` first, as the schema demands. Before, they read and wrote one identifier, without its scheme
 - UBL and CII readers read the first of several buyer identifiers (BT-46). EN 16931 allows one, the schemas of both syntaxes more
 
+`PDF::Extractor#extract` takes the attachment that `fx:DocumentFileName` in the XMP metadata names when more than one attachment has an invoice file name, e.g. a `factur-x.xml` next to a ZUGFeRD 1.0 `ZUGFeRD-invoice.xml`. Before, it raised `AmbiguousInvoice`. It still does when the metadata is missing, has no `fx:DocumentFileName`, or does not name exactly one of them ([#37](https://github.com/zugpferd-dev/zugpferd/issues/37))
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
@@ -52,6 +56,7 @@
 - UBL and CII writers write the VAT amounts (BT-110, BT-116, BT-117) of a breakdown without a currency of its own in the invoice currency (BT-5). Before, `TaxBreakdown` and `TaxSubtotal` required one, and an invoice whose `currency_code` changed after its breakdown was built kept its VAT in the old currency, which fails BR-CO-15
 - All PDF embedders write the International Color Consortium's `sRGB2014.icc` into the output intent instead of Ghostscript's `default_rgb.icc`, which is AGPL-licensed. The profile ships with the gem, so `bin/setup-schemas` no longer downloads it, and a Gemfile pointing at a git ref works with `IncrementalEmbedder`
 - UBL and CII readers and writers read and write the payment terms (BT-20) of an invoice without payment instructions (BG-16). Before, the readers lost them and the writers had no place for them
+- UBL writer writes the debited account identifier (BT-91) without the mandate reference identifier (BT-89), in a `cac:PaymentMandate` without `cbc:ID` ([#25](https://github.com/zugpferd-dev/zugpferd/issues/25)). Before, it wrote BT-91 only together with BT-89 and dropped it without notice otherwise. CII already wrote it
 
 ## [0.15.0] - 2026-12-28
 

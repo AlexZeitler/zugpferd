@@ -128,6 +128,50 @@ class ExtractorTest < Minitest::Test
 
     error = assert_raises(Zugpferd::PDF::Extractor::AmbiguousInvoice) { extract(pdf, af: [first, second]) }
     assert_match(/factur-x\.xml, xrechnung\.xml/, error.message)
+    assert_match(/fx:DocumentFileName/, error.message)
+  end
+
+  %i[element attribute].each do |form|
+    define_method("test_takes_the_attachment_named_in_fx_document_file_name_as_#{form}") do
+      pdf = PdfBuilder.new
+      first = pdf.attachment(CII_XML, uf: "factur-x.xml")
+      second = pdf.attachment(UBL_XML, uf: "xrechnung.xml")
+
+      result = extract(pdf, af: [first, second], metadata: xmp_naming("xrechnung.xml", form: form))
+
+      assert_equal "xrechnung.xml", result.filename
+      assert_equal UBL_XML, result.xml
+    end
+  end
+
+  def test_reads_fx_document_file_name_under_another_prefix
+    pdf = PdfBuilder.new
+    first = pdf.attachment(CII_XML, uf: "factur-x.xml")
+    second = pdf.attachment(UBL_XML, uf: "xrechnung.xml")
+
+    result = extract(pdf, af: [first, second], metadata: xmp_naming("factur-x.xml", prefix: "invoice"))
+
+    assert_equal "factur-x.xml", result.filename
+  end
+
+  def test_refuses_two_invoice_attachments_when_the_xmp_metadata_has_no_fx_document_file_name
+    pdf = PdfBuilder.new
+    first = pdf.attachment(CII_XML, uf: "factur-x.xml")
+    second = pdf.attachment(UBL_XML, uf: "xrechnung.xml")
+
+    assert_raises(Zugpferd::PDF::Extractor::AmbiguousInvoice) do
+      extract(pdf, af: [first, second], metadata: PdfBuilder.xmp)
+    end
+  end
+
+  def test_refuses_two_invoice_attachments_when_fx_document_file_name_names_neither
+    pdf = PdfBuilder.new
+    first = pdf.attachment(CII_XML, uf: "factur-x.xml")
+    second = pdf.attachment(UBL_XML, uf: "xrechnung.xml")
+
+    assert_raises(Zugpferd::PDF::Extractor::AmbiguousInvoice) do
+      extract(pdf, af: [first, second], metadata: xmp_naming("zugferd-invoice.xml"))
+    end
   end
 
   def test_refuses_a_pdf_without_an_invoice
@@ -231,12 +275,24 @@ class ExtractorTest < Minitest::Test
 
   private
 
-  def extract(pdf, af: [], embedded_files: nil, extractor: @extractor)
+  def extract(pdf, af: [], embedded_files: nil, metadata: nil, extractor: @extractor)
     Dir.mktmpdir do |dir|
       path = File.join(dir, "test.pdf")
-      File.binwrite(path, pdf.render(af: af, embedded_files: embedded_files))
+      File.binwrite(path, pdf.render(af: af, embedded_files: embedded_files, metadata: metadata))
       extractor.extract(pdf_path: path)
     end
+  end
+
+  def xmp_naming(filename, form: :element, prefix: "fx")
+    namespace = %(xmlns:#{prefix}="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#")
+    description =
+      if form == :attribute
+        %(<rdf:Description rdf:about="" #{namespace} #{prefix}:DocumentFileName="#{filename}"/>)
+      else
+        %(<rdf:Description rdf:about="" #{namespace}>) +
+          %(<#{prefix}:DocumentFileName>#{filename}</#{prefix}:DocumentFileName></rdf:Description>)
+      end
+    PdfBuilder.xmp(extra: description)
   end
 
   def compressed_zeros(size)
