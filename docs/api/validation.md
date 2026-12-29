@@ -46,7 +46,9 @@ Validates XML against multiple rule sets and merges the results.
 
 **Returns:** `Array<Result>` — merged validation errors
 
-### Result Struct
+### Result
+
+A frozen value object (`Data.define`): compared by value, with `to_h` and pattern matching, and without setters.
 
 | Field | Type | Description |
 |-------|------|-------------|

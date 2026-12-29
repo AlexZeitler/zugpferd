@@ -5,7 +5,8 @@ require "json"
 module Zugpferd
   module Validation
     class PdfValidator
-      Result = Struct.new(:compliant, :failures, keyword_init: true)
+      # Frozen; a missing member raises ArgumentError.
+      Result = Data.define(:compliant, :failures)
 
       def initialize(host: "localhost", port: 8080)
         @base_uri = URI("http://#{host}:#{port}")

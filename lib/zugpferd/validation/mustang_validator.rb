@@ -3,7 +3,8 @@ require "open3"
 module Zugpferd
   module Validation
     class MustangValidator
-      Result = Struct.new(:valid, :output, keyword_init: true)
+      # Frozen; a missing member raises ArgumentError.
+      Result = Data.define(:valid, :output)
 
       CONTAINER_NAME = "zugpferd-mustang"
       IMAGE = "zugpferd-mustang:latest"

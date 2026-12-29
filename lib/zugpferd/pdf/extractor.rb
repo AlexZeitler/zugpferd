@@ -48,7 +48,8 @@ module Zugpferd
         ["urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2", "CreditNote"] => :ubl,
       }.freeze
 
-      # The extracted attachment.
+      # The extracted attachment. Frozen; a missing member raises
+      # ArgumentError.
       #
       # @!attribute [r] xml
       #   @return [String] the embedded XML, byte for byte
@@ -56,7 +57,7 @@ module Zugpferd
       #   @return [String] the attachment name, e.g. "factur-x.xml"
       # @!attribute [r] syntax
       #   @return [Symbol, nil] :cii or :ubl, nil for any other root element
-      Result = Struct.new(:xml, :filename, :syntax, keyword_init: true) do
+      Result = Data.define(:xml, :filename, :syntax) do
         # Parses the XML with {CII::Reader} or {UBL::Reader}.
         #
         # @return [Model::BillingDocument]

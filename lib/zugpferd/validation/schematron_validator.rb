@@ -29,7 +29,8 @@ module Zugpferd
 
       class TransformError < StandardError; end
 
-      Result = Struct.new(:id, :location, :text, :flag, keyword_init: true)
+      # Frozen; a missing member raises ArgumentError.
+      Result = Data.define(:id, :location, :text, :flag)
 
       # @param schemas_path [String] path to the schemas directory
       def initialize(schemas_path:)
