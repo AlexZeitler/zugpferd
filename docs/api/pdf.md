@@ -41,7 +41,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::Embedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed or `zugferd.ps` / ICC profile missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed or `zugferd.ps` missing |
 | `ArgumentError` | Invalid version, conformance level, or input file not found |
 
 ## InMemoryEmbedder
@@ -78,7 +78,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | Exception | When |
 |-----------|------|
 | `Zugpferd::PDF::InMemoryEmbedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
-| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` / ICC profile missing |
+| `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or `zugferd.ps` missing |
 | `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 
 ## Constants
@@ -107,7 +107,7 @@ Inherits from `Zugpferd::PDF::EmbedError`. Raised when the `gs` binary cannot be
 
 ### `Zugpferd::PDF::EmbedError`
 
-Inherits from `Zugpferd::Error`. The parent of every error an embedder raises when embedding fails, for `Embedder`, `InMemoryEmbedder` and `IncrementalEmbedder`, so one `rescue` keeps working when you switch embedders. Raised itself when Ghostscript returns a non-zero exit code, or when required vendor files (`zugferd.ps`, `default_rgb.icc`) are missing. A wrong argument raises `ArgumentError`, not `EmbedError`.
+Inherits from `Zugpferd::Error`. The parent of every error an embedder raises when embedding fails, for `Embedder`, `InMemoryEmbedder` and `IncrementalEmbedder`, so one `rescue` keeps working when you switch embedders. Raised itself when Ghostscript returns a non-zero exit code, or when the vendored `zugferd.ps` is missing. A wrong argument raises `ArgumentError`, not `EmbedError`.
 
 ## IncrementalEmbedder
 

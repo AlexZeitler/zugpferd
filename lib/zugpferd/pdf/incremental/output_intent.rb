@@ -6,8 +6,6 @@ module Zugpferd
       # The sRGB output intent for a PDF the caller declares PDF/A that has
       # none. It is the profile the Ghostscript embedder uses as well.
       module OutputIntent
-        ICC_PROFILE_PATH = File.expand_path("../../../../vendor/zugferd/default_rgb.icc", __dir__)
-
         module_function
 
         # @param source [Source]
@@ -25,13 +23,9 @@ module Zugpferd
         #
         # @param update [Update]
         # @return [PDF::Reader::Reference] the output intent
-        # @raise [EmbedError] if the profile is missing
         def add_srgb_to(update)
-          unless File.exist?(ICC_PROFILE_PATH)
-            raise EmbedError, "ICC profile not found at #{ICC_PROFILE_PATH}. Run bin/setup-schemas."
-          end
-
-          profile = update.add_stream({ N: 3, Filter: :FlateDecode }, Zlib::Deflate.deflate(File.binread(ICC_PROFILE_PATH)))
+          profile_data = File.binread(BaseEmbedder::SRGB_PROFILE_PATH)
+          profile = update.add_stream({ N: 3, Filter: :FlateDecode }, Zlib::Deflate.deflate(profile_data))
           update.add(
             Type: :OutputIntent,
             S: :GTS_PDFA1,

@@ -12,6 +12,11 @@ module Zugpferd
         "1p0" => ["BASIC", "COMFORT", "EXTENDED"]
       }.freeze
 
+      # The ICC's sRGB profile, for the PDF/A output intent of every
+      # embedder. Freely licensed, unlike Ghostscript's AGPL profiles,
+      # because it goes into every output PDF. See icc/NOTICE.
+      SRGB_PROFILE_PATH = File.expand_path("icc/sRGB2014.icc", __dir__)
+
       class GhostscriptNotFound < EmbedError; end
 
       private
@@ -20,10 +25,6 @@ module Zugpferd
 
       def zugferd_ps_path
         @zugferd_ps_path ||= File.join(vendor_dir, "zugferd.ps")
-      end
-
-      def icc_profile_path
-        @icc_profile_path ||= File.join(vendor_dir, "default_rgb.icc")
       end
 
       # Sets /AF in the Catalog where Ghostscript before 10.04.0 does not.
@@ -51,10 +52,6 @@ module Zugpferd
       def ensure_vendor_files!
         unless File.exist?(zugferd_ps_path)
           raise EmbedError, "zugferd.ps not found at #{zugferd_ps_path}. Run bin/setup-schemas."
-        end
-
-        unless File.exist?(icc_profile_path)
-          raise EmbedError, "ICC profile not found at #{icc_profile_path}. Run bin/setup-schemas."
         end
       end
 
@@ -92,9 +89,9 @@ module Zugpferd
           "-sDEVICE=pdfwrite",
           "-dPDFA=3", "-dPDFACompatibilityPolicy=1",
           "-sColorConversionStrategy=RGB", "-sProcessColorModel=DeviceRGB",
-          "--permit-file-read=#{icc_profile_path}",
+          "--permit-file-read=#{SRGB_PROFILE_PATH}",
           "-sZUGFeRDXMLFile=#{xml_file}",
-          "-sZUGFeRDProfile=#{icc_profile_path}",
+          "-sZUGFeRDProfile=#{SRGB_PROFILE_PATH}",
           "-sZUGFeRDVersion=#{version}",
           "-sZUGFeRDConformanceLevel=#{conformance_level}",
           # Without it zugferd.ps writes a fixed date of 2013 as ModDate
