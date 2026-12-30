@@ -38,7 +38,7 @@ module Zugpferd
       #
       # @param document [Model::BillingDocument, #to_billing_document] the
       #   document to serialize, or one that converts to it, such as an
-      #   {Outgoing::BillingDocument}
+      #   {Builder::BillingDocument}
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
       #   (BG-3), if the payment account name (BT-85) or the payment service provider

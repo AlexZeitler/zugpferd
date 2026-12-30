@@ -7,7 +7,7 @@ module Zugpferd
   module Syntax
     module UBL
       # What UBL has no place for, as a fact of the syntax: the serializer
-      # refuses it, and {Outgoing} refuses it for a UBL target where the
+      # refuses it, and {Builder} refuses it for a UBL target where the
       # document is built, before anything is written.
       class Limits
         include Zugpferd::UBL::Mapping

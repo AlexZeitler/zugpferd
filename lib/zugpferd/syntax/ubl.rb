@@ -15,7 +15,7 @@ module Zugpferd
       # It knows the syntax and nothing else: where each business term goes,
       # in which order, with which attributes, see {Zugpferd::UBL::Mapping}.
       # It checks no value, rounds no amount and refuses no code: what it is
-      # given has been decided by {Outgoing} or a converter. It refuses only
+      # given has been decided by {Builder} or a converter. It refuses only
       # what UBL has no place for, with {UnwritableValueError}.
       #
       # @example

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What Outgoing writes through the syntax layer, without a Model in
+# What Builder writes through the syntax layer, without a Model in
 # between, is valid against the XSD and the Schematron of EN 16931 and
 # XRechnung, as UBL and CII.
 class OutgoingToXmlValidationTest < Minitest::Test

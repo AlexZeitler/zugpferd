@@ -3,14 +3,14 @@ require "test_helper"
 # The serializers of the syntax layer write what they are given, and write
 # exactly what the writers wrote before: for every document of the
 # XRechnung test suite, through Conversion::SyntaxAdapter, and for outgoing
-# documents that use every term Outgoing holds, through
-# Outgoing::SyntaxAdapter, without a Model in between.
+# documents that use every term Builder holds, through
+# Builder::SyntaxAdapter, without a Model in between.
 class SyntaxSerializersTest < Minitest::Test
   include ValidatorHelper
   include OutgoingDocuments
 
   Syntax = Zugpferd::Syntax
-  Outgoing = Zugpferd::Outgoing
+  Builder = Zugpferd::Builder
 
   PATHS = {
     Zugpferd::SyntaxBinding::UBL => [Zugpferd::UBL::Writer, Syntax::UBL::Serializer],
@@ -51,7 +51,7 @@ class SyntaxSerializersTest < Minitest::Test
   # as they are, and the serializer raises only for what the syntax has no
   # place for
   def test_the_serializers_check_nothing
-    document = Outgoing::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
+    document = Builder::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
     line = document.line_items.first
     document = document.with(line_items: [line.with(unit_code: "Stk", line_extension_amount: BigDecimal("10.005"))])
 
@@ -64,7 +64,7 @@ class SyntaxSerializersTest < Minitest::Test
   end
 
   def test_the_serializers_refuse_what_the_syntax_has_no_place_for
-    document = Outgoing::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
+    document = Builder::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
     preceding = Syntax::PrecedingInvoice.new(number: "RE-0", issue_date: nil)
     document = document.with(preceding_invoices: [preceding, preceding.with(number: "RE-00")])
 

@@ -7,7 +7,7 @@ module Zugpferd
   # holds, writing one that holds only what is valid. Passing the writers a
   # {Model}, which readers fill, made them defend themselves against it
   # (strict mode). Here each path hands the serializers what it has decided
-  # to write: {Outgoing} what it checked, a converter what it read.
+  # to write: {Builder} what it checked, a converter what it read.
   #
   # The values below are that input. Every member is required, also when it
   # is nil or empty, so that an adapter that forgets a business term raises

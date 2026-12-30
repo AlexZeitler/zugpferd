@@ -1,12 +1,12 @@
 require_relative "outgoing_sample"
 
-# Outgoing documents that together use every term Outgoing holds, each
+# Outgoing documents that together use every term Builder holds, each
 # valid against the XSD and the Schematron of EN 16931 and XRechnung, as
 # UBL and CII.
 module OutgoingDocuments
   include OutgoingSample
 
-  # @return [Hash{String => Zugpferd::Outgoing::BillingDocument}] by name
+  # @return [Hash{String => Zugpferd::Builder::BillingDocument}] by name
   def outgoing_documents
     @outgoing_documents ||= begin
       documents = {}

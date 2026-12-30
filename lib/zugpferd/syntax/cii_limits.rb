@@ -5,7 +5,7 @@ module Zugpferd
   module Syntax
     module CII
       # What CII has no place for, as a fact of the syntax: the serializer
-      # refuses it, and {Outgoing} refuses it for a CII target where the
+      # refuses it, and {Builder} refuses it for a CII target where the
       # document is built, before anything is written.
       class Limits
         include PaymentAccountCheck

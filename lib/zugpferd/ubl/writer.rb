@@ -34,7 +34,7 @@ module Zugpferd
       #
       # @param document [Model::BillingDocument, #to_billing_document] the
       #   document to serialize, or one that converts to it, such as an
-      #   {Outgoing::BillingDocument}
+      #   {Builder::BillingDocument}
       # @return [String] UTF-8 encoded XML string
       # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
       #   no payment instructions (BG-16), if the payment account name (BT-85) or the

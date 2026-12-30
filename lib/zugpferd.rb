@@ -104,7 +104,7 @@ module Zugpferd
   #
   # @example
   #   begin
-  #     Zugpferd::Outgoing::Line.new(net_amount: "10.005", ...)
+  #     Zugpferd::Builder::Line.new(net_amount: "10.005", ...)
   #   rescue Zugpferd::BusinessRuleError => e
   #     e.rules         # => ["BR-DEC-23"]
   #     e.business_term # => "BT-131"
@@ -212,9 +212,7 @@ require_relative "zugpferd/model/payment_instructions"
 require_relative "zugpferd/model/allowance_charge"
 require_relative "zugpferd/model/preceding_invoice"
 require_relative "zugpferd/model/additional_document"
-require_relative "zugpferd/outgoing/billing_document"
-require_relative "zugpferd/outgoing/billing_document_builder"
-require_relative "zugpferd/outgoing/syntax_adapter"
+require_relative "zugpferd/builder"
 require_relative "zugpferd/syntax/document"
 require_relative "zugpferd/syntax/ubl"
 require_relative "zugpferd/syntax/cii"

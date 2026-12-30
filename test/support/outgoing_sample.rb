@@ -2,17 +2,17 @@
 # parties and payment meet XRechnung, so that a test gives only what it is
 # about in the block.
 module OutgoingSample
-  VatCategory = Zugpferd::Outgoing::VatCategory
+  VatCategory = Zugpferd::Builder::VatCategory
 
   # @param seller_vat_identifier [String, nil] nil for a seller that is not
   #   subject to VAT, as O requires (BR-O-02)
   # @param attributes [Hash] attributes of BillingDocument.build
-  # @yieldparam invoice [Zugpferd::Outgoing::BillingDocumentBuilder] to add
+  # @yieldparam invoice [Zugpferd::Builder::BillingDocumentBuilder] to add
   #   lines, allowances and charges
-  # @return [Zugpferd::Outgoing::BillingDocument] the document of the pair
+  # @return [Zugpferd::Builder::BillingDocument] the document of the pair
   #   BillingDocument.build returns
   def outgoing_document(seller_vat_identifier: "DE123456789", **attributes)
-    document, _warnings = Zugpferd::Outgoing::BillingDocument.build(
+    document, _warnings = Zugpferd::Builder.build(
       number: "RE-1", issue_date: Date.new(2024, 6, 15), due_date: Date.new(2024, 7, 15),
       target: :xrechnung_3_0_ubl, profile_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
       buyer_reference: "BUYER-REF", **attributes

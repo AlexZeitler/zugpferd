@@ -43,7 +43,7 @@ xml_string = writer.write(invoice)
 Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note code (`381`, and `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`), the writer generates a `<CreditNote>` document. All other type codes produce an `<Invoice>` document.
 
 **Parameters:**
-- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Outgoing::BillingDocument`](/api/outgoing)) — The document to serialize
+- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Builder::BillingDocument`](/api/builder)) — The document to serialize
 
 **Returns:** `String` — UTF-8 encoded XML
 
