@@ -192,7 +192,7 @@ document.amount_due         # => BigDecimal("1130.5")
 xml = document.to_xml  # UBL, from the target
 ```
 
-The target names the specification and the syntax in one value, as a constant of `Zugpferd::Builder::Target`: `XRECHNUNG_3_0_UBL`, `XRECHNUNG_3_0_CII`, `XRECHNUNG_3_0_EXTENSION_UBL`, `XRECHNUNG_3_0_EXTENSION_CII`, `EN16931_UBL`, `PEPPOL_BILLING_3_0_UBL`, `ZUGFERD_BASIC`, `ZUGFERD_EN16931` or `ZUGFERD_EXTENDED`. BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair: a rule the validator of the target rejects raises, one it only reports is a warning, e.g. a line period that starts before the invoicing period, for ZUGFeRD. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
+The target names the specification and the syntax in one value, as a constant of `Zugpferd::Builder::Target`: `XRECHNUNG_3_0_UBL`, `XRECHNUNG_3_0_CII`, `XRECHNUNG_3_0_EXTENSION_UBL`, `XRECHNUNG_3_0_EXTENSION_CII`, `EN16931_UBL`, `PEPPOL_BILLING_3_0_UBL`, `ZUGFERD_BASIC`, `ZUGFERD_EN16931` or `ZUGFERD_EXTENDED`. BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair: a rule the validator of the target rejects raises, one it only reports is a warning, e.g. the unit code `Stk` for XRechnung. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
 
 The document is written as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
 
@@ -214,7 +214,6 @@ What each value guards:
 |-------|------|--------------------|
 | Every amount | At most two decimals (BR-DEC-01 to BR-DEC-28) | A line net amount of `3.335 * 3`, which is `10.005` |
 | Net price (BT-146) | 0 or more, any number of decimals (BR-27) | A discount written as a negative price |
-| Line net amount (BT-131) | At most 0.02 from quantity × price + charges − allowances (PEPPOL-EN16931-R120) | 10 pieces at 100.00 with a net amount of 900.00 and no allowance |
 | `VatCategory` | Rate and exemption reason as the code requires (x-05 to x-07, x-10 of S, Z, E, AE, K, G, O, L, M); no B (BR-B-01) | S with 0 %, E without an exemption reason, O with a rate |
 | `Seller` | A name, a postal address and a seller identifier, legal registration identifier or VAT identifier (BR-06, BR-08, BR-CO-26) | A seller with only a tax number (BT-32) |
 | `Buyer` | A name and a postal address (BR-07, BR-10) | A buyer name of `""` |
@@ -237,11 +236,11 @@ What the document derives, and what stays yours:
 
 - The totals: BT-106 is the sum of the line net amounts, BT-107 and BT-108 the sums of the allowances and charges, BT-109, BT-112 and BT-115 follow from them (BR-CO-10 to BR-CO-16). You give the paid amount (BT-113) and the rounding amount (BT-114).
 - The VAT breakdown: one entry per category and rate, the taxable amount (BT-116) as the sum of lines, charges and allowances of the category, the VAT amount (BT-117) as the taxable amount times the rate, rounded to two decimals half up (BR-CO-17). The rate of O is written as 0 in the breakdown, as XRechnung requires (BR-DE-14).
-- If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00 (BR-CO-17), and is 0 for a category at 0 % or without a rate.
-- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It may lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120).
+- If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00, in CII by 1.00, and rounds to 0 for a category at 0 % or without a rate (BR-CO-17).
+- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. If it lies more than 0.02 (0.5 for HUF) from the unrounded value, that is a warning (PEPPOL-EN16931-R120).
 - Every amount is in the invoice currency (BT-5). The unit of the price base quantity (BT-150) is the unit of the line (BT-130).
 
-`Builder` catches what follows from your data, where you give it. It does not check everything the Schematron checks, e.g. code lists or the rules of XRechnung, so a document it builds can still be invalid. Validate before you send, see [Validation](/guide/validation).
+`Builder` catches what follows from your data, where you give it. It does not check everything the Schematron checks, e.g. the buyer reference XRechnung requires, so a document it builds can still be invalid. Validate before you send, see [Validation](/guide/validation).
 
 ## Data the Writers Refuse
 

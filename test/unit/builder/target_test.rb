@@ -95,6 +95,47 @@ class BuilderTargetTest < Minitest::Test
     end
   end
 
+  # A unit code outside BR-CL-23: KoSIT reports it for an XRechnung as a
+  # warning, the CEN Schematron rejects it
+  def test_a_wrong_code_is_fatal_or_a_warning_by_the_target
+    [Target::XRECHNUNG_3_0_UBL, Target::XRECHNUNG_3_0_CII, Target::XRECHNUNG_3_0_EXTENSION_UBL].each do |target|
+      _document, warnings = build(target) { |invoice| invoice.line(**sample_line("7", "10.00"), unit_code: "Stk", vat_category: STANDARD) }
+
+      assert_equal ['BT-130: line 7: a code of its code list (BR-CL-23), got "Stk"'], warnings.map(&:message)
+    end
+    [Target::EN16931_UBL, Target::ZUGFERD_BASIC].each do |target|
+      error = assert_raises(Zugpferd::BusinessRuleError) do
+        build(target) { |invoice| invoice.line(**sample_line("7", "10.00"), unit_code: "Stk", vat_category: STANDARD) }
+      end
+
+      assert_equal [["BR-CL-23"], "Stk"], [error.rules, error.value]
+    end
+  end
+
+  # The extension has a list of its own, asked next to the one of EN 16931
+  def test_the_extension_takes_its_own_codes
+    with_scheme = lambda do |target, scheme|
+      build(target) { |invoice| invoice.buyer(name: "Buyer AG", identifier: Builder::Identifier.new(value: "1", scheme: scheme)) { |buyer| buyer.postal_address(country_code: "DE") } }
+    end
+    [Target::XRECHNUNG_3_0_EXTENSION_UBL, Target::XRECHNUNG_3_0_EXTENSION_CII].each do |target|
+      assert_empty with_scheme.call(target, "XR01").warnings
+      assert_equal ["BR-DEX-04"], assert_raises(Zugpferd::BusinessRuleError) { with_scheme.call(target, "GLN") }.rules
+    end
+    assert_equal ["BR-CL-10"], assert_raises(Zugpferd::BusinessRuleError) { with_scheme.call(Target::XRECHNUNG_3_0_UBL, "XR01") }.rules
+  end
+
+  # PEPPOL-EN16931-R120 is a warning, also for an XRechnung
+  def test_a_line_net_amount_that_does_not_follow_is_a_warning
+    net_amount = lambda do |target, amount, currency|
+      build(target, currency_code: currency) { |invoice| invoice.line(**sample_line("7", amount), net_price: "10.00", vat_category: STANDARD) }.warnings
+    end
+    Target::ALL.each do |target|
+      assert_empty net_amount.call(target, "10.02", "EUR")
+      assert_equal [["PEPPOL-EN16931-R120"]], net_amount.call(target, "10.03", "EUR").map { |warning| warning.rule.ids }
+      assert_empty net_amount.call(target, "10.50", "HUF")
+    end
+  end
+
   # CII has a place for one preceding invoice: the second is refused at
   # the line that gives it, not when the document is written
   def test_a_cii_target_refuses_a_second_preceding_invoice_where_it_is_given
@@ -127,6 +168,13 @@ class BuilderTargetTest < Minitest::Test
   end
 
   private
+
+  def build(target, **attributes)
+    Builder.build(**header, **attributes, target: target) do |invoice|
+      complete(invoice)
+      yield invoice
+    end
+  end
 
   def build_with_early_line(target)
     Builder.build(**header, target: target) do |invoice|

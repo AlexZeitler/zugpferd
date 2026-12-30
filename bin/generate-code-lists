@@ -81,7 +81,7 @@ module CodeListGenerator
     constants = RULES.map do |rule|
       lists = SOURCES.to_h do |source|
         path = source.rule_paths.fetch(rule.id, source.path)
-        [source.syntax, codes(schematrons[path], rule.id, path)]
+        [source.syntax, [reading(test(schematrons[path], rule.id)), codes(schematrons[path], rule.id, path)]]
       end
       render_constant(rule, lists)
     end
@@ -94,8 +94,7 @@ module CodeListGenerator
   # The model Schematron of UBL states its test as a parameter of an
   # abstract pattern, <param name="BR-CL-08" value="...">
   def codes(schematron, id, path)
-    test = schematron.at_xpath("//assert[@id='#{id}']")&.[]("test") ||
-      schematron.at_xpath("//param[@name='#{id}']")&.[]("value") or raise "#{id} not found in #{path}"
+    test = test(schematron, id) or raise "#{id} not found in #{path}"
     codes = test.scan(/contains\(\s*'([^']+)'/).flat_map { |(list)| list.split }
     codes = test.scan(/= '([^']+)'/).flatten if codes.empty?
     raise "#{id}: no codes in #{path}" if codes.empty?
@@ -103,14 +102,32 @@ module CodeListGenerator
     codes.uniq - EXCLUDED.fetch(id, [])
   end
 
-  # The codes once for all syntaxes that have the same, in whichever order
+  def test(schematron, id)
+    schematron.at_xpath("//assert[@id='#{id}']")&.[]("test") || schematron.at_xpath("//param[@name='#{id}']")&.[]("value")
+  end
+
+  # How a test reads a code: trimmed (normalize-space), in upper case
+  # (upper-case) or as it is
+  def reading(test)
+    return "UPPER_CASE" if test.include?("upper-case(")
+
+    test.include?("normalize-space(") ? "TRIMMED" : "EXACT"
+  end
+
+  # The codes once for all syntaxes that have the same, in whichever order,
+  # and read them alike
   def render_constant(rule, lists)
-    entries = lists.group_by { |_syntax, codes| codes.sort }.values.map do |group|
-      syntaxes = group.map { |syntax, _codes| "SyntaxBinding::#{syntax}" }.join(", ")
-      rows = group.first.last.each_slice(12).map { |row| "          #{row.join(" ")}\n" }.join
-      "        Codes.new(syntaxes: [#{syntaxes}].freeze, codes: %w[\n#{rows}        ].freeze)"
+    entries = lists.group_by { |_syntax, (reading, codes)| [reading, codes.sort] }.values.map do |group|
+      syntaxes = group.map { |syntax, _list| "SyntaxBinding::#{syntax}" }.join(", ")
+      reading, codes = group.first.last
+      render_codes("[#{syntaxes}].freeze", reading, codes)
     end
     "      # #{rule.description}\n      #{rule.constant} = new(id: #{rule.id.inspect}, lists: [\n#{entries.join(",\n")}\n      ].freeze)"
+  end
+
+  def render_codes(syntaxes, reading, codes)
+    rows = codes.each_slice(12).map { |row| "          #{row.join(" ")}\n" }.join
+    "        Codes.new(syntaxes: #{syntaxes}, reading: Reading::#{reading}, codes: %w[\n#{rows}        ].freeze)"
   end
 
   # Writes the file as Standard Ruby wants it, so that standardrb --fix

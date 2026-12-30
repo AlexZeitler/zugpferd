@@ -189,7 +189,7 @@ module Zugpferd
         # when it is written
         self.target.syntax.limits.check(DocumentAdapter.document(self))
         # The rules that need several values, or the target
-        fatal = findings.find { |finding| rule_set.level(finding) == Rules::Level::FATAL }
+        fatal = findings.find { |finding| finding.level == Rules::Level::FATAL }
         raise fatal.to_error if fatal
       end
 
@@ -204,7 +204,7 @@ module Zugpferd
       #
       # @return [Array<Rules::Finding>] the warnings
       def warnings
-        findings.select { |finding| rule_set.level(finding) == Rules::Level::WARNING }
+        findings.select { |finding| finding.level == Rules::Level::WARNING }
       end
 
       # @return [BigDecimal] BT-106 = Σ BT-131 (BR-CO-10)
@@ -324,15 +324,8 @@ module Zugpferd
 
       private
 
-      def rule_set
-        Rules::RuleSet.for(target.specification)
-      end
-
-      # Without the code lists: KoSIT takes some codes for an XRechnung that
-      # EN 16931 does not, and their levels come with #112. Raising for them
-      # would refuse an invoice its recipient accepts
       def findings
-        Rules.check(DocumentAdapter.document(self), target.syntax).reject { |finding| finding.rule.code_list }
+        Rules.check(DocumentAdapter.document(self), target.syntax)
       end
 
       # The delivery information (BG-13) of the model, with the invoicing
@@ -388,15 +381,10 @@ module Zugpferd
         )
       end
 
-      # The given amount if it keeps BR-CO-17, else the derived one
+      # The given amount, else the derived one. BR-CO-17 compares the two
       def vat_amount(vat_category, derived)
         given = vat_amounts[vat_category]
-        return derived if given.nil?
-
-        amount = Rules::CategoryAmount.new(given: given, derived: derived, label: describe(vat_category),
-          zero_rated: vat_category.rate.nil? || vat_category.rate.zero?)
-        RuleCheck.check(Rules::CategoryAmount::RULE, amount, target.syntax, shown: given)
-        given
+        given.nil? ? derived : given
       end
 
       def describe(vat_category)

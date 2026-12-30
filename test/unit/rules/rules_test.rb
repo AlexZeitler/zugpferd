@@ -40,6 +40,10 @@ class RulesTest < Minitest::Test
     [Period.new(start_date: FEBRUARY, end_date: JANUARY)]
   ].freeze
 
+  LINE_AMOUNTS = lambda do |net_amount, slack|
+    Rules::Values::LineAmounts.new(net_amount: BigDecimal(net_amount), expected: BigDecimal(10), slack: BigDecimal(slack))
+  end
+
   VALUES = {
     NET_PRICE: [[BigDecimal(0), BigDecimal("0.00125"), nil], [BigDecimal("-0.01")]],
     INVOICING_PERIOD: PERIOD_GIVEN, LINE_PERIOD: PERIOD_GIVEN,
@@ -67,10 +71,8 @@ class RulesTest < Minitest::Test
       [Rules::Values::LinePeriods.new(line: Period.new(start_date: JANUARY, end_date: nil), invoicing: Period.new(start_date: FEBRUARY, end_date: nil))]
     ],
     LINE_NET_AMOUNT: [
-      [Rules::Values::LineAmounts.new(net_amount: BigDecimal("10.02"), expected: BigDecimal(10)),
-        Rules::Values::LineAmounts.new(net_amount: BigDecimal("9.98"), expected: BigDecimal(10))],
-      [Rules::Values::LineAmounts.new(net_amount: BigDecimal("10.03"), expected: BigDecimal(10)),
-        Rules::Values::LineAmounts.new(net_amount: BigDecimal("9.97"), expected: BigDecimal(10))]
+      [["10.02", "0.02"], ["9.98", "0.02"], ["10.5", "0.5"]].map { |net, slack| LINE_AMOUNTS.call(net, slack) },
+      [["10.03", "0.02"], ["9.97", "0.02"], ["10.51", "0.5"]].map { |net, slack| LINE_AMOUNTS.call(net, slack) }
     ]
   }.freeze
 
@@ -152,17 +154,15 @@ class RulesTest < Minitest::Test
 
   # BR-CO-17: 1.00 apart is too far in UBL, and not in CII
   def test_vat_amount_of_a_category
-    amount = ->(given, zero_rated) { Rules::CategoryAmount.new(given: BigDecimal(given), derived: BigDecimal(zero_rated ? 0 : 19), zero_rated: zero_rated, label: "S") }
-    rule = Rules::CategoryAmount::RULE
-
     [UBL, CII].each do |syntax|
-      %w[19 19.99 18.01].each { |given| assert rule.kept_by?(amount.call(given, false), syntax), given }
-      %w[20.01 17.99].each { |given| refute rule.kept_by?(amount.call(given, false), syntax), given }
-      assert rule.kept_by?(amount.call("0", true), syntax)
-      refute rule.kept_by?(amount.call("0.01", true), syntax)
+      {["19", 19] => true, ["19.99", 19] => true, ["18.01", 19] => true, ["-19", 19] => true, ["20.01", 19] => false, ["17.99", 19] => false,
+       ["0", 0] => true, ["0.49", 0] => true, ["0.5", 0] => false, ["-0.5", 0] => true, ["-0.51", 0] => false,
+       ["0.4", nil] => true, ["1", nil] => false, ["0.4", "0.4"] => true, [nil, 19] => true}.each do |(tax_amount, rate), kept|
+        assert_equal kept, vat_amount_kept?(tax_amount, rate, syntax), "#{tax_amount.inspect} at #{rate.inspect} in #{syntax}"
+      end
     end
-    refute rule.kept_by?(amount.call("20", false), UBL)
-    assert rule.kept_by?(amount.call("20", false), CII)
+    refute vat_amount_kept?("20", 19, UBL)
+    assert vat_amount_kept?("20", 19, CII)
   end
 
   # Without a syntax a value is refused only if every syntax refuses it
@@ -192,6 +192,12 @@ class RulesTest < Minitest::Test
   end
 
   private
+
+  # Of a taxable amount of 100.00
+  def vat_amount_kept?(tax_amount, rate, syntax)
+    amount = Rules::CategoryAmount.new(tax_amount: tax_amount && BigDecimal(tax_amount), taxable_amount: BigDecimal(100), rate: rate && BigDecimal(rate))
+    Rules::CategoryAmount::RULE.kept_by?(amount, syntax)
+  end
 
   def assert_rule(rule, kept, broken)
     refute_empty kept

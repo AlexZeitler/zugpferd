@@ -68,27 +68,24 @@ module Zugpferd
         line_start.nil? || invoicing_start.nil? || line_start >= invoicing_start
       end
 
-      # The rules a document can be asked about as it is; the others are about
-      # what a caller gives the {Builder}
-      OF_A_DOCUMENT = [NET_PRICE, INVOICING_PERIOD_ORDER, LINE_PERIOD_ORDER, SELLER_IDENTIFICATION, LINE_PERIOD_START].freeze
+      # The net amount of a line, the unrounded amount it follows from, and how
+      # far the two may lie apart
+      LineAmounts = Data.define(:net_amount, :expected, :slack)
 
-      # The net amount of a line and the unrounded amount it follows from
-      LineAmounts = Data.define(:net_amount, :expected)
-
-      # How far a line net amount may lie from quantity x price + charges -
-      # allowances, for every currency but HUF
-      LINE_NET_SLACK = BigDecimal("0.02")
-
-      # A rule of Peppol, which XRechnung has as well; EN 16931 has none
+      # A rule of Peppol, which XRechnung has as a warning; EN 16931 has none
       LINE_NET_AMOUNT = Rule.new(
         ids: ["PEPPOL-EN16931-R120"], business_term: "BT-131",
         requirement: lambda { |amounts|
           "the line net amount is quantity x net price / base quantity + charges - allowances = " \
-            "#{amounts.expected.round(4).to_s("F")}, give or take #{LINE_NET_SLACK.to_s("F")}"
+            "#{amounts.expected.round(4).to_s("F")}, give or take #{amounts.slack.to_s("F")}"
         }
       ) do |amounts|
-        (amounts.net_amount - amounts.expected).abs <= LINE_NET_SLACK
+        (amounts.net_amount - amounts.expected).abs <= amounts.slack
       end
+
+      # The rules a document can be asked about as it is; the others are about
+      # what a caller gives the {Builder}
+      OF_A_DOCUMENT = [NET_PRICE, INVOICING_PERIOD_ORDER, LINE_PERIOD_ORDER, SELLER_IDENTIFICATION, LINE_PERIOD_START, LINE_NET_AMOUNT].freeze
     end
   end
 end

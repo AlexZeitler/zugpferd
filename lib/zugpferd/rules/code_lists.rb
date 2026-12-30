@@ -4,7 +4,7 @@ module Zugpferd
     class CodeList
       # Invoice type code (BT-3)
       INVOICE_TYPE = new(id: "BR-CL-01", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           71 80 81 82 84 102 130 202 203 204 211 218
           219 295 325 326 331 380 382 383 384 385 386 387
           388 389 390 393 394 395 456 457 471 472 473 500
@@ -16,7 +16,7 @@ module Zugpferd
 
       # Currency of an amount (currencyID, e.g. of BT-110, BT-116)
       AMOUNT_CURRENCY = new(id: "BR-CL-03", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD
           BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP
           BYN BZD CAD CDF CHE CHF CHW CLF CLP CNH CNY COP
@@ -37,7 +37,7 @@ module Zugpferd
 
       # Invoice currency code (BT-5)
       INVOICE_CURRENCY = new(id: "BR-CL-04", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD
           BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP
           BYN BZD CAD CDF CHE CHF CHW CLF CLP CNH CNY COP
@@ -58,7 +58,7 @@ module Zugpferd
 
       # VAT accounting currency code (BT-6)
       TAX_CURRENCY = new(id: "BR-CL-05", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD
           BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP
           BYN BZD CAD CDF CHE CHF CHW CLF CLP CNH CNY COP
@@ -79,17 +79,17 @@ module Zugpferd
 
       # Value added tax point date code (BT-8)
       TAX_POINT_DATE = new(id: "BR-CL-06", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, reading: Reading::TRIMMED, codes: %w[
           3 35 432
         ].freeze),
-        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           5 29 72
         ].freeze)
       ].freeze)
 
       # Object identifier schemes (BT-18-1, BT-128-1)
       OBJECT_IDENTIFIER_SCHEME = new(id: "BR-CL-07", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AAA AAB AAC AAD AAE AAF AAG AAH AAI AAJ AAK AAL
           AAM AAN AAO AAP AAQ AAR AAS AAT AAU AAV AAW AAX
           AAY AAZ ABA ABB ABC ABD ABE ABF ABG ABH ABI ABJ
@@ -164,7 +164,7 @@ module Zugpferd
 
       # Invoice note subject code (BT-21)
       NOTE_SUBJECT = new(id: "BR-CL-08", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, reading: Reading::EXACT, codes: %w[
           AAA AAB AAC AAD AAE AAF AAG AAI AAJ AAK AAL AAM
           AAN AAO AAP AAQ AAR AAS AAT AAU AAV AAW AAX AAY
           AAZ ABA ABB ABC ABD ABE ABF ABG ABH ABI ABJ ABK
@@ -198,7 +198,7 @@ module Zugpferd
           REG RET REV RQR SAF SIC SIN SLR SPA SPG SPH SPP
           SPT SRN SSR SUR TCA TDT TRA TRR TXD WHI ZZZ
         ].freeze),
-        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AAA AAB AAC AAD AAE AAF AAG AAI AAJ AAK AAL AAM
           AAN AAO AAP AAQ AAR AAS AAT AAU AAV AAW AAX AAY
           AAZ ABA ABB ABC ABD ABE ABF ABG ABH ABI ABJ ABK
@@ -238,7 +238,7 @@ module Zugpferd
 
       # Seller, buyer and payee identifier schemes (BT-29-1, BT-46-1, BT-60-1)
       PARTY_IDENTIFIER_SCHEME = new(id: "BR-CL-10", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013
           0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024 0025
           0026 0027 0028 0029 0030 0031 0032 0033 0034 0035 0036 0037
@@ -264,7 +264,7 @@ module Zugpferd
 
       # Seller, buyer and payee legal registration identifier schemes (BT-30-1, BT-47-1, BT-61-1)
       LEGAL_REGISTRATION_SCHEME = new(id: "BR-CL-11", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013
           0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024 0025
           0026 0027 0028 0029 0030 0031 0032 0033 0034 0035 0036 0037
@@ -290,7 +290,7 @@ module Zugpferd
 
       # Item classification identifier scheme (BT-158-1)
       ITEM_CLASSIFICATION_SCHEME = new(id: "BR-CL-13", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AA AB AC AD AE AF AG AH AI AJ AK AL
           AM AN AO AP AQ AR AS AT AU AV AW AX
           AY AZ BA BB BC BD BE BF BG BH BI BJ
@@ -312,7 +312,7 @@ module Zugpferd
 
       # Country codes (BT-40, BT-55, BT-69, BT-80)
       COUNTRY = new(id: "BR-CL-14", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, reading: Reading::TRIMMED, codes: %w[
           1A AD AE AF AG AI AL AM AO AQ AR AS
           AT AU AW AX AZ BA BB BD BE BF BG BH
           BI BJ BL BM BN BO BQ BR BS BT BV BW
@@ -335,7 +335,7 @@ module Zugpferd
           TW TZ UA UG UM US UY UZ VA VC VE VG
           VI VN VU WF WS XI YE YT ZA ZM ZW
         ].freeze),
-        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           1A AD AE AF AG AI AL AM AN AO AQ AR
           AS AT AU AW AX AZ BA BB BD BE BF BG
           BH BI BL BJ BM BN BO BQ BR BS BT BV
@@ -362,7 +362,7 @@ module Zugpferd
 
       # Item country of origin (BT-159)
       ORIGIN_COUNTRY = new(id: "BR-CL-15", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1].freeze, reading: Reading::TRIMMED, codes: %w[
           1A AD AE AF AG AI AL AM AO AQ AR AS
           AT AU AW AX AZ BA BB BD BE BF BG BH
           BI BJ BL BM BN BO BQ BR BS BT BV BW
@@ -385,7 +385,7 @@ module Zugpferd
           TW TZ UA UG UM US UY UZ VA VC VE VG
           VI VN VU WF WS XI YE YT ZA ZM ZW
         ].freeze),
-        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           1A AD AE AF AG AI AL AM AN AO AQ AR
           AS AT AU AW AX AZ BA BB BD BE BF BG
           BH BI BL BJ BM BN BO BQ BR BS BT BV
@@ -412,7 +412,7 @@ module Zugpferd
 
       # Payment means type code (BT-81)
       PAYMENT_MEANS = new(id: "BR-CL-16", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           1 2 3 4 5 6 7 8 9 10 11 12
           13 14 15 16 17 18 19 20 21 22 23 24
           25 26 27 28 29 30 31 32 33 34 35 36
@@ -425,21 +425,21 @@ module Zugpferd
 
       # VAT category code (BT-95, BT-102, in UBL also BT-118)
       VAT_CATEGORY = new(id: "BR-CL-17", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AE L M E S Z G O K B
         ].freeze)
       ].freeze)
 
       # Invoiced item VAT category code (BT-151, in CII also BT-118)
       LINE_VAT_CATEGORY = new(id: "BR-CL-18", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AE L M E S Z G O K B
         ].freeze)
       ].freeze)
 
       # Allowance reason code (BT-98, BT-140)
       ALLOWANCE_REASON = new(id: "BR-CL-19", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           41 42 60 62 63 64 65 66 67 68 70 71
           88 95 100 102 103 104 105
         ].freeze)
@@ -447,7 +447,7 @@ module Zugpferd
 
       # Charge reason code (BT-105, BT-145)
       CHARGE_REASON = new(id: "BR-CL-20", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           AA AAA AAC AAD AAE AAF AAH AAI AAS AAT AAV AAY
           AAZ ABA ABB ABC ABD ABF ABK ABL ABN ABR ABS ABT
           ABU ACF ACG ACH ACI ACJ ACK ACL ACM ACS ADC ADE
@@ -468,7 +468,7 @@ module Zugpferd
 
       # Item standard identifier scheme (BT-157-1)
       ITEM_IDENTIFIER_SCHEME = new(id: "BR-CL-21", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013
           0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024 0025
           0026 0027 0028 0029 0030 0031 0032 0033 0034 0035 0036 0037
@@ -494,7 +494,7 @@ module Zugpferd
 
       # VAT exemption reason code (BT-121)
       VAT_EXEMPTION_REASON = new(id: "BR-CL-22", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::UPPER_CASE, codes: %w[
           VATEX-EU-79-C VATEX-EU-132 VATEX-EU-132-1A VATEX-EU-132-1B VATEX-EU-132-1C VATEX-EU-132-1D VATEX-EU-132-1E VATEX-EU-132-1F VATEX-EU-132-1G VATEX-EU-132-1H VATEX-EU-132-1I VATEX-EU-132-1J
           VATEX-EU-132-1K VATEX-EU-132-1L VATEX-EU-132-1M VATEX-EU-132-1N VATEX-EU-132-1O VATEX-EU-132-1P VATEX-EU-132-1Q VATEX-EU-135-1 VATEX-EU-143 VATEX-EU-143-1A VATEX-EU-143-1B VATEX-EU-143-1C
           VATEX-EU-143-1D VATEX-EU-143-1E VATEX-EU-143-1F VATEX-EU-143-1FA VATEX-EU-143-1G VATEX-EU-143-1H VATEX-EU-143-1I VATEX-EU-143-1J VATEX-EU-143-1K VATEX-EU-143-1L VATEX-EU-144 VATEX-EU-146-1E
@@ -508,7 +508,7 @@ module Zugpferd
 
       # Unit of measure codes (BT-130, BT-150)
       UNIT = new(id: "BR-CL-23", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           10 11 13 14 15 20 21 22 23 24 25 27
           28 33 34 35 37 38 40 41 56 57 58 59
           60 61 74 77 80 81 85 87 89 91 1I 2A
@@ -695,14 +695,14 @@ module Zugpferd
 
       # Attached document MIME code (BT-125-1)
       MIME = new(id: "BR-CL-24", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::EXACT, codes: %w[
           application/pdf image/png image/jpeg text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet application/vnd.oasis.opendocument.spreadsheet
         ].freeze)
       ].freeze)
 
       # Electronic address scheme (BT-34-1, BT-49-1)
       ELECTRONIC_ADDRESS_SCHEME = new(id: "BR-CL-25", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           0002 0007 0009 0037 0060 0088 0096 0097 0106 0130 0135 0142
           0147 0151 0154 0158 0170 0177 0183 0184 0188 0190 0191 0192
           0193 0194 0195 0196 0198 0199 0200 0201 0202 0203 0204 0205
@@ -717,7 +717,7 @@ module Zugpferd
 
       # Deliver to location identifier scheme (BT-71-1)
       LOCATION_IDENTIFIER_SCHEME = new(id: "BR-CL-26", lists: [
-        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, codes: %w[
+        Codes.new(syntaxes: [SyntaxBinding::UBL_2_1, SyntaxBinding::CII_D16B].freeze, reading: Reading::TRIMMED, codes: %w[
           0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013
           0014 0015 0016 0017 0018 0019 0020 0021 0022 0023 0024 0025
           0026 0027 0028 0029 0030 0031 0032 0033 0034 0035 0036 0037

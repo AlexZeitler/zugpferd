@@ -53,7 +53,7 @@ Three questions, each with one place:
 |----------|-------------|
 | Does this value break the rule? | `Rules::Rule`, a function of the value |
 | In which syntax? | `Rules::Condition`, which names an array of syntaxes |
-| How severe is that? | `Rules::RuleSet` of the specification: `Level::FATAL` or `Level::WARNING` |
+| What does that mean for the specification? | `Rules::RuleSet`: the level of each rule, and which code lists are asked in addition |
 
 ```ruby
 # The same in every syntax
@@ -70,6 +70,17 @@ rate_conditions: [
 
 `Builder` asks a rule where a value is given. The syntax is not known there, so it refuses only what every syntax refuses. Where the document is created, it asks again with the syntax and the specification of the target: a fatal finding raises, the others are the `warnings` of `document, warnings = Builder.build(...)`.
 
+A specification changes no rule of EN 16931. It sets another level, and asks more. For the XRechnung extension, KoSIT reports BR-CL-10 as information and asks BR-DEX-04, with `XR01` to `XR03`, as well:
+
+```ruby
+XRECHNUNG_3_0_EXTENSION = new(
+  levels: {"BR-CL-10" => Level::INFORMATION, "BR-CL-23" => Level::WARNING, ...},
+  additional_code_lists: {CodeList::PARTY_IDENTIFIER_SCHEME => CodeList::XRECHNUNG_3_0_EXTENSION_PARTY_IDENTIFIER_SCHEME, ...}
+)
+```
+
+`bin/generate-rule-sets` writes the sets from KoSIT's `scenarios.xml` and the XRechnung Schematron. So an XRechnung with the unit code `Stk` is built with a warning, and an EN 16931 invoice with it is refused.
+
 `PEPPOL-EN16931-R110` shows this for a rule about several values: a line period that starts before the invoicing period raises for an XRechnung and is a warning for ZUGFeRD.
 
 ## No strings for closed sets
@@ -83,6 +94,7 @@ rate_conditions: [
 | Test | What it shows |
 |------|---------------|
 | `test/integration/rules_test.rb` | For each change that breaks a rule, `Rules` and the CEN Schematron find the same rules, in UBL and CII. In the test suite `Rules` finds nothing the Schematron does not |
+| `test/integration/rules_test.rb`, levels | For each wrong code and the rules of Peppol, `Rules` gives the level KoSIT's `scenarios.xml` gives, for XRechnung, its extension and CVD |
 | `test/unit/rules/` | Each rule with values that keep it and that break it; a rule without such a test fails. Amounts and code lists are those of the Schematron |
 | `test/unit/builder/target_test.rb` | The same broken rule raises for one target and is a warning for another |
 | `test/unit/reader_test.rb` | Of the 86 files of the XRechnung test suite, `unread` names the six that hold more than zugpferd reads |
@@ -93,7 +105,6 @@ rate_conditions: [
 ## Not in it
 
 - **The old writers** stay, to compare the new path with them. They go in the real change, and `strict:` with them.
-- **The other rules of #112**: those about several values, and KoSIT's levels for the code lists, generated from its `scenarios.xml`. Until then `Builder` does not refuse a code outside its list, except a VAT category.
-- **Two refusals are stricter than the validator**: a line net amount more than 0.02 off (PEPPOL-EN16931-R120, a warning in XRechnung), and a VAT amount other than 0 at a rate of 0.
+- **The other rules of #112**, those about several values, e.g. the VAT identifiers a reverse charge needs.
 - **`unread` looks at elements, not at attributes.**
 - **Business terms are Strings** (`"BT-131"`) in errors and findings.

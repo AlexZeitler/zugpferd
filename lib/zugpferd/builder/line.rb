@@ -26,9 +26,8 @@ module Zugpferd
     #
     # The net amount is given, not calculated: quantity x price, plus charges
     # and minus allowances, has to be rounded, and how is the caller's
-    # decision. It is checked against that sum with a slack of 0.02, as
-    # XRechnung checks it (PEPPOL-EN16931-R120): a rounding of the caller
-    # passes, a net amount that follows from other values does not.
+    # decision. {BillingDocument} compares the two (PEPPOL-EN16931-R120) and
+    # reports a difference as a warning, as the validator of XRechnung does.
     #
     # It is a Data class, see {CheckedCopy}.
     #
@@ -86,7 +85,6 @@ module Zugpferd
           period: TypeCheck.check(:period, period, InvoiceLinePeriod, optional: true),
           allowance_charges: TypeCheck.check_all(:allowance_charges, allowance_charges, LineAllowanceCharge)
         )
-        check_net_amount
       end
 
       # @return [Model::LineItem]
@@ -106,18 +104,6 @@ module Zugpferd
         )
         line.allowance_charges = allowance_charges.map(&:to_line_allowance_charge)
         line
-      end
-
-      private
-
-      # As PEPPOL-EN16931-R120 calculates it: a base quantity of 0 counts as 1
-      def check_net_amount
-        base_quantity = (price_base_quantity.nil? || price_base_quantity.zero?) ? 1 : price_base_quantity
-        charges = allowance_charges.select(&:charge).sum(BigDecimal(0), &:amount)
-        allowances = allowance_charges.reject(&:charge).sum(BigDecimal(0), &:amount)
-        expected = (quantity * net_price / base_quantity) + charges - allowances
-        RuleCheck.check(Rules::Values::LINE_NET_AMOUNT,
-          Rules::Values::LineAmounts.new(net_amount: net_amount, expected: expected), shown: net_amount)
       end
     end
   end

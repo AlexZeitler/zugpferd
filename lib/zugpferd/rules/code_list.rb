@@ -2,6 +2,20 @@ require_relative "rule"
 
 module Zugpferd
   module Rules
+    Reading = Data.define(:normalize)
+
+    # How the Schematron reads a code before it compares it. A closed set.
+    #
+    # @!attribute [r] normalize
+    #   @return [Proc] a function of the code
+    class Reading
+      private_class_method :new, :[]
+
+      TRIMMED = new(normalize: ->(code) { code.strip })
+      UPPER_CASE = new(normalize: ->(code) { code.strip.upcase })
+      EXACT = new(normalize: ->(code) { code })
+    end
+
     CodeList = Data.define(:id, :lists)
 
     # A code list of EN 16931 (BR-CL-01 to BR-CL-26), as a closed set. The
@@ -14,8 +28,8 @@ module Zugpferd
     # @!attribute [r] lists
     #   @return [Array<Codes>] the codes, once if the syntaxes have the same
     class CodeList
-      # The codes the Schematrons of +syntaxes+ allow
-      Codes = Data.define(:syntaxes, :codes)
+      # The codes the Schematrons of +syntaxes+ allow, and how they read one
+      Codes = Data.define(:syntaxes, :reading, :codes)
 
       # Nobody builds a code list of their own
       private_class_method :new, :[]
@@ -32,7 +46,7 @@ module Zugpferd
       def at(business_term)
         Rule.new(ids: [id], business_term: business_term, requirement: "a code of its code list", code_list: self,
           conditions: lists.map { |list|
-            Condition.new(syntaxes: list.syntaxes) { |code| code.nil? || list.codes.include?(normalize(code)) }
+            Condition.new(syntaxes: list.syntaxes) { |code| code.nil? || list.codes.include?(list.reading.normalize.call(code.to_s)) }
           })
       end
 
@@ -54,17 +68,6 @@ module Zugpferd
         "#<#{self.class.name} #{id}>"
       end
       alias_method :to_s, :inspect
-
-      private
-
-      # As the Schematron reads a code: whitespace around it does not count
-      # but in a MIME code, case does not count in a VAT exemption reason code
-      def normalize(code)
-        normalized = code.to_s
-        normalized = normalized.strip unless self == MIME
-        normalized = normalized.upcase if self == VAT_EXEMPTION_REASON
-        normalized
-      end
     end
   end
 end

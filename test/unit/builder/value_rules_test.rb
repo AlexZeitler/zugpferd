@@ -213,14 +213,12 @@ class BuilderValueRulesTest < Minitest::Test
 
   # Line: the net amount against quantity, price, allowances and charges (PEPPOL-EN16931-R120)
 
-  def test_line_takes_a_net_amount_within_the_slack
-    # 3 x 3.335 = 10.005, rounded either way
-    %w[10.00 10.01 9.99 10.02].each do |net_amount|
-      line = Builder::Line.new(id: "1", quantity: 3, unit_code: "C62", net_amount: net_amount, net_price: "3.335",
-        item_name: "Item", vat_category: Builder::VatCategory.standard(19))
+  # Whether it fits quantity and price is for the document to say
+  def test_line_takes_any_net_amount_of_two_decimals
+    line = Builder::Line.new(id: "1", quantity: 10, unit_code: "C62", net_amount: "900.00", net_price: "100.00",
+      item_name: "Item", vat_category: Builder::VatCategory.standard(19))
 
-      assert_equal BigDecimal(net_amount), line.net_amount
-    end
+    assert_equal BigDecimal(900), line.net_amount
   end
 
   def test_line_takes_the_price_base_quantity_allowances_and_charges_into_the_net_amount
@@ -233,17 +231,6 @@ class BuilderValueRulesTest < Minitest::Test
     )
 
     assert_equal BigDecimal("92.04"), line.net_amount
-  end
-
-  def test_line_refuses_a_net_amount_outside_the_slack
-    error = assert_raises(Zugpferd::BusinessRuleError) do
-      Builder::Line.new(id: "1", quantity: 10, unit_code: "C62", net_amount: "900.00", net_price: "100.00",
-        item_name: "Item", vat_category: Builder::VatCategory.standard(19))
-    end
-
-    assert_equal ["PEPPOL-EN16931-R120"], error.rules
-    assert_equal "BT-131", error.business_term
-    assert_equal "900.0", error.value
   end
 
   def test_line_counts_a_price_base_quantity_of_zero_as_one

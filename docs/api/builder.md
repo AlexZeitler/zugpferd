@@ -82,7 +82,7 @@ Derived, each with its rule:
 | `total_with_vat` | BT-112 | BT-109 + BT-110 (BR-CO-15) |
 | `amount_due` | BT-115 | BT-112 − BT-113 + BT-114 (BR-CO-16) |
 
-A VAT amount in `vat_amounts` is for a category that a line, allowance or charge has. It differs from BT-116 × rate / 100, rounded, by less than 1.00, as the UBL Schematron checks BR-CO-17 (the CII one also takes 1.00), and is 0 for a category at 0 % or without a rate, where the Schematron would take up to 0.49. The breakdown is checked when the document is created: two exemption reasons for one category and rate (x-01) or a VAT amount that breaks BR-CO-17 raise there.
+A VAT amount in `vat_amounts` is for a category that a line, allowance or charge has. It differs from BT-116 × rate / 100, rounded, by less than 1.00 for a UBL target and by at most 1.00 for a CII one, and rounds to 0 for a category at 0 % or without a rate, as the Schematrons check BR-CO-17. The breakdown is checked when the document is created: two exemption reasons for one category and rate (x-01) or a VAT amount that breaks BR-CO-17 raise there.
 
 ## Builder.build
 
@@ -195,7 +195,7 @@ Zugpferd::Builder::Line.new(
 | `period` | BG-26 | `InvoiceLinePeriod` | Invoice line period |
 | `allowance_charges` | BG-27/28 | `Array<LineAllowanceCharge>` | Line allowances and charges |
 
-The net amount lies at most 0.02 from quantity × net price / price base quantity + charges − allowances, as XRechnung checks it (PEPPOL-EN16931-R120); a price base quantity of 0 counts as 1. How to round is yours, within that slack.
+The document has a warning if the net amount lies more than 0.02 (0.5 for HUF) from quantity × net price / price base quantity + charges − allowances, as XRechnung checks it (PEPPOL-EN16931-R120); a price base quantity of 0 counts as 1. How to round is yours, within that slack.
 
 ## AllowanceCharge and LineAllowanceCharge
 

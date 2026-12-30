@@ -17,13 +17,15 @@ class RulesIntegrationTest < Minitest::Test
     Zugpferd::SyntaxBinding::CII_D16B => :cen_cii
   }.freeze
 
-  KNOWN = (Rules::DocumentCheck::RULES - [Rules::Values::LINE_PERIOD_START]).flat_map(&:ids).freeze
+  PEPPOL = [Rules::Values::LINE_PERIOD_START, Rules::Values::LINE_NET_AMOUNT].freeze
+  KNOWN = (Rules::DocumentCheck::RULES - PEPPOL).flat_map(&:ids).freeze
 
   # Rules the Schematron reports on top, for the same mistake: the invoice
   # currency (BT-5) is also the currency of every amount, BR-DEC-15 looks for
-  # BT-111 in the VAT accounting currency (BT-6), and a missing price is not
-  # 0 or more either
-  FOLLOW_UPS = {"BT-5" => %w[BR-CL-03], "BT-6" => %w[BR-DEC-15], "no BT-146" => %w[BR-27]}.freeze
+  # BT-111 in the VAT accounting currency (BT-6), a missing price is not
+  # 0 or more either, and without an amount BR-CO-17 has nothing to compare
+  FOLLOW_UPS = {"BT-5" => %w[BR-CL-03], "BT-6" => %w[BR-DEC-15], "no BT-146" => %w[BR-27],
+                "no BT-116" => %w[BR-CO-17], "no BT-117" => %w[BR-CO-17]}.freeze
 
   def test_finds_the_codes_and_decimals_the_schematron_finds
     assert_same_rules(code_mutations.merge("BT-131" => ->(invoice) { invoice.line_items.first.line_extension_amount = "10.005" }))
@@ -95,22 +97,46 @@ class RulesIntegrationTest < Minitest::Test
     assert_same_rules(changes)
   end
 
-  # A rule of XRechnung over a line and the document, with the flag that
-  # makes it fatal: RuleSet::XRECHNUNG
-  def test_finds_the_line_period_xrechnung_refuses
-    {Date.new(2024, 1, 31) => ["fatal"], Date.new(2024, 2, 1) => []}.each do |line_start, flags|
-      invoice = build_sample_invoice
-      invoice.delivery = Model::Delivery.new(invoicing_period: Model::InvoicingPeriod.new(start_date: "2024-02-01", end_date: "2024-02-29"))
-      invoice.line_items.first.period_start_date = line_start
-      document = Zugpferd::Conversion::DocumentAdapter.document(invoice)
-      {Zugpferd::SyntaxBinding::UBL_2_1 => :xrechnung_ubl, Zugpferd::SyntaxBinding::CII_D16B => :xrechnung_cii}.each do |syntax, rule_set|
-        errors = schematron_validator.validate(syntax.serializer.serialize(document), rule_set: rule_set)
-        found = Rules.check(document, syntax).select { |finding| finding.rule == Rules::Values::LINE_PERIOD_START }
+  XRECHNUNG_RULE_SETS = {
+    Zugpferd::SyntaxBinding::UBL_2_1 => %i[cen_ubl xrechnung_ubl],
+    Zugpferd::SyntaxBinding::CII_D16B => %i[cen_cii xrechnung_cii]
+  }.freeze
 
-        assert_equal flags, errors.select { |error| error.id == "PEPPOL-EN16931-R110" }.map(&:flag), syntax.to_s
-        assert_equal flags, found.map { |finding| Rules::RuleSet::XRECHNUNG.level(finding).to_s }, syntax.to_s
+  # Each wrong code, the codes only the extension or CVD takes, and the rules
+  # of Peppol: the same rules at the same level as KoSIT's validator, for each
+  # specification it has a scenario for
+  def test_finds_the_levels_kosit_gives
+    skip "run bin/setup-schemas" unless File.exist?(scenarios_path)
+
+    changes = code_mutations.merge(
+      "XR01" => ->(invoice) { invoice.buyer.identifier = Model::Identifier.new(value: "1", scheme: "XR01") },
+      "XR01 as electronic address" => ->(invoice) { invoice.buyer.electronic_address.scheme = "XR01" },
+      "XML attachment" => ->(invoice) { invoice.additional_documents << attachment("application/xml") },
+      "CVD" => ->(invoice) { invoice.line_items.first.item.classifications << Model::Identifier.new(value: "1", scheme: "CVD") },
+      "R120 kept" => ->(invoice) { invoice.line_items.first.line_extension_amount = line_net(invoice) + BigDecimal("0.02") },
+      "R120 broken" => ->(invoice) { invoice.line_items.first.line_extension_amount = line_net(invoice) + BigDecimal("0.03") },
+      "R120 broken in HUF" => lambda { |invoice|
+        invoice.currency_code = "HUF"
+        invoice.line_items.first.line_extension_amount = line_net(invoice) + BigDecimal("0.51")
+      },
+      "R110 kept" => ->(invoice) { set_periods(invoice, "2024-02-01") },
+      "R110 broken" => ->(invoice) { set_periods(invoice, "2024-01-31") }
+    )
+    specifications = [Zugpferd::Specification::XRECHNUNG_3_0, Zugpferd::Specification::XRECHNUNG_3_0_EXTENSION, Zugpferd::Specification::XRECHNUNG_3_0_CVD]
+    differences = changes.to_a.product(specifications).flat_map do |(label, change), specification|
+      invoice = build_sample_invoice
+      invoice.customization_id = specification.identifier
+      change.call(invoice)
+      document = Zugpferd::Conversion::DocumentAdapter.document(invoice)
+      XRECHNUNG_RULE_SETS.filter_map do |syntax, rule_sets|
+        expected = kosit_errors(syntax.serializer.serialize(document), rule_sets, specification) - FOLLOW_UPS.fetch(label, []).map { |id| [id, "fatal"] }
+        found = Rules.check(document, syntax).map { |finding| [finding.rule.ids.first, finding.level.to_s] }.uniq.sort
+
+        "#{label}, #{specification} in #{syntax}: KoSIT #{expected}, Rules #{found}" if expected != found
       end
     end
+
+    assert_empty differences
   end
 
   def test_finds_nothing_else_in_the_test_suite
@@ -129,6 +155,33 @@ class RulesIntegrationTest < Minitest::Test
   end
 
   private
+
+  def scenarios_path
+    File.join(SCHEMAS_PATH, "kosit/scenarios.xml")
+  end
+
+  # The errors of the Schematrons at the level KoSIT gives them, read from
+  # its scenarios here again and not through the generator
+  def kosit_errors(xml, rule_sets, specification)
+    @scenarios ||= Nokogiri::XML(File.read(scenarios_path)).remove_namespaces!.xpath("//scenario")
+    scenario = @scenarios.find { |entry| entry.at_xpath("match").text.include?("'#{specification.identifier}'") }
+    levels = scenario.xpath(".//customLevel").to_h { |level| [level.text.strip, level["level"]] }
+    known = KNOWN + PEPPOL.flat_map(&:ids) + Rules::RuleSet::XRECHNUNG_3_0_EXTENSION.additional_code_lists.values.map(&:id) +
+      Rules::RuleSet::XRECHNUNG_3_0_CVD.additional_code_lists.values.map(&:id)
+
+    schematron_validator.validate_all(xml, rule_sets: rule_sets).select { |error| known.include?(error.id) }
+      .map { |error| [error.id, levels.fetch(error.id, error.flag)] }.uniq.sort
+  end
+
+  def line_net(invoice)
+    line = invoice.line_items.first
+    line.invoiced_quantity * line.price.amount
+  end
+
+  def set_periods(invoice, line_start)
+    invoice.delivery = Model::Delivery.new(invoicing_period: Model::InvoicingPeriod.new(start_date: "2024-02-01", end_date: "2024-02-29"))
+    invoice.line_items.first.period_start_date = line_start
+  end
 
   def assert_same_rules(changes)
     differences = changes.flat_map do |label, change|

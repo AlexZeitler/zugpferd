@@ -25,9 +25,11 @@ module Zugpferd
     #
     # @param document [Document]
     # @param syntax [SyntaxBinding] the code lists of UBL and CII differ
-    # @return [Array<Finding>] one per place a value is written at
+    # @return [Array<Finding>] one per place a value is written at, each with
+    #   its level for the specification the document names (BT-24)
     def self.check(document, syntax)
-      check = DocumentCheck.new(syntax)
+      rule_set = RuleSet.for(Specification.for(document.customization_id))
+      check = DocumentCheck.new(syntax, rule_set)
       check.document(document)
       check.findings
     end

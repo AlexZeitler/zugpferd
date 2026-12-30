@@ -29,6 +29,11 @@ module Zugpferd
     XRECHNUNG_3_0_EXTENSION = new(name: "XRechnung 3.0 extension", syntaxes: SyntaxBinding::ALL,
       identifier: "#{XRECHNUNG_3_0.identifier}#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0")
 
+    # The CVD profile of XRechnung 3.0 for clean vehicles, +XR-CVD-ID+. There is
+    # no target to build one: {Builder} does not hold all it needs
+    XRECHNUNG_3_0_CVD = new(name: "XRechnung 3.0 CVD", syntaxes: SyntaxBinding::ALL,
+      identifier: "#{XRECHNUNG_3_0.identifier}#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9")
+
     # Peppol BIS Billing 3.0
     PEPPOL_BILLING_3_0 = new(name: "Peppol BIS Billing 3.0", syntaxes: [SyntaxBinding::UBL_2_1].freeze,
       identifier: "#{EN16931.identifier}#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0")
@@ -47,7 +52,7 @@ module Zugpferd
 
     # Every specification zugpferd knows
     ALL = [
-      EN16931, XRECHNUNG_3_0, XRECHNUNG_3_0_EXTENSION, PEPPOL_BILLING_3_0,
+      EN16931, XRECHNUNG_3_0, XRECHNUNG_3_0_EXTENSION, XRECHNUNG_3_0_CVD, PEPPOL_BILLING_3_0,
       ZUGFERD_MINIMUM, ZUGFERD_BASIC_WL, ZUGFERD_BASIC, ZUGFERD_EXTENDED
     ].freeze
 

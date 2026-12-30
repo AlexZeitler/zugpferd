@@ -1,0 +1,219 @@
+#!/usr/bin/env ruby
+# Writes the rule sets of XRechnung, Zugpferd::Rules::RuleSet: what KoSIT's
+# validator asks for each specification identifier (BT-24), and at which
+# level, for the rules zugpferd has. It reads what bin/setup-schemas downloads:
+#
+# - scenarios.xml of KoSIT's validator configuration for XRechnung, which
+#   picks a scenario by BT-24 and sets another level for some CEN rules in it
+#   (customLevel), e.g. BR-CL-23 as a warning
+# - the XRechnung Schematron, for the flags of the rules of Peppol, and for the
+#   code lists it asks in addition for the extension and CVD, e.g. BR-DEX-04
+#   next to BR-CL-10
+#
+#   bin/generate-rule-sets          # rewrites lib/zugpferd/rules/rule_sets.rb
+#   bin/generate-rule-sets --check  # fails if it is out of date
+#
+# test/unit/rules/rule_set_test.rb runs the same comparison. After raising
+# KOSIT_CONFIG_VERSION, XRECHNUNG_SCHEMATRON_VERSION or CEN_VERSION in
+# bin/setup-schemas, run bin/setup-schemas, bin/generate-code-lists and this.
+require "nokogiri"
+load File.expand_path("generate-code-lists", __dir__)
+
+module RuleSetGenerator
+  ROOT = File.expand_path("..", __dir__)
+  PATH = "lib/zugpferd/rules/rule_sets.rb"
+
+  SCENARIOS = "kosit/scenarios.xml"
+  COMMON = "schematron/xrechnung/schematron/common.sch"
+  XRECHNUNG = {
+    "UBL_2_1" => "schematron/xrechnung/schematron/ubl/XRechnung-UBL-validation.sch",
+    "CII_D16B" => "schematron/xrechnung/schematron/cii/XRechnung-CII-validation.sch"
+  }.freeze
+
+  # The specifications KoSIT has scenarios for: the variable of common.sch
+  # with the identifier, and the variable by which a pattern is for it alone
+  Scenario = Data.define(:constant, :identifier, :condition)
+  SCENARIO_LIST = [
+    Scenario.new("XRECHNUNG_3_0", "XR-CIUS-ID", nil),
+    Scenario.new("XRECHNUNG_3_0_EXTENSION", "XR-EXTENSION-ID", "$isExtension"),
+    Scenario.new("XRECHNUNG_3_0_CVD", "XR-CVD-ID", "$isCVD")
+  ].freeze
+
+  # The rules of Peppol zugpferd has. EN 16931 does not have them
+  PEPPOL_RULES = %w[PEPPOL-EN16931-R110 PEPPOL-EN16931-R120].freeze
+
+  # The code lists XRechnung asks in addition, by the CEN rule at whose places
+  # it asks them
+  ADDITIONAL = {
+    "BR-CL-10" => "BR-DEX-04", "BR-CL-11" => "BR-DEX-05", "BR-CL-13" => "BR-TMP-CVD-01", "BR-CL-21" => "BR-DEX-06",
+    "BR-CL-24" => "BR-DEX-01", "BR-CL-25" => "BR-DEX-07", "BR-CL-26" => "BR-DEX-08"
+  }.freeze
+
+  # KoSIT's levels, as Zugpferd::Rules::Level has them
+  LEVELS = {"error" => "FATAL", "fatal" => "FATAL", "warning" => "WARNING", "information" => "INFORMATION"}.freeze
+
+  RULE_IDS = (CodeListGenerator::RULES.map(&:id) + PEPPOL_RULES).freeze
+
+  module_function
+
+  # @param schemas_path [String] where bin/setup-schemas put the schemas
+  # @return [Boolean] whether the sources are there
+  def sources?(schemas_path)
+    [SCENARIOS, COMMON, *XRECHNUNG.values].all? { |path| File.exist?(File.join(schemas_path, path)) }
+  end
+
+  # @param schemas_path [String] where bin/setup-schemas put the schemas
+  # @return [String] the content of {PATH}
+  def file(schemas_path = File.join(ROOT, "vendor/schemas"))
+    read = ->(path) { Nokogiri::XML(File.read(File.join(schemas_path, path))).remove_namespaces! }
+    variables = variables(read.call(COMMON))
+    schematrons = XRECHNUNG.transform_values { |path| read.call(path) }
+    peppol = PEPPOL_RULES.to_h { |id| [id, flag(schematrons, id)] }
+    scenarios = read.call(SCENARIOS)
+
+    lists = []
+    sets = SCENARIO_LIST.map do |scenario|
+      levels = peppol.merge(custom_levels(scenarios, variables.fetch(scenario.identifier)))
+        .reject { |_id, level| level == "FATAL" }
+      additional = additional(schematrons, scenario, variables)
+      lists.concat(additional.values)
+      render_set(scenario, levels, additional)
+    end
+    render(lists, sets)
+  end
+
+  # The let variables of common.sch, with concat() resolved
+  def variables(common)
+    common.xpath("//let").each_with_object({}) { |let, variables| variables[let["name"]] = resolve(let["value"], variables) }
+  end
+
+  def resolve(expression, variables)
+    expression = expression.strip
+    return expression[1..-2] if expression.start_with?("'") && expression.end_with?("'")
+    return variables.fetch(expression[1..]) if expression.start_with?("$")
+    return expression unless expression.start_with?("concat(")
+
+    expression.delete_prefix("concat(").delete_suffix(")").split(",").map { |part| resolve(part, variables) }.join
+  end
+
+  # The flag of a rule, the same in UBL and CII
+  def flag(schematrons, id)
+    flags = schematrons.map { |syntax, schematron| schematron.at_xpath("//assert[@id='#{id}']")&.[]("flag") or raise "#{id} not in #{syntax}" }
+    raise "#{id} has the flags #{flags.inspect} in UBL and CII" if flags.uniq.size > 1
+
+    LEVELS.fetch(flags.first)
+  end
+
+  # The scenarios of one identifier, for UBL Invoice, UBL CreditNote and CII,
+  # have to agree on the rules zugpferd has
+  def custom_levels(scenarios, identifier)
+    found = scenarios.xpath("//scenario").select { |scenario| scenario.at_xpath("match").text[/'([^']+)'/, 1] == identifier }
+    raise "no scenario for #{identifier} in #{SCENARIOS}" if found.empty?
+
+    levels = found.map do |scenario|
+      scenario.xpath(".//customLevel").to_h { |level| [level.text.strip, LEVELS.fetch(level["level"])] }.slice(*RULE_IDS).sort.to_h
+    end
+    raise "the scenarios of #{identifier} differ: #{levels.inspect}" if levels.uniq.size > 1
+
+    levels.first
+  end
+
+  List = Data.define(:id, :constant, :base, :reading, :codes)
+
+  # The code lists asked for the scenario only, by the CEN rule
+  def additional(schematrons, scenario, variables)
+    return {} unless scenario.condition
+
+    ADDITIONAL.each_with_object({}) do |(base, id), lists|
+      asserts = schematrons.map { |syntax, schematron| schematron.at_xpath("//assert[@id='#{id}']") or raise "#{id} not in #{syntax}" }
+      next unless asserts.all? { |assert| assert.parent["context"].include?(scenario.condition) }
+      raise "#{id} is not fatal" unless asserts.all? { |assert| assert["flag"] == "fatal" }
+
+      tests = asserts.map { |assert| assert["test"] }
+      codes = tests.map { |test| codes(test, variables, id).sort }.uniq
+      raise "#{id} has other codes in UBL and CII" if codes.size > 1
+      raise "#{id} is read differently in UBL and CII" if tests.map { |test| CodeListGenerator.reading(test) }.uniq.size > 1
+
+      name = CodeListGenerator::RULES.find { |rule| rule.id == base }.constant
+      lists[base] = List.new(id: id, base: name, constant: "#{scenario.constant}_#{name}",
+        reading: CodeListGenerator.reading(tests.first), codes: codes(tests.first, variables, id))
+    end
+  end
+
+  # A rule tests contains($LIST, ...) or compares with each code in turn:
+  # @mimeCode = 'application/pdf' or ...
+  def codes(test, variables, id)
+    name = test[/contains\(\$([A-Z0-9-]+),/, 1]
+    codes = name ? variables.fetch(name).split : test.scan(/= '([^']+)'/).flatten
+    raise "#{id}: no codes in #{test}" if codes.empty?
+
+    codes.uniq
+  end
+
+  def render_list(list)
+    "      # #{list.id}, asked next to #{list.base}\n" \
+      "      #{list.constant} = new(id: #{list.id.inspect}, lists: [\n" \
+      "#{CodeListGenerator.render_codes("SyntaxBinding::ALL", list.reading, list.codes)}\n      ].freeze)"
+  end
+
+  def render_set(scenario, levels, additional)
+    level_rows = levels.map { |id, level| "          #{id.inspect} => Level::#{level}" }.join(",\n")
+    list_rows = additional.values.map { |list| "          CodeList::#{list.base} => CodeList::#{list.constant}" }.join(",\n")
+    lists = additional.empty? ? "{}.freeze" : "{\n#{list_rows}\n        }.freeze"
+    "      #{scenario.constant} = new(\n        levels: {\n#{level_rows}\n        }.freeze,\n        additional_code_lists: #{lists}\n      )"
+  end
+
+  # Writes the file as Standard Ruby wants it, so that standardrb --fix
+  # leaves it as it is
+  def render(lists, sets)
+    peppol_rows = PEPPOL_RULES.map { |id| "          #{id.inspect} => Level::WARNING" }.join(",\n")
+    <<~RUBY
+      # Generated by bin/generate-rule-sets from scenarios.xml of KoSIT's validator configuration for
+      # XRechnung, release #{setup_version("KOSIT_CONFIG_VERSION")} (Apache-2.0), and the XRechnung Schematron #{setup_version("XRECHNUNG_SCHEMATRON_VERSION")}.
+      # Do not edit.
+      module Zugpferd
+        module Rules
+          class CodeList
+      #{lists.map { |list| render_list(list) }.join("\n\n")}
+          end
+
+          class RuleSet
+            # EN 16931 and every specification that has no set of its own. It does
+            # not have the rules of Peppol: they are reported, as the values
+            # contradict each other, and do not block the invoice
+            EN16931 = new(
+              levels: {
+      #{peppol_rows}
+              }.freeze,
+              additional_code_lists: {}.freeze
+            )
+
+      #{sets.join("\n\n")}
+
+            # The set of each specification that has one of its own
+            BY_SPECIFICATION = {
+      #{SCENARIO_LIST.map { |scenario| "        Specification::#{scenario.constant} => #{scenario.constant}" }.join(",\n")}
+            }.freeze
+          end
+        end
+      end
+    RUBY
+  end
+
+  def setup_version(name)
+    File.read(File.join(ROOT, "bin/setup-schemas"))[/^#{name}="([^"]+)"/, 1] or raise "#{name} not in bin/setup-schemas"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  file = File.join(RuleSetGenerator::ROOT, RuleSetGenerator::PATH)
+  content = RuleSetGenerator.file
+  if File.exist?(file) && File.read(file) == content
+    puts "#{RuleSetGenerator::PATH} is up to date"
+  elsif ARGV.include?("--check")
+    abort "Out of date, run bin/generate-rule-sets: #{RuleSetGenerator::PATH}"
+  else
+    File.write(file, content)
+    puts "wrote #{RuleSetGenerator::PATH}"
+  end
+end

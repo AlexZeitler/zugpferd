@@ -134,15 +134,17 @@ class BuilderBillingDocumentTest < Minitest::Test
     end
   end
 
-  def test_refuses_a_given_vat_amount_other_than_zero_at_a_rate_of_zero
-    error = assert_raises(Zugpferd::BusinessRuleError) do
+  # BR-CO-17 rounds the amount, so 0.49 passes the Schematron
+  def test_a_given_vat_amount_at_a_rate_of_zero_rounds_to_zero
+    with_vat_amount = lambda do |amount|
       outgoing_document do |invoice|
         invoice.line(**sample_line("1", "100.00"), vat_category: VatCategory.zero_rated)
-        invoice.vat_amount(VatCategory.zero_rated, "0.01")
+        invoice.vat_amount(VatCategory.zero_rated, amount)
       end
     end
 
-    assert_equal ["BR-CO-17"], error.rules
+    assert_equal BigDecimal("0.49"), with_vat_amount.call("0.49").vat_total
+    assert_equal ["BR-CO-17"], assert_raises(Zugpferd::BusinessRuleError) { with_vat_amount.call("0.50") }.rules
   end
 
   def test_refuses_a_given_vat_amount_with_a_third_decimal

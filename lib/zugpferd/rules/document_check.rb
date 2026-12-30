@@ -1,5 +1,6 @@
 require_relative "finding"
 require_relative "amounts"
+require_relative "category_amount"
 require_relative "code_list"
 require_relative "mandatory"
 require_relative "values"
@@ -17,15 +18,18 @@ module Zugpferd
     class DocumentCheck
       # The rules it asks
       RULES = [
-        *Mandatory::ALL, *Amounts::ALL, *Values::OF_A_DOCUMENT, *VatCategory.rules, *CodeList.rules
+        *Mandatory::ALL, *Amounts::ALL, *Values::OF_A_DOCUMENT, CategoryAmount::RULE, *VatCategory.rules, *CodeList.rules
       ].freeze
 
       # @return [Array<Finding>]
       attr_reader :findings
 
       # @param syntax [SyntaxBinding]
-      def initialize(syntax)
+      # @param rule_set [RuleSet] of the specification of the document
+      def initialize(syntax, rule_set)
         @syntax = syntax
+        @rule_set = rule_set
+        @line = nil
         @findings = []
       end
 
@@ -49,7 +53,7 @@ module Zugpferd
         doc.allowance_charges.each { |allowance_charge| allowance_charge(allowance_charge) }
         tax_breakdown(doc) if doc.tax_breakdown
         monetary_totals(doc.monetary_totals) if doc.monetary_totals
-        doc.line_items.each { |line| line_item(line, doc.delivery&.invoicing_period) }
+        doc.line_items.each { |line| line_item(line, doc) }
       end
 
       private
@@ -77,8 +81,9 @@ module Zugpferd
       end
 
       def check(rule, value, shown: value)
-        finding = rule.finding(value, @syntax, shown: shown)
-        @findings << finding if finding
+        finding = rule.finding(value, @syntax, shown: shown) or return
+
+        @findings << finding.with(line: @line, level: @rule_set.level(rule))
       end
 
       def amount(value, rule)
@@ -86,7 +91,7 @@ module Zugpferd
       end
 
       def code(value, list, business_term)
-        check(list.at(business_term), value)
+        @rule_set.code_lists(list).each { |asked| check(asked.at(business_term), value) }
       end
 
       def identifier_scheme(identifier, list, business_term)
@@ -168,6 +173,7 @@ module Zugpferd
           check(Mandatory::TAXABLE, subtotal.taxable_amount)
           check(Mandatory::CATEGORY_VAT, subtotal.tax_amount)
           check(Mandatory::CATEGORY_CODE, subtotal.category_code)
+          check(CategoryAmount::RULE, CategoryAmount.new(tax_amount: subtotal.tax_amount, taxable_amount: subtotal.taxable_amount, rate: subtotal.percent), shown: subtotal.tax_amount)
           category = VatCategory.for(subtotal.category_code)
           check(category.exemption_rule, subtotal, shown: nil) if category
           amount(subtotal.taxable_amount, Amounts::TAXABLE)
@@ -214,12 +220,14 @@ module Zugpferd
         check(Mandatory::LINE_VAT_CATEGORY, line.item&.tax_category)
       end
 
-      def line_item(line, invoicing_period)
+      def line_item(line, doc)
+        @line = line.id
         mandatory_in_line(line)
         check(Values::NET_PRICE, line.price&.amount)
         period = Document::Period.new(start_date: line.period_start_date, end_date: line.period_end_date)
         check(Values::LINE_PERIOD_ORDER, period, shown: period.end_date)
-        check(Values::LINE_PERIOD_START, Values::LinePeriods.new(line: period, invoicing: invoicing_period), shown: period.start_date)
+        check(Values::LINE_PERIOD_START, Values::LinePeriods.new(line: period, invoicing: doc.delivery&.invoicing_period), shown: period.start_date)
+        check(Values::LINE_NET_AMOUNT, line_amounts(line, doc.currency_code), shown: line.line_extension_amount)
         rate(line.item&.tax_category, line.item&.tax_percent, VatCategory::LINE)
         code(line.unit_code, CodeList::UNIT, "BT-130")
         amount(line.line_extension_amount, Amounts::LINE_NET)
@@ -234,6 +242,21 @@ module Zugpferd
         end
         item(line.item) if line.item
         code(line.price&.base_quantity_unit_code, CodeList::UNIT, "BT-150") if line.price&.base_quantity
+        @line = nil
+      end
+
+      # As PEPPOL-EN16931-R120 calculates it: a missing quantity counts as 1, a
+      # missing amount or price as 0, a base quantity of 0 as 1
+      def line_amounts(line, currency_code)
+        base_quantity = line.price&.base_quantity
+        base_quantity = 1 if base_quantity.nil? || base_quantity.zero?
+        allowances, charges = [false, true].map do |charge|
+          amounts = line.allowance_charges.select { |entry| entry.charge_indicator == charge }.filter_map(&:amount)
+          CategoryAmount.round(amounts.sum(BigDecimal(0)), 2)
+        end
+        net = (line.invoiced_quantity || BigDecimal(1)) * (line.price&.amount || 0) / base_quantity
+        Values::LineAmounts.new(net_amount: line.line_extension_amount || BigDecimal(0), expected: net + charges - allowances,
+          slack: BigDecimal((currency_code == "HUF") ? "0.5" : "0.02"))
       end
 
       def item(item)
