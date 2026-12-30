@@ -26,8 +26,10 @@ Reads a UBL 2.1 Invoice or Credit Note, given as an XML string or a parsed `Noko
 **Raises:**
 - `Nokogiri::XML::SyntaxError` if `xml` is not a document and is not well-formed XML
 - `ArgumentError` if `xml` is a document without a root element, or an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`)
+- `Zugpferd::DoctypeError` if `xml` has a document type declaration
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not an `xsd:date` (`YYYY-MM-DD`, optionally with a time zone), or if a charge indicator is not an `xsd:boolean`
-- `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing
+
+It checks no business rule, a missing value is `nil`. `reader.unread` lists the elements the last `read` took no value from. See [Reading Documents](/guide/reading).
 
 ## Writer
 

@@ -6,7 +6,43 @@ outline: deep
 
 Zugpferd can read XRechnung and ZUGFeRD documents in both UBL 2.1 and UN/CEFACT CII into the same data model.
 
-The readers read the business terms of EN 16931, not the extensions of a CIUS, such as the sub invoice lines (`cac:SubInvoiceLine`) or third party payments (`cac:PrepaidPayment`) of the XRechnung extension.
+```ruby
+reading = Zugpferd::Reader.read(File.read("invoice.xml"))  # finds out whether it is UBL or CII
+reading.document  # => #<Zugpferd::Model::Invoice ...>
+reading.syntax    # => Zugpferd::SyntaxBinding::CII_D16B
+reading.unread    # => [], or what the invoice holds and the document does not
+```
+
+## What the Readers Check
+
+You cannot control what someone else sends you, and an invoice that breaks a rule has to be readable to be checked or rejected. So the readers check no business rule: a missing value is `nil`, and an amount of `10.005` or the unit code `Stk` stays as it is.
+
+They refuse what is no UBL or CII invoice in the first place:
+
+| Raises | For |
+|--------|-----|
+| `Nokogiri::XML::SyntaxError` | XML that is not well-formed |
+| `Zugpferd::DoctypeError` | XML with a document type declaration (`DOCTYPE`). Its entities are not resolved, so their values would be read as empty |
+| `Zugpferd::UnknownSyntaxError` | A root element of neither syntax (`Zugpferd::Reader` and the converters) |
+| `Zugpferd::InvalidValueError` | A value that is not of its XML data type, e.g. `1.234,56` as an amount |
+
+To check an invoice you received, ask for it. `Zugpferd::Rules` knows the rules on decimals (BR-DEC) and code lists (BR-CL); it does not replace the [validator](/guide/validation):
+
+```ruby
+findings = Zugpferd::Rules.check(reading.to_document, reading.syntax)
+findings.map(&:message)  # => ['BT-130: a code of its code list (BR-CL-23), got "Stk"']
+```
+
+## What Was Not Read
+
+The readers read the business terms of EN 16931. An invoice can hold more, e.g. the sub invoice lines (`cac:SubInvoiceLine`) or third party payments (`cac:PrepaidPayment`) of the XRechnung extension. `unread` lists each element with a text that no business term took:
+
+```ruby
+reading.unread.map { |element| [element.path, element.value] }
+# => [["/*/cac:InvoiceLine[1]/cac:SubInvoiceLine[1]/cbc:ID", "1.1"], ...]
+```
+
+It also has a second value where EN 16931 has a place for one, e.g. another base quantity (BT-149) at the gross price than at the net price in CII. It looks at elements, not at attributes.
 
 ## UBL Documents
 
@@ -125,32 +161,9 @@ rescue Zugpferd::InvalidValueError => e
 end
 ```
 
-A mandatory amount or quantity that is missing, such as the amount due for payment (BT-115) or the invoiced quantity of a line (BT-129), raises a `Zugpferd::MissingValueError`. It names the business term as well, so one `rescue` covers both:
+An amount or quantity that is missing is `nil`. An element that is there but empty, such as `<cbc:PayableAmount/>`, holds a value that is not a decimal and raises `InvalidValueError` with the value `""`.
 
-```ruby
-begin
-  doc = Zugpferd::CII::Reader.new.read(xml)
-rescue Zugpferd::InvalidValueError, Zugpferd::MissingValueError => e
-  e.business_term  # => "BT-115"
-  e.message        # => "BT-115 is missing"
-end
-```
-
-Missing means that the element is not there. An element that is there but empty, such as `<cbc:PayableAmount/>`, holds a value that is not a decimal and raises `InvalidValueError` with the value `""`.
-
-CII has a place for the item price base quantity (BT-149) and its unit code (BT-150) at the net and at the gross price of a line, EN 16931 has one value for both. If both prices carry one and the two differ, the CII reader raises a `Zugpferd::ConflictingValueError` instead of picking one. Quantities are compared as decimals, so `1` and `1.0000` are equal:
-
-```ruby
-begin
-  doc = Zugpferd::CII::Reader.new.read(xml)
-rescue Zugpferd::ConflictingValueError => e
-  e.business_term  # => "BT-149"
-  e.values         # => { "the net price" => "500", "the gross price" => "1" }
-  e.message        # => 'BT-149 conflicts: "500" at the net price, "1" at the gross price'
-end
-```
-
-All three inherit from `Zugpferd::Error`. The `MissingTaxTotalError` of the CII reader is a `MissingValueError` with the business term `BT-110`, so every error the readers raise for a value names its business term.
+CII leaves out the invoice total VAT amount (BT-110) of an invoice without VAT, where UBL states 0. It is read as 0 if the VAT breakdown sums to 0, else as `nil`.
 
 ## Dates
 

@@ -161,7 +161,7 @@ Use `Zugpferd::Builder` for an invoice or credit note you issue, and `Zugpferd::
 
 ```ruby
 document, warnings = Zugpferd::Builder.build(
-  target: :xrechnung_3_0_ubl, number: "RE-2024-001", issue_date: Date.today
+  target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, number: "RE-2024-001", issue_date: Date.today
 ) do |invoice|
   invoice.due_date = Date.today + 14
   invoice.payment_terms = "Payable within 14 days"
@@ -192,9 +192,9 @@ document.amount_due         # => BigDecimal("1130.5")
 xml = document.to_xml  # UBL, from the target
 ```
 
-The target names the specification and the syntax in one value: `:xrechnung_3_0_ubl`, `:xrechnung_3_0_cii`, `:xrechnung_3_0_extension_ubl`, `:xrechnung_3_0_extension_cii`, `:en16931_ubl`, `:peppol_billing_3_0_ubl`, `:zugferd_basic`, `:zugferd_en16931` or `:zugferd_extended` (see `Zugpferd::Builder::Target`). BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
+The target names the specification and the syntax in one value, as a constant of `Zugpferd::Builder::Target`: `XRECHNUNG_3_0_UBL`, `XRECHNUNG_3_0_CII`, `XRECHNUNG_3_0_EXTENSION_UBL`, `XRECHNUNG_3_0_EXTENSION_CII`, `EN16931_UBL`, `PEPPOL_BILLING_3_0_UBL`, `ZUGFERD_BASIC`, `ZUGFERD_EN16931` or `ZUGFERD_EXTENDED`. BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
 
-The document is written as it is. The blocks follow the structure of the invoice: The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
+The document is written as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
 
 ```ruby
 lines = order.items.map do |order_item|
@@ -202,7 +202,7 @@ lines = order.items.map do |order_item|
                                net_amount: order_item.net, net_price: order_item.price,
                                item_name: order_item.name, vat_category: standard)
 end
-document = Zugpferd::Builder::BillingDocument.new(target: :xrechnung_3_0_ubl, number: "RE-2024-001",
+document = Zugpferd::Builder::BillingDocument.new(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, number: "RE-2024-001",
                                                    issue_date: Date.today, seller: seller, buyer: buyer, lines: lines)
 ```
 
@@ -241,7 +241,7 @@ What the document derives, and what stays yours:
 - The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It may lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120).
 - Every amount is in the invoice currency (BT-5). The unit of the price base quantity (BT-150) is the unit of the line (BT-130).
 
-The outgoing classes do not check everything the Schematron checks, e.g. code lists or the rules of XRechnung. Validate before you send, see [Validation](/guide/validation).
+`Builder` catches what follows from your data, where you give it. It does not check everything the Schematron checks, e.g. code lists or the rules of XRechnung, so a document it builds can still be invalid. Validate before you send, see [Validation](/guide/validation).
 
 ## Data the Writers Refuse
 
@@ -266,7 +266,7 @@ begin
 rescue Zugpferd::UnwritableValueError => e
   e.message       # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
   e.business_term # => "BG-3"
-  e.syntax        # => Zugpferd::SyntaxBinding::CII
+  e.syntax        # => Zugpferd::SyntaxBinding::CII_D16B
   e.limit         # => "CII has a place for one preceding invoice, and the document has 2"
   e.ways_out      # => ["keep one and name the others in the note (BT-22)", "write UBL"]
 end
@@ -370,16 +370,15 @@ The lists come from the CEN Schematron of the version that `bin/setup-schemas` d
 
 ## Format Conversion
 
-Convert between UBL and CII by reading one format and writing the other:
+Convert someone else's invoice between UBL and CII with a converter:
 
 ```ruby
-# CII to UBL
-doc = Zugpferd::CII::Reader.new.read(cii_xml)
-ubl_xml = Zugpferd::UBL::Writer.new.write(doc)
-
-# UBL to CII
-doc = Zugpferd::UBL::Reader.new.read(ubl_xml)
-cii_xml = Zugpferd::CII::Writer.new.write(doc)
+result = Zugpferd::UBL::Converter.new.convert(cii_xml)  # or CII::Converter
+result.xml       # the invoice as UBL
+result.findings  # rules it breaks, of those Zugpferd::Rules knows
+result.unread    # what the source holds and the result does not
 ```
 
-A document that is valid in one format can hold a value the other has no place for. The writer then raises, see [Data the Writers Refuse](#data-the-writers-refuse).
+The converter changes no value and refuses none because of a rule. Look at `unread` before you use the result, and keep the original: the converted invoice is a copy.
+
+A document that is valid in one format can hold a value the other has no place for. The converter then raises, see [Data the Writers Refuse](#data-the-writers-refuse).

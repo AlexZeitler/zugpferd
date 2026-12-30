@@ -189,7 +189,7 @@ A frozen value object (`Data.define`): compared by value, with `to_h` and patter
 |--------|---------|
 | `xml` | `String` — the embedded XML, byte for byte |
 | `filename` | `String` — e.g. `"factur-x.xml"` |
-| `syntax` | `Zugpferd::SyntaxBinding::CII`, `SyntaxBinding::UBL`, or `nil` for any other root element |
+| `syntax` | `Zugpferd::SyntaxBinding::CII_D16B`, `SyntaxBinding::UBL_2_1`, or `nil` for any other root element and for XML that cannot be parsed |
 | `read` | `Model::BillingDocument`, via `CII::Reader` or `UBL::Reader`; raises `UnsupportedSyntax` when `syntax` is `nil` (e.g. ZUGFeRD 1.0) |
 
 ### Exceptions

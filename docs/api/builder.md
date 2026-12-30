@@ -67,7 +67,7 @@ For invoices and credit notes alike: a credit note type code (BT-3) such as `"38
 | `additional_documents` | BG-24 | `Array<AdditionalDocument>` | Supporting documents |
 | `notes` | BG-1 | `Array<InvoiceNote>` | Invoice notes, each with its text (BT-22, required) and subject code (BT-21); `invoice.note(content:, subject_code:)` in `build` adds one |
 | `profile_id`, `buyer_reference`, `purchase_order_reference`, `seller_order_reference`, `contract_reference`, `project_reference`, `buyer_accounting_reference` | BT-24, BT-23, BT-10, BT-13, BT-14, BT-12, BT-11, BT-19 | `String` | As in [the data model](/api/models#billingdocument-module) |
-| `target` | BT-24 and the syntax | `Symbol`, `Builder::Target` | What the document is issued for, required: e.g. `:xrechnung_3_0_ubl`, `:zugferd_basic`. BT-24 follows from it, `to_xml` and `to_pdf` use it, and the limits of its syntax apply where the document is built |
+| `target` | BT-24 and the syntax | `Builder::Target` | What the document is issued for, required: e.g. `Target::XRECHNUNG_3_0_UBL`, `Target::ZUGFERD_BASIC`. BT-24 follows from it, `to_xml` and `to_pdf` use it, and the limits of its syntax apply where the document is built |
 
 Derived, each with its rule:
 
@@ -84,10 +84,10 @@ Derived, each with its rule:
 
 A VAT amount in `vat_amounts` is for a category that a line, allowance or charge has. It differs from BT-116 × rate / 100, rounded, by less than 1.00, as the UBL Schematron checks BR-CO-17 (the CII one also takes 1.00), and is 0 for a category at 0 % or without a rate, where the Schematron would take up to 0.49. The breakdown is checked when the document is created: two exemption reasons for one category and rate (x-01) or a VAT amount that breaks BR-CO-17 raise there.
 
-## BillingDocument.build
+## Builder.build
 
 ```ruby
-document, warnings = Zugpferd::Builder.build(target: :xrechnung_3_0_ubl, number: "RE-1", issue_date: Date.today) do |invoice|
+document, warnings = Zugpferd::Builder.build(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, number: "RE-1", issue_date: Date.today) do |invoice|
   invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
     seller.postal_address(country_code: "DE")
   end
