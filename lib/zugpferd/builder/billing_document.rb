@@ -137,11 +137,6 @@ module Zugpferd
     class BillingDocument
       include CheckedCopy
 
-      # How far a VAT category tax amount (BT-117) given by the caller may
-      # lie from the taxable amount times the rate: less than this, as the
-      # UBL Schematron of BR-CO-17 checks it (the CII one also takes 1.00)
-      VAT_AMOUNT_SLACK = BigDecimal(1)
-
       # @raise [BusinessRuleError] if there is no line (BR-16), if BT-111,
       #   BT-113, BT-114 or a given BT-117 has more than two decimals, if a
       #   category and rate comes with two exemption reasons (x-01), or if a
@@ -159,18 +154,18 @@ module Zugpferd
         project_reference: nil, buyer_accounting_reference: nil)
         TypeCheck.check(:target, target, Target)
         lines = TypeCheck.check_all(:lines, lines, Line)
-        raise BusinessRuleError.new(["BR-16"], "BG-25", "an invoice has at least one line") if lines.empty?
+        RuleCheck.check(Rules::Mandatory::LINES, lines, shown: nil)
 
         super(
           number: number, issue_date: issue_date,
           seller: TypeCheck.check(:seller, seller, Seller), buyer: TypeCheck.check(:buyer, buyer, Buyer),
           lines: lines, type_code: type_code, currency_code: currency_code,
           allowance_charges: TypeCheck.check_all(:allowance_charges, allowance_charges, AllowanceCharge),
-          prepaid_amount: Amount.coerce(Rules::AmountRule::PREPAID, prepaid_amount, required: false),
-          rounding_amount: Amount.coerce(Rules::AmountRule::ROUNDING, rounding_amount, required: false),
+          prepaid_amount: Amount.coerce(Rules::Amounts::PREPAID, prepaid_amount, required: false),
+          rounding_amount: Amount.coerce(Rules::Amounts::ROUNDING, rounding_amount, required: false),
           vat_amounts: coerce_vat_amounts(vat_amounts),
           tax_currency_code: tax_currency_code,
-          tax_amount_in_tax_currency: Amount.coerce(Rules::AmountRule::VAT_TOTAL_IN_ACCOUNTING_CURRENCY, tax_amount_in_tax_currency, required: false),
+          tax_amount_in_tax_currency: Amount.coerce(Rules::Amounts::VAT_TOTAL_IN_ACCOUNTING_CURRENCY, tax_amount_in_tax_currency, required: false),
           invoicing_period: TypeCheck.check(:invoicing_period, invoicing_period, InvoicingPeriod, optional: true),
           due_date: due_date, delivery_date: delivery_date,
           deliver_to_address: TypeCheck.check(:deliver_to_address, deliver_to_address, DeliverToAddress,
@@ -344,18 +339,14 @@ module Zugpferd
         end
 
         vat_amounts.to_h do |vat_category, amount|
-          [TypeCheck.check(:vat_amounts, vat_category, VatCategory), Amount.coerce(Rules::AmountRule::CATEGORY_VAT, amount)]
+          [TypeCheck.check(:vat_amounts, vat_category, VatCategory), Amount.coerce(Rules::Amounts::CATEGORY_VAT, amount)]
         end.freeze
       end
 
       def add_to_group(groups, vat_category, amount)
         key = [vat_category.code, vat_category.rate]
         group = groups[key] ||= {vat_category: vat_category, taxable_amount: BigDecimal(0)}
-        unless group[:vat_category] == vat_category
-          raise BusinessRuleError.new(["#{vat_category.rule_prefix}-01"], "BT-120/BT-121",
-            "VAT category #{vat_category.code} has one exemption reason per rate, " \
-            "as the VAT breakdown has one entry for it")
-        end
+        RuleCheck.check(vat_category.rules.breakdown_rule, [group[:vat_category], vat_category], shown: nil)
 
         group[:taxable_amount] += amount
       end
@@ -372,7 +363,7 @@ module Zugpferd
       # there (BR-48), XRechnung requires one (BR-DE-14)
       def subtotal(vat_category, taxable_amount)
         rate = vat_category.rate || BigDecimal(0)
-        derived = (taxable_amount * rate / 100).round(Rules::AmountRule::DECIMALS, BigDecimal::ROUND_HALF_UP)
+        derived = (taxable_amount * rate / 100).round(Rules::Amounts::DECIMALS, BigDecimal::ROUND_HALF_UP)
         Model::TaxSubtotal.new(
           taxable_amount: taxable_amount,
           tax_amount: vat_amount(vat_category, derived),
@@ -387,18 +378,10 @@ module Zugpferd
         given = vat_amounts[vat_category]
         return derived if given.nil?
 
-        if vat_category.rate.nil? || vat_category.rate.zero?
-          return given if given.zero?
-
-          requirement = "the VAT amount of category #{describe(vat_category)} is 0"
-        else
-          return given if (given - derived).abs < VAT_AMOUNT_SLACK
-
-          requirement = "the VAT amount of category #{describe(vat_category)} lies less than " \
-                        "#{VAT_AMOUNT_SLACK.to_s("F")} from the taxable amount times the rate, " \
-                        "#{derived.to_s("F")}"
-        end
-        raise BusinessRuleError.new(["BR-CO-17"], "BT-117", requirement, given.to_s("F"))
+        amount = Rules::CategoryAmount.new(given: given, derived: derived, label: describe(vat_category),
+          zero_rated: vat_category.rate.nil? || vat_category.rate.zero?)
+        RuleCheck.check(Rules::CategoryAmount::RULE, amount, target.syntax, shown: given)
+        given
       end
 
       def describe(vat_category)

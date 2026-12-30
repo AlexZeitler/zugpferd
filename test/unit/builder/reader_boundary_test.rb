@@ -40,8 +40,8 @@ class BuilderReaderBoundaryTest < Minitest::Test
 
   def test_outgoing_refuses_each_of_these_values
     {
-      "BR-DEC-23" => -> { Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, "10.005") },
-      "BR-27" => -> { Builder::UnitPrice.coerce("BT-146", "-5") },
+      "BR-DEC-23" => -> { Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, "10.005") },
+      "BR-27" => -> { Builder::UnitPrice.coerce("-5") },
       "BR-S-05" => -> { Builder::VatCategory.new(code: "S", rate: 0) },
       "BR-30" => -> { Builder::InvoiceLinePeriod.new(start_date: Date.new(2024, 6, 30), end_date: Date.new(2024, 6, 1)) },
       "BR-E-10" => -> { Builder::VatCategory.new(code: "E", rate: 0) }

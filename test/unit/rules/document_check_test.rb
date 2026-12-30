@@ -51,8 +51,9 @@ class DocumentCheckTest < Minitest::Test
 
   private
 
+  # The strict writers know the amounts and the code lists only
   def check(model, syntax)
-    Zugpferd::Rules.check(Zugpferd::Conversion::DocumentAdapter.document(model), syntax)
+    Zugpferd::Rules.check(Zugpferd::Conversion::DocumentAdapter.document(model), syntax).select { |finding| finding.rule.ids.first&.match?(/\ABR-(CL|DEC)-/) }
   end
 
   def assert_same_findings(model, label)

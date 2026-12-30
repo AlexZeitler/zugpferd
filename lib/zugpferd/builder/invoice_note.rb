@@ -1,4 +1,6 @@
+require_relative "../rules/mandatory"
 require_relative "checked_copy"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -24,10 +26,7 @@ module Zugpferd
       #
       # @raise [BusinessRuleError] if the note has no text
       def initialize(content:, subject_code: nil)
-        if content.nil? || content.to_s.strip.empty?
-          raise BusinessRuleError.new([], "BT-22", "an invoice note (BG-1) has its text")
-        end
-
+        RuleCheck.check(Rules::Mandatory::NOTE, content)
         super
       end
 

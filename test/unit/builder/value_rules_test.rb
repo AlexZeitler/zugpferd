@@ -17,17 +17,17 @@ class BuilderValueRulesTest < Minitest::Test
   end
 
   def test_amount_takes_up_to_two_decimals
-    assert_equal BigDecimal("10.01"), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, "10.01")
-    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, 10)
+    assert_equal BigDecimal("10.01"), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, "10.01")
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, 10)
   end
 
   def test_amount_takes_trailing_zeros
-    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, "10.000")
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, "10.000")
   end
 
   def test_amount_refuses_a_third_decimal_with_its_rule
     error = assert_raises(Zugpferd::BusinessRuleError) do
-      Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, BigDecimal("3.335") * 3)
+      Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, BigDecimal("3.335") * 3)
     end
 
     assert_equal ["BR-DEC-23"], error.rules
@@ -36,27 +36,27 @@ class BuilderValueRulesTest < Minitest::Test
   end
 
   def test_amount_names_the_rule_of_each_business_term
-    Zugpferd::Rules::AmountRule::ALL.each do |rule|
+    Zugpferd::Rules::Amounts::ALL.each do |rule|
       error = assert_raises(Zugpferd::BusinessRuleError) { Builder::Amount.coerce(rule, "0.001") }
 
-      assert_equal [[rule.id], rule.business_term], [error.rules, error.business_term]
+      assert_equal [rule.ids, rule.business_term], [error.rules, error.business_term]
     end
   end
 
   def test_amount_takes_nil_only_if_not_required
-    assert_nil Builder::Amount.coerce(Zugpferd::Rules::AmountRule::PREPAID, nil, required: false)
-    assert_raises(ArgumentError) { Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, nil) }
+    assert_nil Builder::Amount.coerce(Zugpferd::Rules::Amounts::PREPAID, nil, required: false)
+    assert_raises(ArgumentError) { Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, nil) }
   end
 
   # UnitPrice
 
   def test_unit_price_takes_any_number_of_decimals
-    assert_equal BigDecimal("0.00125"), Builder::UnitPrice.coerce("BT-146", "0.00125")
-    assert_equal BigDecimal(0), Builder::UnitPrice.coerce("BT-146", 0)
+    assert_equal BigDecimal("0.00125"), Builder::UnitPrice.coerce("0.00125")
+    assert_equal BigDecimal(0), Builder::UnitPrice.coerce(0)
   end
 
   def test_unit_price_refuses_a_negative_price
-    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::UnitPrice.coerce("BT-146", "-5") }
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::UnitPrice.coerce("-5") }
 
     assert_equal ["BR-27"], error.rules
     assert_equal "BT-146", error.business_term
@@ -86,7 +86,7 @@ class BuilderValueRulesTest < Minitest::Test
       {code: "Z", rate: 7} => "BR-Z",
       {code: "E", rate: 19, exemption_reason: "x"} => "BR-E",
       {code: "O", rate: 0, exemption_reason: "x"} => "BR-O",
-      {code: "L", rate: 0} => "BR-AF",
+      {code: "L", rate: -1} => "BR-AF",
       {code: "M", rate: -1} => "BR-AG"
     }.each do |attributes, prefix|
       error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.new(**attributes) }

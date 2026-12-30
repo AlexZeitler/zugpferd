@@ -36,10 +36,10 @@ module Zugpferd
       include CheckedCopy
 
       # The rules of the amounts of an allowance (BG-20)
-      ALLOWANCE_RULES = {amount: Rules::AmountRule::ALLOWANCE, base_amount: Rules::AmountRule::ALLOWANCE_BASE}.freeze
+      ALLOWANCE_RULES = {amount: Rules::Amounts::ALLOWANCE, base_amount: Rules::Amounts::ALLOWANCE_BASE}.freeze
 
       # The rules of the amounts of a charge (BG-21)
-      CHARGE_RULES = {amount: Rules::AmountRule::CHARGE, base_amount: Rules::AmountRule::CHARGE_BASE}.freeze
+      CHARGE_RULES = {amount: Rules::Amounts::CHARGE, base_amount: Rules::Amounts::CHARGE_BASE}.freeze
 
       # @raise [BusinessRuleError] if an amount has more than two decimals
       # @raise [ArgumentError] if +vat_category+ is no {VatCategory}

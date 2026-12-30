@@ -1,5 +1,6 @@
 require_relative "../model/decimal"
-require_relative "../rules/amount_rule"
+require_relative "../rules/amounts"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -23,11 +24,7 @@ module Zugpferd
       # @raise [BusinessRuleError] if the amount has more than two decimals
       # @raise [ArgumentError] if +value+ is no decimal
       def self.coerce(rule, value, required: true)
-        decimal = Model::Decimal.coerce(rule.business_term, value, required: required)
-        finding = rule.finding(decimal)
-        raise finding.to_error if finding
-
-        decimal
+        RuleCheck.check(rule, Model::Decimal.coerce(rule.business_term, value, required: required))
       end
     end
   end

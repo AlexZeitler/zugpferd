@@ -1,6 +1,6 @@
 require_relative "checked_copy"
 require_relative "identifier"
-require_relative "mandatory"
+require_relative "rule_check"
 require_relative "buyer_address"
 require_relative "buyer_contact"
 require_relative "type_check"
@@ -43,8 +43,8 @@ module Zugpferd
       # @raise [ArgumentError] if a value is not of its class
       def initialize(name:, postal_address:, identifier: nil, legal_registration_id: nil, vat_identifier: nil,
         trading_name: nil, electronic_address: nil, contact: nil)
-        Mandatory.check(name, "BR-07", "BT-44", "the buyer has a name")
-        Mandatory.check(postal_address, "BR-10", "BG-8", "the buyer has a postal address")
+        RuleCheck.check(Rules::Mandatory::BUYER_NAME, name)
+        RuleCheck.check(Rules::Mandatory::BUYER_ADDRESS, postal_address)
         super(
           name: name, postal_address: TypeCheck.check(:postal_address, postal_address, BuyerAddress),
           identifier: TypeCheck.check(:identifier, identifier, Identifier, optional: true),

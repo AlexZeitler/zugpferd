@@ -65,11 +65,6 @@ module Zugpferd
     class Line
       include CheckedCopy
 
-      # How far the net amount may lie from quantity x price + charges -
-      # allowances, the slack of PEPPOL-EN16931-R120 for every currency but
-      # HUF
-      NET_AMOUNT_SLACK = BigDecimal("0.02")
-
       # @raise [BusinessRuleError] if the net amount has more than two
       #   decimals or lies more than {NET_AMOUNT_SLACK} from quantity x
       #   price + charges - allowances (PEPPOL-EN16931-R120), or if the net
@@ -83,7 +78,7 @@ module Zugpferd
         period: nil, allowance_charges: [])
         super(
           id: id, quantity: Model::Decimal.coerce(:quantity, quantity, required: true), unit_code: unit_code,
-          net_amount: Amount.coerce(Rules::AmountRule::LINE_NET, net_amount), net_price: UnitPrice.coerce("BT-146", net_price),
+          net_amount: Amount.coerce(Rules::Amounts::LINE_NET, net_amount), net_price: UnitPrice.coerce(net_price),
           item_name: item_name, vat_category: TypeCheck.check(:vat_category, vat_category, VatCategory),
           price_base_quantity: Model::Decimal.coerce(:price_base_quantity, price_base_quantity),
           item_description: item_description, sellers_item_identifier: sellers_item_identifier, note: note,
@@ -121,12 +116,8 @@ module Zugpferd
         charges = allowance_charges.select(&:charge).sum(BigDecimal(0), &:amount)
         allowances = allowance_charges.reject(&:charge).sum(BigDecimal(0), &:amount)
         expected = (quantity * net_price / base_quantity) + charges - allowances
-        return if (net_amount - expected).abs <= NET_AMOUNT_SLACK
-
-        raise BusinessRuleError.new(["PEPPOL-EN16931-R120"], "BT-131",
-          "the line net amount is quantity x net price / base quantity + charges - " \
-          "allowances = #{expected.round(4).to_s("F")}, give or take " \
-          "#{NET_AMOUNT_SLACK.to_s("F")}", net_amount.to_s("F"))
+        RuleCheck.check(Rules::Values::LINE_NET_AMOUNT,
+          Rules::Values::LineAmounts.new(net_amount: net_amount, expected: expected), shown: net_amount)
       end
     end
   end

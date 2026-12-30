@@ -40,7 +40,7 @@ module Zugpferd
     def format_code(code, list, business_term)
       return code unless @strict && code
 
-      return code if list.include?(code, self.class::SYNTAX)
+      return code if list.at(business_term).kept_by?(code, self.class::SYNTAX)
 
       @strict_findings << InvalidValueError.new(business_term, code.to_s, "code of #{list.id}")
       code

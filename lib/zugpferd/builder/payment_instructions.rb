@@ -1,4 +1,6 @@
+require_relative "../rules/values"
 require_relative "checked_copy"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -52,8 +54,8 @@ module Zugpferd
         card_network_id: nil, mandate_reference: nil, creditor_reference_id: nil,
         debited_account_id: nil)
         super
-        check_account
-        check_card
+        RuleCheck.check(Rules::Values::PAYMENT_ACCOUNT, self, shown: nil)
+        RuleCheck.check(Rules::Values::PAYMENT_CARD, self, shown: nil)
       end
 
       # @return [Model::PaymentInstructions]
@@ -88,26 +90,6 @@ module Zugpferd
 
         [Model::CreditTransfer.new(account_id: account_id, account_name: account_name,
           payment_service_provider_id: payment_service_provider_id)]
-      end
-
-      def check_account
-        return if account_id
-
-        business_terms = []
-        business_terms << "BT-85" if account_name
-        business_terms << "BT-86" if payment_service_provider_id
-        return if business_terms.empty?
-
-        raise BusinessRuleError.new(["BR-50"], business_terms.join("/"),
-          "a credit transfer (BG-17) has the payment account identifier (BT-84)")
-      end
-
-      # BT-87 is mandatory in BG-18 by its cardinality, which has no rule number
-      def check_card
-        return if card_account_id || card_holder_name.nil?
-
-        raise BusinessRuleError.new([], "BT-88",
-          "the payment card information (BG-18) has the primary account number (BT-87)")
       end
     end
   end

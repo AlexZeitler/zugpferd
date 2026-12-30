@@ -1,5 +1,5 @@
 require_relative "checked_copy"
-require_relative "mandatory"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -34,7 +34,7 @@ module Zugpferd
       # @raise [BusinessRuleError] if the country code is missing (BR-09)
       def initialize(country_code:, street_name: nil, additional_street_name: nil, address_line_3: nil,
         city_name: nil, postal_zone: nil, country_subdivision: nil)
-        Mandatory.check(country_code, "BR-09", "BT-40", "the seller postal address contains the country code")
+        RuleCheck.check(Rules::Mandatory::SELLER_COUNTRY, country_code)
         super
       end
 

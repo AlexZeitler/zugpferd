@@ -1,58 +1,45 @@
-require_relative "../syntax_binding"
-require_relative "finding"
+require_relative "rule"
 
 module Zugpferd
   module Rules
-    CodeList = Data.define(:id, :ubl, :cii)
+    CodeList = Data.define(:id, :lists)
 
-    # A code list rule of EN 16931 (BR-CL-01 to BR-CL-26), as a closed set.
-    # The CEN Schematron states the codes per syntax, and some differ, so
-    # they are asked for with the {SyntaxBinding}. The constants with their
-    # codes are generated from it by bin/generate-code-lists.
+    # A code list of EN 16931 (BR-CL-01 to BR-CL-26), as a closed set. The
+    # CEN Schematron states the codes per syntax, and some differ. The
+    # constants with their codes are generated from it by
+    # bin/generate-code-lists.
     #
     # @!attribute [r] id
     #   @return [String] the rule, e.g. "BR-CL-01"
-    # @!attribute [r] ubl
-    #   @return [Array<String>] the codes the UBL Schematron allows
-    # @!attribute [r] cii
-    #   @return [Array<String>] the codes the CII Schematron allows
+    # @!attribute [r] lists
+    #   @return [Array<Codes>] the codes, once if the syntaxes have the same
     class CodeList
+      # The codes the Schematrons of +syntaxes+ allow
+      Codes = Data.define(:syntaxes, :codes)
+
       # Nobody builds a code list of their own
       private_class_method :new, :[]
 
-      # The same codes in both syntaxes
-      def self.both(codes)
-        {ubl: codes, cii: codes}
-      end
-      private_class_method :both
-
-      # @param syntax [SyntaxBinding]
-      # @return [Array<String>] the codes the CEN Schematron of +syntax+ allows
-      def codes(syntax)
-        syntax.ubl? ? ubl : cii
+      # @return [Array<Rule>] the rule of every list, at no particular place
+      def self.rules
+        ALL.map { |list| list.at(nil) }
       end
 
-      # As the Schematron reads a code: whitespace around it does not count
-      # but in a MIME code, case does not count in a VAT exemption reason code
+      # The rule that a code is of this list, where a business term takes one
       #
-      # @param code [String]
-      # @param syntax [SyntaxBinding]
-      # @return [Boolean] whether the list has the code
-      def include?(code, syntax)
-        normalized = code.to_s
-        normalized = normalized.strip unless self == MIME
-        normalized = normalized.upcase if self == VAT_EXEMPTION_REASON
-        codes(syntax).include?(normalized)
+      # @param business_term [String] e.g. "BT-130"
+      # @return [Rule]
+      def at(business_term)
+        Rule.new(ids: [id], business_term: business_term, requirement: "a code of its code list", code_list: self,
+          conditions: lists.map { |list|
+            Condition.new(syntaxes: list.syntaxes) { |code| code.nil? || list.codes.include?(normalize(code)) }
+          })
       end
 
-      # @param code [String, nil]
       # @param syntax [SyntaxBinding]
-      # @param business_term [String] where the code is given, e.g. "BT-130"
-      # @return [Finding, nil] nil if the list has the code, or without a code
-      def finding(code, syntax, business_term)
-        return if code.nil? || include?(code, syntax)
-
-        Finding.new(rule: self, business_term: business_term, requirement: "a code of its code list", value: code.to_s)
+      # @return [Array<String>] the codes the Schematron of +syntax+ allows
+      def codes(syntax)
+        lists.find { |list| list.syntaxes.include?(syntax) }.codes
       end
 
       # @raise [NoMethodError] always, see {ALL}
@@ -67,6 +54,17 @@ module Zugpferd
         "#<#{self.class.name} #{id}>"
       end
       alias_method :to_s, :inspect
+
+      private
+
+      # As the Schematron reads a code: whitespace around it does not count
+      # but in a MIME code, case does not count in a VAT exemption reason code
+      def normalize(code)
+        normalized = code.to_s
+        normalized = normalized.strip unless self == MIME
+        normalized = normalized.upcase if self == VAT_EXEMPTION_REASON
+        normalized
+      end
     end
   end
 end

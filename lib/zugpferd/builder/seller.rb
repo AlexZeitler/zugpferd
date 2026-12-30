@@ -1,6 +1,6 @@
 require_relative "checked_copy"
 require_relative "identifier"
-require_relative "mandatory"
+require_relative "rule_check"
 require_relative "seller_address"
 require_relative "seller_contact"
 require_relative "type_check"
@@ -52,8 +52,8 @@ module Zugpferd
       def initialize(name:, postal_address:, identifiers: [], legal_registration_id: nil, vat_identifier: nil,
         trading_name: nil, tax_registration_identifier: nil, legal_form: nil,
         electronic_address: nil, contact: nil)
-        Mandatory.check(name, "BR-06", "BT-27", "the seller has a name")
-        Mandatory.check(postal_address, "BR-08", "BG-5", "the seller has a postal address")
+        RuleCheck.check(Rules::Mandatory::SELLER_NAME, name)
+        RuleCheck.check(Rules::Mandatory::SELLER_ADDRESS, postal_address)
         super(
           name: name, postal_address: TypeCheck.check(:postal_address, postal_address, SellerAddress),
           identifiers: TypeCheck.check_all(:identifiers, identifiers, Identifier),
@@ -86,11 +86,7 @@ module Zugpferd
       end
 
       def check_identification
-        return if identifiers.any? || legal_registration_id || vat_identifier
-
-        raise BusinessRuleError.new(["BR-CO-26"], "BT-29/BT-30/BT-31",
-          "the seller has a seller identifier, a legal registration identifier " \
-          "or a VAT identifier")
+        RuleCheck.check(Rules::Values::SELLER_IDENTIFICATION, self, shown: nil)
       end
     end
   end

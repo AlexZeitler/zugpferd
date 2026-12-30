@@ -1,6 +1,9 @@
 require_relative "finding"
-require_relative "amount_rule"
+require_relative "amounts"
 require_relative "code_list"
+require_relative "mandatory"
+require_relative "values"
+require_relative "vat_category"
 require_relative "../document"
 require_relative "../cii/mapping"
 
@@ -12,6 +15,11 @@ module Zugpferd
     # at, e.g. for the payment means code (BT-81) once per credit transfer,
     # as the Schematron reports it.
     class DocumentCheck
+      # The rules it asks
+      RULES = [
+        *Mandatory::ALL, *Amounts::ALL, *Values::OF_A_DOCUMENT, *VatCategory.rules, *CodeList.rules
+      ].freeze
+
       # @return [Array<Finding>]
       attr_reader :findings
 
@@ -24,6 +32,7 @@ module Zugpferd
       # @param doc [Document]
       # @return [void]
       def document(doc)
+        header(doc)
         code(doc.type_code, CodeList::INVOICE_TYPE, "BT-3")
         doc.notes.each { |note| code(note.subject_code, CodeList::NOTE_SUBJECT, "BT-21") }
         code(doc.currency_code, CodeList::INVOICE_CURRENCY, "BT-5")
@@ -45,20 +54,39 @@ module Zugpferd
 
       private
 
+      def header(doc)
+        check(Mandatory::SPECIFICATION, doc.customization_id)
+        check(Mandatory::NUMBER, doc.number)
+        check(Mandatory::ISSUE_DATE, doc.issue_date)
+        check(Mandatory::TYPE_CODE, doc.type_code)
+        check(Mandatory::CURRENCY, doc.currency_code)
+        party(doc.seller, Mandatory::SELLER_NAME, Mandatory::SELLER_ADDRESS, Mandatory::SELLER_COUNTRY)
+        party(doc.buyer, Mandatory::BUYER_NAME, Mandatory::BUYER_ADDRESS, Mandatory::BUYER_COUNTRY)
+        check(Mandatory::LINES, doc.line_items, shown: nil)
+      end
+
+      # UBL asks for the country code of an address, CII also without one
+      def party(party, name, address, country)
+        check(name, party&.name)
+        check(address, party&.postal_address, shown: nil)
+        check(country, party&.postal_address&.country_code) if party&.postal_address || !ubl?
+      end
+
       def ubl?
         @syntax.ubl?
       end
 
+      def check(rule, value, shown: value)
+        finding = rule.finding(value, @syntax, shown: shown)
+        @findings << finding if finding
+      end
+
       def amount(value, rule)
-        add rule.finding(value)
+        check(rule, value)
       end
 
       def code(value, list, business_term)
-        add list.finding(value, @syntax, business_term)
-      end
-
-      def add(finding)
-        @findings << finding if finding
+        check(list.at(business_term), value)
       end
 
       def identifier_scheme(identifier, list, business_term)
@@ -85,6 +113,7 @@ module Zugpferd
       end
 
       def seller(seller)
+        check(Values::SELLER_IDENTIFICATION, seller, shown: nil)
         identifier_scheme(seller.electronic_address, CodeList::ELECTRONIC_ADDRESS_SCHEME, "BT-34-1")
         seller.identifiers.each { |identifier| identifier_scheme(identifier, CodeList::PARTY_IDENTIFIER_SCHEME, "BT-29-1") }
         address(seller.postal_address, "BT-40")
@@ -104,6 +133,9 @@ module Zugpferd
       end
 
       def delivery(delivery)
+        check(Mandatory::DELIVER_TO_COUNTRY, delivery.deliver_to_address.country_code) if delivery.deliver_to_address
+        period = delivery.invoicing_period
+        check(Values::INVOICING_PERIOD_ORDER, period, shown: period.end_date) if period
         identifier_scheme(delivery.location_identifier, CodeList::LOCATION_IDENTIFIER_SCHEME, "BT-71-1")
         address(delivery.deliver_to_address, "BT-80")
       end
@@ -119,52 +151,85 @@ module Zugpferd
         charge = entry.charge_indicator
         return if charge.nil?
 
+        check(charge ? Mandatory::CHARGE : Mandatory::ALLOWANCE, entry.amount)
+        rate(entry.tax_category_code, entry.tax_percent, charge ? VatCategory::CHARGE : VatCategory::ALLOWANCE)
         currency(entry.currency_code, charge ? "BT-99" : "BT-92")
         code(entry.reason_code, charge ? CodeList::CHARGE_REASON : CodeList::ALLOWANCE_REASON, charge ? "BT-105" : "BT-98")
-        amount(entry.amount, charge ? AmountRule::CHARGE : AmountRule::ALLOWANCE)
-        amount(entry.base_amount, charge ? AmountRule::CHARGE_BASE : AmountRule::ALLOWANCE_BASE)
+        amount(entry.amount, charge ? Amounts::CHARGE : Amounts::ALLOWANCE)
+        amount(entry.base_amount, charge ? Amounts::CHARGE_BASE : Amounts::ALLOWANCE_BASE)
         code(entry.tax_category_code, CodeList::VAT_CATEGORY, charge ? "BT-102" : "BT-95")
       end
 
       def tax_breakdown(doc)
         breakdown = doc.tax_breakdown
-        amount(breakdown.tax_amount, AmountRule::VAT_TOTAL)
+        amount(breakdown.tax_amount, Amounts::VAT_TOTAL)
         code(breakdown.currency_code, CodeList::AMOUNT_CURRENCY, "BT-110")
         breakdown.subtotals.each do |subtotal|
-          amount(subtotal.taxable_amount, AmountRule::TAXABLE)
+          check(Mandatory::TAXABLE, subtotal.taxable_amount)
+          check(Mandatory::CATEGORY_VAT, subtotal.tax_amount)
+          check(Mandatory::CATEGORY_CODE, subtotal.category_code)
+          category = VatCategory.for(subtotal.category_code)
+          check(category.exemption_rule, subtotal, shown: nil) if category
+          amount(subtotal.taxable_amount, Amounts::TAXABLE)
           currency(subtotal.currency_code, "BT-116")
-          amount(subtotal.tax_amount, AmountRule::CATEGORY_VAT)
+          amount(subtotal.tax_amount, Amounts::CATEGORY_VAT)
           # In CII the breakdown and the line share ram:ApplicableTradeTax,
           # and with it BR-CL-18
           code(subtotal.category_code, ubl? ? CodeList::VAT_CATEGORY : CodeList::LINE_VAT_CATEGORY, "BT-118")
           code(subtotal.exemption_reason_code, CodeList::VAT_EXEMPTION_REASON, "BT-121")
           tax_point_date_code(doc) unless ubl?
         end
-        amount(breakdown.tax_amount_in_tax_currency, AmountRule::VAT_TOTAL_IN_ACCOUNTING_CURRENCY) if doc.tax_currency_code
+        amount(breakdown.tax_amount_in_tax_currency, Amounts::VAT_TOTAL_IN_ACCOUNTING_CURRENCY) if doc.tax_currency_code
       end
 
       def monetary_totals(totals)
-        amount(totals.line_extension_amount, AmountRule::LINE_NET_TOTAL)
-        amount(totals.allowance_total_amount, AmountRule::ALLOWANCE_TOTAL)
-        amount(totals.charge_total_amount, AmountRule::CHARGE_TOTAL)
-        amount(totals.tax_exclusive_amount, AmountRule::TOTAL_WITHOUT_VAT)
-        amount(totals.tax_inclusive_amount, AmountRule::TOTAL_WITH_VAT)
-        amount(totals.prepaid_amount, AmountRule::PREPAID)
-        amount(totals.payable_rounding_amount, AmountRule::ROUNDING)
-        amount(totals.payable_amount, AmountRule::DUE)
+        check(Mandatory::LINE_NET_TOTAL, totals.line_extension_amount)
+        check(Mandatory::TOTAL_WITHOUT_VAT, totals.tax_exclusive_amount)
+        check(Mandatory::TOTAL_WITH_VAT, totals.tax_inclusive_amount)
+        check(Mandatory::AMOUNT_DUE, totals.payable_amount)
+        amount(totals.line_extension_amount, Amounts::LINE_NET_TOTAL)
+        amount(totals.allowance_total_amount, Amounts::ALLOWANCE_TOTAL)
+        amount(totals.charge_total_amount, Amounts::CHARGE_TOTAL)
+        amount(totals.tax_exclusive_amount, Amounts::TOTAL_WITHOUT_VAT)
+        amount(totals.tax_inclusive_amount, Amounts::TOTAL_WITH_VAT)
+        amount(totals.prepaid_amount, Amounts::PREPAID)
+        amount(totals.payable_rounding_amount, Amounts::ROUNDING)
+        amount(totals.payable_amount, Amounts::DUE)
+      end
+
+      # The rate of a VAT category, where the category has rules of its own
+      def rate(code, percent, place)
+        category = VatCategory.for(code)
+        check(category.rate_rule(place), percent) if category
+      end
+
+      def mandatory_in_line(line)
+        check(Mandatory::LINE_ID, line.id)
+        check(Mandatory::QUANTITY, line.invoiced_quantity)
+        # The unit is an attribute of the quantity
+        check(Mandatory::UNIT, (line.unit_code if line.invoiced_quantity), shown: nil)
+        check(Mandatory::LINE_NET, line.line_extension_amount)
+        check(Mandatory::ITEM_NAME, line.item&.name)
+        check(Mandatory::NET_PRICE, line.price&.amount)
+        check(Mandatory::LINE_VAT_CATEGORY, line.item&.tax_category)
       end
 
       def line_item(line)
+        mandatory_in_line(line)
+        check(Values::NET_PRICE, line.price&.amount)
+        period = Document::Period.new(start_date: line.period_start_date, end_date: line.period_end_date)
+        check(Values::LINE_PERIOD_ORDER, period, shown: period.end_date)
+        rate(line.item&.tax_category, line.item&.tax_percent, VatCategory::LINE)
         code(line.unit_code, CodeList::UNIT, "BT-130")
-        amount(line.line_extension_amount, AmountRule::LINE_NET)
+        amount(line.line_extension_amount, Amounts::LINE_NET)
         code(line.object_identifier_scheme, CodeList::OBJECT_IDENTIFIER_SCHEME, "BT-128-1") if line.object_identifier
         line.allowance_charges.each do |entry|
           charge = entry.charge_indicator
           next if charge.nil?
 
           code(entry.reason_code, charge ? CodeList::CHARGE_REASON : CodeList::ALLOWANCE_REASON, charge ? "BT-145" : "BT-140")
-          amount(entry.amount, charge ? AmountRule::LINE_CHARGE : AmountRule::LINE_ALLOWANCE)
-          amount(entry.base_amount, charge ? AmountRule::LINE_CHARGE_BASE : AmountRule::LINE_ALLOWANCE_BASE)
+          amount(entry.amount, charge ? Amounts::LINE_CHARGE : Amounts::LINE_ALLOWANCE)
+          amount(entry.base_amount, charge ? Amounts::LINE_CHARGE_BASE : Amounts::LINE_ALLOWANCE_BASE)
         end
         item(line.item) if line.item
         code(line.price&.base_quantity_unit_code, CodeList::UNIT, "BT-150") if line.price&.base_quantity

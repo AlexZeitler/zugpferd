@@ -1,6 +1,10 @@
-require_relative "rules/amount_rule"
+require_relative "rules/amounts"
+require_relative "rules/category_amount"
 require_relative "rules/code_list"
 require_relative "rules/document_check"
+require_relative "rules/mandatory"
+require_relative "rules/values"
+require_relative "rules/vat_category"
 
 module Zugpferd
   # Rules of EN 16931 as pure functions: a value goes in, a {Finding} or nil
@@ -10,9 +14,9 @@ module Zugpferd
   # - the converters ask about the document they write, and report
   # - an application may ask about an invoice it received, see {.check}
   #
-  # They are the amounts (BR-DEC) and the code lists (BR-CL), as the CEN
-  # Schematron tests them. They do not replace it: a document without a
-  # finding may still be invalid, only the validator can tell.
+  # {Mandatory}, {Amounts}, {Values}, {VatCategory} and {CodeList} hold them, as
+  # the CEN Schematrons test them. They do not replace those: a document
+  # without a finding may still be invalid, only the validator can tell.
   module Rules
     # @example An invoice someone else wrote
     #   reading = Zugpferd::Reader.read(xml)

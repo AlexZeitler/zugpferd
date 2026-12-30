@@ -1,4 +1,6 @@
+require_relative "../rules/values"
 require_relative "checked_copy"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -29,20 +31,8 @@ module Zugpferd
       #   if the end date is before the start date (BR-29)
       def initialize(start_date: nil, end_date: nil)
         super
-        check_rules
-      end
-
-      private
-
-      def check_rules
-        if start_date.nil? && end_date.nil?
-          raise BusinessRuleError.new(["BR-CO-19"], "BG-14",
-            "the invoicing period has a start date, an end date or both")
-        end
-        return if start_date.nil? || end_date.nil? || end_date >= start_date
-
-        raise BusinessRuleError.new(["BR-29"], "BT-74",
-          "the end date is on or after the start date #{start_date}", end_date.to_s)
+        RuleCheck.check(Rules::Values::INVOICING_PERIOD, self)
+        RuleCheck.check(Rules::Values::INVOICING_PERIOD_ORDER, self, shown: end_date)
       end
     end
   end

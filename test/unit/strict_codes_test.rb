@@ -150,8 +150,8 @@ class StrictCodesTest < Minitest::Test
 
   # The CEN Schematrons of UBL and CII differ in the country list of 1.3.15
   def test_checks_with_the_code_lists_of_its_syntax
-    ubl = Zugpferd::Rules::CodeList::COUNTRY.ubl
-    cii = Zugpferd::Rules::CodeList::COUNTRY.cii
+    ubl = Zugpferd::Rules::CodeList::COUNTRY.codes(Zugpferd::SyntaxBinding::UBL_2_1)
+    cii = Zugpferd::Rules::CodeList::COUNTRY.codes(Zugpferd::SyntaxBinding::CII_D16B)
     skip "the country lists of UBL and CII are the same" if ubl == cii
 
     code = (ubl - cii).first

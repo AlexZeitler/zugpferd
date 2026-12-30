@@ -1,5 +1,7 @@
 require_relative "../model/decimal"
+require_relative "../rules/vat_category"
 require_relative "checked_copy"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -40,28 +42,6 @@ module Zugpferd
     #   @return [String, nil] BT-121 VAT exemption reason code
     class VatCategory
       include CheckedCopy
-
-      # What each category requires of its rate and its exemption reason, and
-      # the prefix of its rules
-      RULES = {
-        "S" => {rate: :positive, exemption_reason: :forbidden, rule_prefix: "BR-S"},
-        "Z" => {rate: :zero, exemption_reason: :forbidden, rule_prefix: "BR-Z"},
-        "E" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-E"},
-        "AE" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-AE"},
-        "K" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-IC"},
-        "G" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-G"},
-        "O" => {rate: :none, exemption_reason: :required, rule_prefix: "BR-O"},
-        # BR-AF-05 to BR-AF-07 allow a rate of 0, and so does the UBL
-        # Schematron (>= 0); the CII Schematron checks > 0. Above 0 passes both
-        "L" => {rate: :positive, exemption_reason: :forbidden, rule_prefix: "BR-AF"},
-        "M" => {rate: :zero_or_positive, exemption_reason: :forbidden, rule_prefix: "BR-AG"}
-      }.freeze
-
-      # What a rate requirement means in a message
-      RATE_REQUIREMENTS = {
-        positive: "a rate above 0", zero: "a rate of 0",
-        zero_or_positive: "a rate of 0 or more", none: "no rate"
-      }.freeze
 
       # S, standard rated
       # @param rate [BigDecimal, Integer, String] above 0
@@ -121,7 +101,7 @@ module Zugpferd
         new(code: "M", rate: rate)
       end
 
-      # @param code [String] a key of {RULES}
+      # @param code [String] a code of {Rules::VatCategory::ALL}
       # @param rate [BigDecimal, Integer, Float, String, nil] the rate in percent
       # @param exemption_reason [String, nil] BT-120
       # @param exemption_reason_code [String, nil] BT-121
@@ -133,9 +113,9 @@ module Zugpferd
         check_rules
       end
 
-      # @return [String] the prefix of the rules of the category, e.g. "BR-IC" for K
-      def rule_prefix
-        RULES.fetch(code)[:rule_prefix]
+      # @return [Rules::VatCategory] the rules of the code
+      def rules
+        Rules::VatCategory.for(code)
       end
 
       private
@@ -146,40 +126,13 @@ module Zugpferd
             "VAT category B (split payment) is for domestic Italian invoices only, " \
             "which Zugpferd::Builder does not support", code)
         end
-        rules = RULES[code]
         unless rules
           raise BusinessRuleError.new(%w[BR-CL-17 BR-CL-18], "BT-151/BT-95/BT-102/BT-118",
-            "a VAT category is one of #{RULES.keys.join(", ")}", code.to_s)
+            "a VAT category is one of #{Rules::VatCategory::ALL.map(&:code).join(", ")}", code.to_s)
         end
 
-        check_rate(rules[:rate], rules[:rule_prefix])
-        check_exemption_reason(rules[:exemption_reason], rules[:rule_prefix])
-      end
-
-      def check_rate(requirement, rule_prefix)
-        return if rate_fits?(requirement)
-
-        raise BusinessRuleError.new(%w[05 06 07].map { |number| "#{rule_prefix}-#{number}" },
-          "BT-152/BT-96/BT-103",
-          "VAT category #{code} has #{RATE_REQUIREMENTS.fetch(requirement)}",
-          rate&.to_s("F"))
-      end
-
-      def rate_fits?(requirement)
-        case requirement
-        when :positive then !rate.nil? && rate.positive?
-        when :zero then !rate.nil? && rate.zero?
-        when :zero_or_positive then !rate.nil? && !rate.negative?
-        when :none then rate.nil?
-        end
-      end
-
-      def check_exemption_reason(requirement, rule_prefix)
-        given = !exemption_reason.nil? || !exemption_reason_code.nil?
-        return if given == (requirement == :required)
-
-        raise BusinessRuleError.new(["#{rule_prefix}-10"], "BT-120/BT-121",
-          "VAT category #{code} has #{given ? "no" : "an"} exemption reason")
+        RuleCheck.check(rules.rate_rule(*Rules::VatCategory::PLACES), rate)
+        RuleCheck.check(rules.exemption_rule, self, shown: nil)
       end
     end
   end

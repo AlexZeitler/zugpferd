@@ -19,12 +19,12 @@ module CodeListGenerator
   PATH = "lib/zugpferd/rules/code_lists.rb"
 
   # The Schematron of a syntax, and the rules it has in another file
-  Source = Data.define(:keyword, :path, :rule_paths)
+  Source = Data.define(:syntax, :path, :rule_paths)
 
   SOURCES = [
-    Source.new(keyword: "ubl", path: "schematron/cen/ubl/schematron/codelist/EN16931-UBL-codes.sch",
+    Source.new(syntax: "UBL_2_1", path: "schematron/cen/ubl/schematron/codelist/EN16931-UBL-codes.sch",
       rule_paths: {"BR-CL-08" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch"}),
-    Source.new(keyword: "cii", path: "schematron/cen/cii/schematron/codelist/EN16931-CII-codes.sch", rule_paths: {})
+    Source.new(syntax: "CII_D16B", path: "schematron/cen/cii/schematron/codelist/EN16931-CII-codes.sch", rule_paths: {})
   ].freeze
 
   # A code list rule, the constant it becomes and what it is for
@@ -81,7 +81,7 @@ module CodeListGenerator
     constants = RULES.map do |rule|
       lists = SOURCES.to_h do |source|
         path = source.rule_paths.fetch(rule.id, source.path)
-        [source.keyword, codes(schematrons[path], rule.id, path)]
+        [source.syntax, codes(schematrons[path], rule.id, path)]
       end
       render_constant(rule, lists)
     end
@@ -103,20 +103,14 @@ module CodeListGenerator
     codes.uniq - EXCLUDED.fetch(id, [])
   end
 
-  # The codes once if both syntaxes have the same, in whichever order, else
-  # one list per syntax
+  # The codes once for all syntaxes that have the same, in whichever order
   def render_constant(rule, lists)
-    keywords = if lists.values.map(&:sort).uniq.one?
-      "**both(#{render_codes(lists.values.first)})"
-    else
-      lists.map { |keyword, codes| "#{keyword}: #{render_codes(codes)}" }.join(", ")
+    entries = lists.group_by { |_syntax, codes| codes.sort }.values.map do |group|
+      syntaxes = group.map { |syntax, _codes| "SyntaxBinding::#{syntax}" }.join(", ")
+      rows = group.first.last.each_slice(12).map { |row| "          #{row.join(" ")}\n" }.join
+      "        Codes.new(syntaxes: [#{syntaxes}].freeze, codes: %w[\n#{rows}        ].freeze)"
     end
-    "      # #{rule.description}\n      #{rule.constant} = new(id: #{rule.id.inspect}, #{keywords})"
-  end
-
-  def render_codes(codes)
-    rows = codes.each_slice(12).map { |row| "        #{row.join(" ")}\n" }.join
-    "%w[\n#{rows}      ].freeze"
+    "      # #{rule.description}\n      #{rule.constant} = new(id: #{rule.id.inspect}, lists: [\n#{entries.join(",\n")}\n      ].freeze)"
   end
 
   # Writes the file as Standard Ruby wants it, so that standardrb --fix

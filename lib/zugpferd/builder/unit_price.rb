@@ -1,4 +1,6 @@
 require_relative "../model/decimal"
+require_relative "../rules/values"
+require_relative "rule_check"
 
 module Zugpferd
   module Builder
@@ -13,21 +15,13 @@ module Zugpferd
     # amount. It refuses a discount written as a negative price, which
     # belongs in a line allowance (BG-27) or a negative quantity.
     module UnitPrice
-      # The rule of each price
-      RULES = {"BT-146" => "BR-27"}.freeze
-
-      # @param business_term [String] the price, a key of {RULES}
       # @param value [BigDecimal, Integer, Float, String]
       # @return [BigDecimal]
       # @raise [BusinessRuleError] if the price is negative
       # @raise [ArgumentError] if the value is no decimal
-      # @raise [KeyError] if +business_term+ is no price
-      def self.coerce(business_term, value)
-        rule = RULES.fetch(business_term)
-        decimal = Model::Decimal.coerce(business_term, value, required: true)
-        return decimal unless decimal.negative?
-
-        raise BusinessRuleError.new([rule], business_term, "a price is 0 or more", decimal.to_s("F"))
+      def self.coerce(value)
+        rule = Rules::Values::NET_PRICE
+        RuleCheck.check(rule, Model::Decimal.coerce(rule.business_term, value, required: true))
       end
     end
   end

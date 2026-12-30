@@ -32,10 +32,10 @@ module Zugpferd
       include CheckedCopy
 
       # The rules of the amounts of an allowance (BG-27)
-      ALLOWANCE_RULES = {amount: Rules::AmountRule::LINE_ALLOWANCE, base_amount: Rules::AmountRule::LINE_ALLOWANCE_BASE}.freeze
+      ALLOWANCE_RULES = {amount: Rules::Amounts::LINE_ALLOWANCE, base_amount: Rules::Amounts::LINE_ALLOWANCE_BASE}.freeze
 
       # The rules of the amounts of a charge (BG-28)
-      CHARGE_RULES = {amount: Rules::AmountRule::LINE_CHARGE, base_amount: Rules::AmountRule::LINE_CHARGE_BASE}.freeze
+      CHARGE_RULES = {amount: Rules::Amounts::LINE_CHARGE, base_amount: Rules::Amounts::LINE_CHARGE_BASE}.freeze
 
       # @raise [BusinessRuleError] if an amount has more than two decimals
       def initialize(charge:, amount:, base_amount: nil, percentage: nil, reason: nil, reason_code: nil)
