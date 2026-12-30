@@ -15,7 +15,7 @@ flowchart LR
 
   subgraph semantic["Semantic model (EN 16931-1)"]
     document["Document<br/>business terms, frozen"]
-    rules["Rules<br/>BR-DEC, BR-CL as pure functions"]
+    rules["Rules<br/>pure functions of a value"]
   end
 
   subgraph binding["Syntax bindings (EN 16931-3)"]
@@ -25,7 +25,7 @@ flowchart LR
 
   reading -->|converting| document
   builder --> document
-  builder -.->|raises| rules
+  builder -.->|raises fatal, returns warnings| rules
   document -.->|reports| rules
   document --> ubl --> xmlout["UBL XML"]
   document --> cii --> xmlout2["CII XML"]
@@ -45,9 +45,36 @@ flowchart LR
 
 `Model` and `Document` stay apart: `Model` is the API for what was read and may change with it, `Document` is what the serializers need. An adapter on each side fills it, and as every member is required, one that forgets a term fails.
 
+## Rules
+
+Three questions, each with one place:
+
+| Question | Answered by |
+|----------|-------------|
+| Does this value break the rule? | `Rules::Rule`, a function of the value |
+| In which syntax? | `Rules::Condition`, which names an array of syntaxes |
+| How severe is that? | `Rules::RuleSet` of the specification: `Level::FATAL` or `Level::WARNING` |
+
+```ruby
+# The same in every syntax
+NET_PRICE = Rule.new(ids: ["BR-27"], business_term: "BT-146", requirement: "a price is 0 or more") do |price|
+  price.nil? || !price.negative?
+end
+
+# VAT category L, whose rate the two Schematrons test differently
+rate_conditions: [
+  Condition.new(syntaxes: [SyntaxBinding::UBL_2_1]) { |rate| !rate.nil? && !rate.negative? },
+  Condition.new(syntaxes: [SyntaxBinding::CII_D16B]) { |rate| !rate.nil? && rate.positive? }
+]
+```
+
+`Builder` asks a rule where a value is given. The syntax is not known there, so it refuses only what every syntax refuses. Where the document is created, it asks again with the syntax and the specification of the target: a fatal finding raises, the others are the `warnings` of `document, warnings = Builder.build(...)`.
+
+`PEPPOL-EN16931-R110` shows this for a rule about several values: a line period that starts before the invoicing period raises for an XRechnung and is a warning for ZUGFeRD.
+
 ## No strings for closed sets
 
-`SyntaxBinding`, `Specification`, `Builder::Target`, `Rules::CodeList`, `Rules::AmountRule` and `PDF::Profile` are closed sets of constants. What a document someone else wrote states, e.g. a code or BT-24, stays a String, as it can be anything.
+`SyntaxBinding`, `Specification`, `Builder::Target`, `Rules::CodeList`, `Rules::VatCategory`, `Rules::Level` and `PDF::Profile` are closed sets of constants. What a document someone else wrote states, e.g. a code or BT-24, stays a String, as it can be anything.
 
 `bin/generate-code-lists` generates the constants of `Rules::CodeList` with their codes from the CEN Schematron.
 
@@ -55,8 +82,9 @@ flowchart LR
 
 | Test | What it shows |
 |------|---------------|
-| `test/integration/rules_test.rb` | For each code outside its list and an amount with three decimals, `Rules` names the same rule as the CEN Schematron, in UBL and CII |
-| `test/unit/rules/` | The amount rules and code lists are those of the Schematron |
+| `test/integration/rules_test.rb` | For each change that breaks a rule, `Rules` and the CEN Schematron find the same rules, in UBL and CII. In the test suite `Rules` finds nothing the Schematron does not |
+| `test/unit/rules/` | Each rule with values that keep it and that break it; a rule without such a test fails. Amounts and code lists are those of the Schematron |
+| `test/unit/builder/target_test.rb` | The same broken rule raises for one target and is a warning for another |
 | `test/unit/reader_test.rb` | Of the 86 files of the XRechnung test suite, `unread` names the six that hold more than zugpferd reads |
 | `test/unit/syntax/serializers_test.rb` | Both paths write byte for byte what the old writers wrote, for all 86 files |
 | `test/integration/outgoing_to_xml_validation_test.rb` | What `Builder` builds is valid against XSD, CEN and XRechnung |
@@ -65,6 +93,7 @@ flowchart LR
 ## Not in it
 
 - **The old writers** stay, to compare the new path with them. They go in the real change, and `strict:` with them.
-- **The rules of #112**, with the levels of KoSIT by BT-24, would go into `Rules`. Until then `Builder` raises its other rules itself, and its warnings are empty.
+- **The other rules of #112**: those about several values, and KoSIT's levels for the code lists, generated from its `scenarios.xml`. Until then `Builder` does not refuse a code outside its list, except a VAT category.
+- **Two refusals are stricter than the validator**: a line net amount more than 0.02 off (PEPPOL-EN16931-R120, a warning in XRechnung), and a VAT amount other than 0 at a rate of 0.
 - **`unread` looks at elements, not at attributes.**
 - **Business terms are Strings** (`"BT-131"`) in errors and findings.

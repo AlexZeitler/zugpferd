@@ -26,7 +26,7 @@ They refuse what is no UBL or CII invoice in the first place:
 | `Zugpferd::UnknownSyntaxError` | A root element of neither syntax (`Zugpferd::Reader` and the converters) |
 | `Zugpferd::InvalidValueError` | A value that is not of its XML data type, e.g. `1.234,56` as an amount |
 
-To check an invoice you received, ask for it. `Zugpferd::Rules` knows the rules on decimals (BR-DEC) and code lists (BR-CL); it does not replace the [validator](/guide/validation):
+To check an invoice you received, ask for it. `Zugpferd::Rules` knows the mandatory values, decimals, code lists, VAT categories and periods of EN 16931; it does not replace the [validator](/guide/validation):
 
 ```ruby
 findings = Zugpferd::Rules.check(reading.to_document, reading.syntax)
@@ -39,7 +39,7 @@ The readers read the business terms of EN 16931. An invoice can hold more, e.g. 
 
 ```ruby
 reading.unread.map { |element| [element.path, element.value] }
-# => [["/*/cac:InvoiceLine[1]/cac:SubInvoiceLine[1]/cbc:ID", "1.1"], ...]
+# => [["/ubl:Invoice/cac:InvoiceLine[1]/cac:SubInvoiceLine[1]/cbc:ID", "1 1"], ...]
 ```
 
 It also has a second value where EN 16931 has a place for one, e.g. another base quantity (BT-149) at the gross price than at the net price in CII. It looks at elements, not at attributes.
