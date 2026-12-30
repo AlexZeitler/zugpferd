@@ -160,7 +160,10 @@ Use `Zugpferd::Outgoing` for an invoice or credit note you issue, and `Zugpferd:
 `Zugpferd::Outgoing::BillingDocument` builds the document from its lines, allowances and charges, and derives what follows from them: the totals (BT-106 to BT-115) and the VAT breakdown (BG-23). Each of these values then has one source and cannot contradict the values it follows from. Every value is of a class of `Outgoing`, none of `Model`, and wrong data raises `Zugpferd::BusinessRuleError` where it is given, before anything is written, with the rule it breaks.
 
 ```ruby
-document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-2024-001", issue_date: Date.today) do |invoice|
+document = Zugpferd::Outgoing::BillingDocument.build(
+  number: "RE-2024-001", issue_date: Date.today,
+  specification_identifier: Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0
+) do |invoice|
   invoice.due_date = Date.today + 14
   invoice.payment_terms = "Payable within 14 days"
 
@@ -199,6 +202,7 @@ lines = order.items.map do |order_item|
                                item_name: order_item.name, vat_category: standard)
 end
 document = Zugpferd::Outgoing::BillingDocument.new(number: "RE-2024-001", issue_date: Date.today,
+                                                   specification_identifier: Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0,
                                                    seller: seller, buyer: buyer, lines: lines)
 ```
 
@@ -211,13 +215,18 @@ What each value guards:
 | Every amount | At most two decimals (BR-DEC-01 to BR-DEC-28) | A line net amount of `3.335 * 3`, which is `10.005` |
 | Net price (BT-146) | 0 or more, any number of decimals (BR-27) | A discount written as a negative price |
 | Line net amount (BT-131) | At most 0.02 from quantity × price + charges − allowances (PEPPOL-EN16931-R120) | 10 pieces at 100.00 with a net amount of 900.00 and no allowance |
+| Price base quantity (BT-149) | Above 0 (PEPPOL-EN16931-R121) | A base quantity of 0 |
+| `AllowanceCharge`, `LineAllowanceCharge` | A reason or a reason code (BR-33, BR-38, BR-42, BR-44); base amount and percentage together and fitting the amount (PEPPOL-EN16931-R040 to R042) | 10 % of 100.00 as 11.00 |
 | `VatCategory` | Rate and exemption reason as the code requires (x-05 to x-07, x-10 of S, Z, E, AE, K, G, O, L, M); no B (BR-B-01) | S with 0 %, E without an exemption reason, O with a rate |
 | `Seller` | A name, a postal address and a seller identifier, legal registration identifier or VAT identifier (BR-06, BR-08, BR-CO-26) | A seller with only a tax number (BT-32) |
 | `Buyer` | A name and a postal address (BR-07, BR-10) | A buyer name of `""` |
 | `SellerAddress`, `BuyerAddress`, `DeliverToAddress` | A country code (BR-09, BR-11, BR-57) | An address without a country code |
-| `PaymentInstructions` | BT-85 and BT-86 with BT-84 (BR-50), BT-88 with BT-87 | An account name without the account |
+| `PaymentInstructions` | BT-85 and BT-86 with BT-84 (BR-50), BT-88 with BT-87; the account for a credit transfer (BR-61), the mandate reference for a direct debit (PEPPOL-EN16931-R061) | An account name without the account, code 58 without an account |
+| `Payee`, `SellerTaxRepresentative` | A name (BR-17, BR-18), the representative a VAT identifier and a postal address with a country code (BR-56, BR-19, BR-20) | A tax representative without a VAT identifier |
 | `InvoicingPeriod`, `InvoiceLinePeriod` | A start, an end or both (BR-CO-19, BR-CO-20), the end not before the start (BR-29, BR-30) | An invoicing period ending before it starts |
-| `BillingDocument` | At least one line (BR-16); one exemption reason per category and rate (x-01); a given VAT amount within BR-CO-17 | Two lines of E with different exemption reasons |
+| `BillingDocument` | The number and issue date, and a specification identifier, type code and currency code that are not set to nil (BR-01 to BR-05); at least one line (BR-16); one exemption reason per category and rate (x-01); a given VAT amount within BR-CO-17; the rules that need several values, such as the VAT identifiers each VAT category requires (see [Rules of the Document](/api/outgoing#rules-of-the-document)) | A reverse charge invoice (AE) without the buyer's VAT identifier |
+
+Some of these rules have a level that depends on the specification identifier (BT-24): the rules of Peppol (R040 to R042, R061, R121) are fatal for an XRechnung and warnings otherwise, a unit code outside BR-CL-23 is fatal in an EN 16931 invoice and a warning in an XRechnung, and a line net amount off from quantity × price (R120) is a warning everywhere. They raise when the document is created, not where the value is given, and what is not fatal is in `document.warnings`. See [Rules by Specification](/api/outgoing#rules-by-specification).
 
 ```ruby
 begin
@@ -234,10 +243,10 @@ What the document derives, and what stays yours:
 - The totals: BT-106 is the sum of the line net amounts, BT-107 and BT-108 the sums of the allowances and charges, BT-109, BT-112 and BT-115 follow from them (BR-CO-10 to BR-CO-16). You give the paid amount (BT-113) and the rounding amount (BT-114).
 - The VAT breakdown: one entry per category and rate, the taxable amount (BT-116) as the sum of lines, charges and allowances of the category, the VAT amount (BT-117) as the taxable amount times the rate, rounded to two decimals half up (BR-CO-17). The rate of O is written as 0 in the breakdown, as XRechnung requires (BR-DE-14).
 - If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00 (BR-CO-17), and is 0 for a category at 0 % or without a rate.
-- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It may lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120).
+- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It should lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120); otherwise it is a warning.
 - Every amount is in the invoice currency (BT-5). The unit of the price base quantity (BT-150) is the unit of the line (BT-130).
 
-The outgoing classes do not check everything the Schematron checks, e.g. code lists or the rules of XRechnung. Validate before you send, see [Validation](/guide/validation).
+`Outgoing` refuses what the validator of the specification identifier rejects, and no more: for an XRechnung that is what KoSIT validates, rules of Peppol included; for any other identifier, the CEN Schematron. It does not check the rules a CIUS such as XRechnung adds on top, e.g. the buyer reference (BR-DE-15). Validate against the specification you send, see [Validation](/guide/validation) and [Specification Identifier](/api/outgoing#specification-identifier).
 
 ## Data the Writers Refuse
 
@@ -296,17 +305,17 @@ invoice.issue_date = created_at.in_time_zone("Europe/Berlin").to_date           
 invoice.issue_date = TZInfo::Timezone.get("Europe/Berlin").to_local(created_at).to_date  # tzinfo gem
 ```
 
-## Strict Mode
+## Amounts and Codes the Writers Refuse
 
-With `strict: true` a writer refuses what it would otherwise write so that the document fails the Schematron later. Today that is amounts with more than two decimals and codes that are not in their code list. A check added to strict mode in a later version is a breaking change and listed as such in the CHANGELOG. Data the target syntax cannot carry is refused with or without `strict`.
+A writer refuses what would make the document fail the Schematron of EN 16931 later: amounts with more than two decimals and codes that are not in their code list. It raises `Zugpferd::StrictError` and writes no XML. There is no option to write such a document, also not one a reader returned: correct the model first. A check added in a later version is a breaking change and listed as such in the CHANGELOG.
 
 ### Amounts
 
-EN 16931 allows at most two decimals for an amount (BR-DEC-01 to BR-DEC-28). A sum of Floats or an unrounded product easily has more, and the writers write what they get. With `strict: true` a writer raises `Zugpferd::StrictError` instead, once for all such amounts of the document:
+EN 16931 allows at most two decimals for an amount (BR-DEC-01 to BR-DEC-28). A sum of Floats or an unrounded product easily has more. A writer raises `Zugpferd::StrictError` for them, once for all such amounts of the document:
 
 ```ruby
 begin
-  xml = Zugpferd::UBL::Writer.new(strict: true).write(document)
+  xml = Zugpferd::UBL::Writer.new.write(document)
 rescue Zugpferd::StrictError => e
   e.findings.each { |finding| puts "#{finding.business_term}: #{finding.value}" }
   # e.g. "BT-131: 10.005" and "BT-106: 10.005" for an unrounded line total
@@ -315,25 +324,16 @@ end
 
 Each finding is a `Zugpferd::InvalidValueError` with the business term and the value as written. The message of the error shows the first five findings and the number of the others, e.g. `... (and 412 more, see #findings)`, so that a large invoice computed with Floats does not fill a log line; `#findings` holds them all. Checked are the amounts of the lines (BT-131), of their allowances and charges (BT-136, BT-137, BT-141, BT-142), of the document level allowances and charges (BT-92, BT-93, BT-99, BT-100), the totals (BT-106 to BT-115) and the VAT breakdown (BT-116, BT-117). No business rule limits the decimals of prices, quantities and percentages, so they are not checked. Neither are business rules such as the sums of the totals: `Zugpferd::Validation::SchematronValidator` checks those.
 
-To write every document of your app strictly, create its writers in one place:
-
-```ruby
-module InvoiceXml
-  # A writer keeps state while it writes a document, so make a new one for
-  # each document instead of sharing one between threads.
-  def self.writer = Zugpferd::UBL::Writer.new(strict: true)
-end
-
-xml = InvoiceXml.writer.write(document)
-```
+A writer keeps state while it writes a document, so make a new one for each document instead of sharing one between threads.
 
 ### Codes
 
-EN 16931 takes most codes from a code list, e.g. the unit code (BT-130) from UN/ECE Recommendation 20 (BR-CL-23). The writers write any code they get, e.g. `Stk` instead of `C62`, and only a Schematron validator would reject it. With `strict: true` each such code is a finding of the `Zugpferd::StrictError`, with the business term and the rule:
+EN 16931 takes most codes from a code list, e.g. the unit code (BT-130) from UN/ECE Recommendation 20 (BR-CL-23). A code outside its list, e.g. `Stk` instead of `C62`, is a finding of the `Zugpferd::StrictError`, with the business term and the rule, if the validator of the document's specification identifier (BT-24, `customization_id`) rejects it. KoSIT validates an XRechnung with the unit codes (BR-CL-23) and the item standard identifier scheme (BR-CL-21) as warnings, so the writer writes them; the XRechnung extension takes `XR01` to `XR03` as schemes, and the CVD profile `CVD` as the scheme of the item classification. See [Rules by Specification](/api/outgoing#rules-by-specification). The writer checks the code as it writes it, without the control characters it removes:
 
 ```ruby
+document.customization_id = "urn:cen.eu:en16931:2017"
 document.line_items.first.unit_code = "Stk"
-Zugpferd::UBL::Writer.new(strict: true).write(document)
+Zugpferd::UBL::Writer.new.write(document)
 # => Zugpferd::StrictError: BT-130 is not a valid code of BR-CL-23: "Stk"
 ```
 

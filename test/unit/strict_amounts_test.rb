@@ -1,7 +1,7 @@
 require "test_helper"
 
-# Writers with strict: true raise for the amounts with more than two decimals
-# (BR-DEC-01 to BR-DEC-28) instead of writing them, all in one StrictError.
+# Writers raise for the amounts with more than two decimals (BR-DEC-01 to
+# BR-DEC-28) instead of writing them, all in one StrictError.
 class StrictAmountsTest < Minitest::Test
   include Zugpferd::Model
 
@@ -11,7 +11,7 @@ class StrictAmountsTest < Minitest::Test
     invoice = invoice_with(line_extension_amount: "10.005")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
 
       assert_equal 1, error.findings.size
       assert_instance_of Zugpferd::InvalidValueError, error.findings.first
@@ -27,7 +27,7 @@ class StrictAmountsTest < Minitest::Test
     invoice.monetary_totals.payable_amount = BigDecimal("11.905")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
 
       assert_equal %w[BT-106 BT-115 BT-131], error.findings.map(&:business_term).sort
       assert_equal 3, error.message.split("; ").size
@@ -42,7 +42,7 @@ class StrictAmountsTest < Minitest::Test
     end
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
       shown, others = error.message.split(" ... ")
 
       assert_equal 12, error.findings.size
@@ -64,7 +64,7 @@ class StrictAmountsTest < Minitest::Test
 
   def test_a_writer_starts_without_findings_for_each_document
     WRITERS.each do |writer_class|
-      writer = writer_class.new(strict: true)
+      writer = writer_class.new
       assert_raises(Zugpferd::StrictError) { writer.write(invoice_with(line_extension_amount: "10.005")) }
 
       assert_includes writer.write(invoice_with), ">10<"
@@ -96,7 +96,7 @@ class StrictAmountsTest < Minitest::Test
       WRITERS.each do |writer|
         invoice = invoice_with
         change.call(invoice)
-        error = assert_raises(Zugpferd::StrictError, business_term) { writer.new(strict: true).write(invoice) }
+        error = assert_raises(Zugpferd::StrictError, business_term) { writer.new.write(invoice) }
 
         assert_equal [business_term], error.findings.map(&:business_term)
       end
@@ -109,7 +109,7 @@ class StrictAmountsTest < Minitest::Test
     invoice.tax_breakdown.tax_amount_in_tax_currency = BigDecimal("1.605")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
 
       assert_equal ["BT-111"], error.findings.map(&:business_term)
     end
@@ -119,7 +119,7 @@ class StrictAmountsTest < Minitest::Test
     invoice = invoice_with(line_extension_amount: 10.5)
 
     WRITERS.each do |writer|
-      assert_includes writer.new(strict: true).write(invoice), ">10.5<"
+      assert_includes writer.new.write(invoice), ">10.5<"
     end
   end
 
@@ -154,7 +154,7 @@ class StrictAmountsTest < Minitest::Test
       model.public_send(:"#{attribute}=", "10.005")
 
       WRITERS.each do |writer|
-        assert_raises(Zugpferd::StrictError, "#{model.class}##{attribute}") { writer.new(strict: true).write(invoice) }
+        assert_raises(Zugpferd::StrictError, "#{model.class}##{attribute}") { writer.new.write(invoice) }
       end
       model.public_send(:"#{attribute}=", before || 1)
     end
@@ -168,15 +168,14 @@ class StrictAmountsTest < Minitest::Test
     line.item = Item.new(name: "Strom", tax_category: "S", tax_percent: BigDecimal("19.125"))
 
     WRITERS.each do |writer|
-      assert_includes writer.new(strict: true).write(invoice), ">8.10125<"
+      assert_includes writer.new.write(invoice), ">8.10125<"
     end
   end
 
-  def test_writes_any_amount_by_default
-    invoice = invoice_with(line_extension_amount: "10.005")
-
+  # There is no way to write such an amount: the option strict: is gone
+  def test_takes_no_option_to_write_an_amount_with_more_decimals
     WRITERS.each do |writer|
-      assert_includes writer.new.write(invoice), ">10.005<"
+      assert_raises(ArgumentError) { writer.new(strict: false) }
     end
   end
 

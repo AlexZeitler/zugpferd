@@ -1,0 +1,231 @@
+#!/usr/bin/env ruby
+# Writes how KoSIT validates each XRechnung specification identifier (BT-24),
+# for the rules zugpferd checks: the level of each rule where it is not the
+# fatal of the CEN Schematron, and the XRechnung rules that replace a code
+# list rule of CEN. It reads what bin/setup-schemas downloads:
+#
+# - scenarios.xml of KoSIT's validator configuration for XRechnung, which
+#   picks a scenario by BT-24 and sets the level of some CEN rules in it
+#   (customLevel), e.g. BR-CL-23 as a warning
+# - the XRechnung Schematron, for the flag of each Peppol rule and the code
+#   lists of the rules that replace one of CEN for the extension and CVD
+#
+# A specification identifier it does not list is validated with the CEN
+# Schematron alone; see Zugpferd::Specification.
+#
+#   bin/generate-specifications          # rewrites lib/zugpferd/specifications.rb
+#   bin/generate-specifications --check  # fails if it is out of date
+#
+# test/unit/specification_test.rb runs the same comparison. After raising
+# KOSIT_CONFIG_VERSION, XRECHNUNG_SCHEMATRON_VERSION or CEN_VERSION in
+# bin/setup-schemas, run bin/setup-schemas and then this. A changed level
+# changes what Outgoing and the writers refuse: the CHANGELOG says so.
+require "nokogiri"
+load File.expand_path("generate-code-lists", __dir__)
+
+module SpecificationGenerator
+  ROOT = File.expand_path("..", __dir__)
+  PATH = "lib/zugpferd/specifications.rb"
+
+  SCENARIOS = "kosit/scenarios.xml"
+  COMMON = "schematron/xrechnung/schematron/common.sch"
+  XRECHNUNG = {
+    "UBL" => "schematron/xrechnung/schematron/ubl/XRechnung-UBL-validation.sch",
+    "CII" => "schematron/xrechnung/schematron/cii/XRechnung-CII-validation.sch"
+  }.freeze
+
+  # The rules of Peppol that zugpferd checks, as XRechnung adopted them
+  PEPPOL_RULES = %w[
+    PEPPOL-EN16931-R005 PEPPOL-EN16931-R040 PEPPOL-EN16931-R041 PEPPOL-EN16931-R042 PEPPOL-EN16931-R055
+    PEPPOL-EN16931-R061 PEPPOL-EN16931-R110 PEPPOL-EN16931-R111 PEPPOL-EN16931-R120 PEPPOL-EN16931-R121
+  ].freeze
+
+  # The code list rules of CEN that zugpferd checks
+  CODE_RULES = CodeListGenerator::RULES.keys.grep(/\ABR-CL-/).freeze
+
+  # The XRechnung rules that take the place of a code list rule of CEN,
+  # which KoSIT lowers for the identifiers the rule is for
+  REPLACEMENTS = {
+    "BR-CL-10" => "BR-DEX-04", "BR-CL-11" => "BR-DEX-05", "BR-CL-13" => "BR-TMP-CVD-01",
+    "BR-CL-21" => "BR-DEX-06", "BR-CL-24" => "BR-DEX-01", "BR-CL-25" => "BR-DEX-07",
+    "BR-CL-26" => "BR-DEX-08"
+  }.freeze
+
+  # The variable of the XRechnung Schematron that holds the identifier a
+  # pattern is for, by the variable its rules test
+  PATTERN_IDENTIFIERS = {"isExtension" => "XR-EXTENSION-ID", "isCVD" => "XR-CVD-ID"}.freeze
+
+  module_function
+
+  # @param schemas_path [String] where bin/setup-schemas put the schemas
+  # @return [String] the content of {PATH}
+  def file(schemas_path = File.join(ROOT, "vendor/schemas"))
+    read = ->(path) { Nokogiri::XML(File.read(File.join(schemas_path, path))).remove_namespaces! }
+    common = read.call(COMMON)
+    xrechnung = XRECHNUNG.transform_values { |path| read.call(path) }
+    variables = variables(common)
+    identifiers = %w[XR-CIUS-ID XR-EXTENSION-ID XR-CVD-ID].map { |name| variables.fetch(name) }
+    levels = kosit_levels(read.call(SCENARIOS), identifiers)
+    peppol = peppol_levels(xrechnung)
+    lists = {}
+    specifications = identifiers.to_h do |identifier|
+      code_lists = replacements(xrechnung, variables, identifier, lists)
+      [identifier, {levels: levels.fetch(identifier).merge(peppol), code_lists: code_lists}]
+    end
+    check_lists(schemas_path, specifications, lists)
+    render(specifications, lists)
+  end
+
+  # The let variables of common.sch, with concat() resolved
+  def variables(common)
+    common.xpath("//let").each_with_object({}) do |let, variables|
+      variables[let["name"]] = resolve(let["value"], variables)
+    end
+  end
+
+  def resolve(expression, variables)
+    expression = expression.strip
+    return expression[1..-2] if expression.start_with?("'") && expression.end_with?("'")
+    return variables.fetch(expression[1..]) if expression.start_with?("$")
+    return expression unless expression.start_with?("concat(")
+
+    expression.delete_prefix("concat(").delete_suffix(")").split(",").map { |part| resolve(part, variables) }.join
+  end
+
+  # The level KoSIT gives each code list rule in the scenarios of an
+  # identifier, where it is not fatal. The scenarios of one identifier, for
+  # UBL Invoice, UBL CreditNote and CII, have to agree
+  def kosit_levels(scenarios, identifiers)
+    by_identifier = Hash.new { |hash, key| hash[key] = [] }
+    scenarios.xpath("//scenario").each do |scenario|
+      identifier = scenario.at_xpath("match").text[/'([^']+)'/, 1]
+      by_identifier[identifier] << scenario.xpath(".//customLevel").to_h { |level| [level.text.strip, level["level"]] }
+    end
+    identifiers.to_h do |identifier|
+      scenario_levels = by_identifier.fetch(identifier) { raise "no scenario for #{identifier} in #{SCENARIOS}" }
+      [identifier, CODE_RULES.each_with_object({}) do |rule, levels|
+        found = scenario_levels.map { |scenario| scenario[rule] }.uniq
+        raise "#{rule} has the levels #{found.inspect} in the scenarios of #{identifier}" if found.size > 1
+        levels[rule] = found.first if found.first
+      end]
+    end
+  end
+
+  # The flag of each Peppol rule in the XRechnung Schematron, the same in
+  # UBL and CII
+  def peppol_levels(xrechnung)
+    PEPPOL_RULES.to_h do |rule|
+      flags = xrechnung.map { |syntax, rules| rules.at_xpath("//assert[@id='#{rule}']")&.[]("flag") || raise("#{rule} not in #{syntax}") }.uniq
+      raise "#{rule} has the flags #{flags.inspect} in UBL and CII" if flags.size > 1
+
+      [rule, flags.first]
+    end
+  end
+
+  # The rules that replace a code list rule for +identifier+, each with the
+  # name of its list, which goes into +lists+
+  def replacements(xrechnung, variables, identifier, lists)
+    REPLACEMENTS.each_with_object({}) do |(code_rule, rule), code_lists|
+      found = xrechnung.map do |syntax, rules|
+        assert = rules.at_xpath("//assert[@id='#{rule}']") or raise "#{rule} not in #{syntax}"
+        variable = PATTERN_IDENTIFIERS.find { |name, _identifier| assert.parent["context"].include?("$#{name}") }
+        raise "#{rule}: no known identifier in its context" unless variable
+        next unless variables.fetch(variable.last) == identifier
+
+        [assert["flag"], list(assert["test"], variables, rule, lists)]
+      end.compact.uniq
+      next if found.empty?
+      raise "#{rule} differs in UBL and CII: #{found.inspect}" if found.size > 1
+      raise "#{rule} is not fatal" unless found.first.first == "fatal"
+
+      code_lists[code_rule] = [rule, found.first.last]
+    end
+  end
+
+  # A rule tests contains($LIST, ...) or compares with each code in turn:
+  # @mimeCode = 'application/pdf' or ...
+  def list(test, variables, rule, lists)
+    name = test[/contains\(\$([A-Z0-9-]+),/, 1]
+    codes = name ? variables.fetch(name).split : test.scan(/= '([^']+)'/).flatten
+    name ||= "#{rule}-CODES"
+    raise "#{rule}: no codes in #{test}" if codes.empty?
+
+    lists[name] = codes.uniq
+    name
+  end
+
+  # Every code CEN takes is in the list that replaces its rule; else a
+  # document CEN accepts would fail the XRechnung rule, which Outgoing and
+  # the writers would not see
+  def check_lists(schemas_path, specifications, lists)
+    cen = CodeListGenerator::SYNTAXES.to_h do |syntax, config|
+      rules = Nokogiri::XML(File.read(File.join(schemas_path, config[:source]))).remove_namespaces!
+      [syntax, REPLACEMENTS.keys.to_h { |rule| [rule, CodeListGenerator.codes(rules, rule, config[:source])] }]
+    end
+    specifications.each_value do |specification|
+      specification[:code_lists].each do |code_rule, (rule, name)|
+        cen.each do |syntax, codes|
+          missing = codes.fetch(code_rule) - lists.fetch(name) - CodeListGenerator::EXCLUDED.fetch(code_rule, [])
+          raise "#{rule} lacks codes #{syntax} takes for #{code_rule}: #{missing.join(" ")}" unless missing.empty?
+        end
+      end
+    end
+  end
+
+  # Writes the file as Standard Ruby wants it, so that standardrb --fix
+  # leaves it as it is
+  def render(specifications, lists)
+    entries = specifications.map do |identifier, specification|
+      levels = specification[:levels].map { |rule, level| "          #{rule.inspect} => :#{level}" }.join(",\n")
+      code_lists = specification[:code_lists].map do |code_rule, (rule, name)|
+        "          #{code_rule.inspect} => [#{rule.inspect}, #{name.inspect}]"
+      end
+      code_lists = code_lists.empty? ? "{}" : "{\n#{code_lists.join(",\n")}\n        }"
+      "      #{identifier.inspect} => {\n        levels: {\n#{levels}\n        }.freeze,\n" \
+        "        code_lists: #{code_lists}.freeze\n      }.freeze"
+    end
+    list_entries = lists.sort.map do |name, codes|
+      rows = codes.each_slice(10).map { |row| "        #{row.join(" ")}\n" }.join
+      "      #{name.inspect} => %w[\n#{rows}      ].freeze"
+    end
+    <<~RUBY
+      # Generated by bin/generate-specifications from #{SCENARIOS.split("/").last} of KoSIT's validator
+      # configuration for XRechnung, release #{setup_version("KOSIT_CONFIG_VERSION")} (Apache-2.0), and the
+      # XRechnung Schematron #{setup_version("XRECHNUNG_SCHEMATRON_VERSION")}. Do not edit.
+      module Zugpferd
+        module Specifications
+          # The XRechnung specification identifiers (BT-24) KoSIT validates,
+          # each with the level of the rules zugpferd checks where it is not
+          # fatal, and the XRechnung rules that replace a code list rule of
+          # CEN, with the name of their list in LISTS
+          XRECHNUNG = {
+      #{entries.join(",\n")}
+          }.freeze
+
+          # The code lists of the rules in XRECHNUNG, by their name in the
+          # XRechnung Schematron
+          LISTS = {
+      #{list_entries.join(",\n")}
+          }.freeze
+        end
+      end
+    RUBY
+  end
+
+  def setup_version(name)
+    File.read(File.join(ROOT, "bin/setup-schemas"))[/^#{name}="([^"]+)"/, 1] or raise "#{name} not in bin/setup-schemas"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  file = File.join(SpecificationGenerator::ROOT, SpecificationGenerator::PATH)
+  content = SpecificationGenerator.file
+  if File.exist?(file) && File.read(file) == content
+    puts "#{SpecificationGenerator::PATH} is up to date"
+  elsif ARGV.include?("--check")
+    abort "Out of date, run bin/generate-specifications: #{SpecificationGenerator::PATH}"
+  else
+    File.write(file, content)
+    puts "wrote #{SpecificationGenerator::PATH}"
+  end
+end

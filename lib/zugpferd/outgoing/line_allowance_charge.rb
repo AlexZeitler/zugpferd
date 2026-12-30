@@ -1,5 +1,7 @@
 require_relative "../model/decimal"
 require_relative "amount"
+require_relative "code"
+require_relative "allowance_charge_rules"
 require_relative "checked_copy"
 
 module Zugpferd
@@ -10,7 +12,9 @@ module Zugpferd
     # document, with its amounts as {Amount}s.
     #
     # It exists apart from {Model::LineAllowanceCharge}, which also holds
-    # what a reader found, so that its amounts follow {Amount}. It has no VAT
+    # what a reader found, so that its amounts follow {Amount} and it keeps
+    # the rules of {AllowanceChargeRules}: a reason or reason code (BR-42,
+    # BR-44), and an amount that fits its base amount and percentage. It has no VAT
     # category: that of the line applies. Its amount is part of the line net
     # amount (BT-131), which the caller gives.
     #
@@ -31,13 +35,20 @@ module Zugpferd
     class LineAllowanceCharge
       include CheckedCopy
 
-      # Business terms of an allowance (BG-27)
-      ALLOWANCE_TERMS = {amount: "BT-136", base_amount: "BT-137"}.freeze
+      # Business terms of an allowance (BG-27), and the rules of its reason
+      ALLOWANCE_TERMS = {
+        amount: "BT-136", base_amount: "BT-137", percentage: "BT-138", reason: "BT-139/BT-140", reason_code: "BT-140",
+        reason_rules: %w[BR-42 BR-CO-23]
+      }.freeze
 
-      # Business terms of a charge (BG-28)
-      CHARGE_TERMS = {amount: "BT-141", base_amount: "BT-142"}.freeze
+      # Business terms of a charge (BG-28), and the rules of its reason
+      CHARGE_TERMS = {
+        amount: "BT-141", base_amount: "BT-142", percentage: "BT-143", reason: "BT-144/BT-145", reason_code: "BT-145",
+        reason_rules: %w[BR-44 BR-CO-24]
+      }.freeze
 
-      # @raise [BusinessRuleError] if an amount has more than two decimals
+      # @raise [BusinessRuleError] if an amount has more than two decimals, or
+      #   if there is neither a reason nor a reason code
       def initialize(charge:, amount:, base_amount: nil, percentage: nil, reason: nil, reason_code: nil)
         terms = charge ? CHARGE_TERMS : ALLOWANCE_TERMS
         super(
@@ -45,6 +56,16 @@ module Zugpferd
           base_amount: Amount.coerce(terms[:base_amount], base_amount, required: false),
           percentage: Model::Decimal.coerce(:percentage, percentage), reason: reason, reason_code: reason_code
         )
+        AllowanceChargeRules.check_reason(reason, reason_code, terms.fetch(:reason_rules), terms.fetch(:reason))
+        AllowanceChargeRules.check_reason_code(reason_code, charge, terms.fetch(:reason_code))
+      end
+
+      # @return [Array<Finding>] the rules whose level depends on the
+      #   specification identifier (BT-24), see {Finding}: an amount that does
+      #   not fit its base amount and percentage (PEPPOL-EN16931-R040 to R042)
+      def findings
+        terms = charge ? CHARGE_TERMS : ALLOWANCE_TERMS
+        [AllowanceChargeRules.percentage_finding(amount, base_amount, percentage, terms, charge ? "charge" : "allowance")].compact
       end
 
       # @return [Model::LineAllowanceCharge]

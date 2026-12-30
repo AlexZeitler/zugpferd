@@ -178,7 +178,7 @@ module Zugpferd
 
       # BT-8 as the code of UNTDID 2005 that EN 16931 has, see
       # TAX_POINT_DATE_CODES. A code in neither list stays as it is, so that
-      # nothing is lost; strict mode refuses it when writing (BR-CL-06)
+      # nothing is lost; the writers refuse it (BR-CL-06)
       def tax_point_date_code(settlement_node)
         code = text(settlement_node, TAX_POINT_DATE_CODE)
         TAX_POINT_DATE_CODES.fetch(code&.strip, code)

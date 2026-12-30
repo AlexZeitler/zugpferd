@@ -17,9 +17,16 @@ module Zugpferd
       # @return [Object] +value+
       # @raise [BusinessRuleError] if +value+ is +nil+ or its +to_s+ is blank
       def self.check(value, rule, business_term, requirement)
-        return value unless value.nil? || value.to_s.strip.empty?
+        return value if given?(value)
 
         raise BusinessRuleError.new([rule], business_term, requirement)
+      end
+
+      # @param value [Object, nil]
+      # @return [Boolean] whether +value+ counts as given: not +nil+, and its
+      #   +to_s+ not blank
+      def self.given?(value)
+        !value.nil? && !value.to_s.strip.empty?
       end
     end
   end

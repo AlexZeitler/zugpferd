@@ -1,4 +1,5 @@
 require_relative "checked_copy"
+require_relative "code"
 
 module Zugpferd
   module Outgoing
@@ -27,6 +28,7 @@ module Zugpferd
         if content.nil? || content.to_s.strip.empty?
           raise BusinessRuleError.new([], "BT-22", "an invoice note (BG-1) has its text")
         end
+        Code.check(subject_code, "BR-CL-08", "BT-21", "the subject codes of UNTDID 4451")
 
         super
       end

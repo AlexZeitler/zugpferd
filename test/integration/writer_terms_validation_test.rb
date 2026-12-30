@@ -20,7 +20,7 @@ class WriterTermsValidationTest < Minitest::Test
   OUTPUTS.each do |name, (builder, syntax, schema_key, rule_sets)|
     define_method("test_#{name}_with_every_term_is_valid_and_read_back") do
       document = with_every_term(send(builder))
-      xml = syntax::Writer.new(strict: true).write(document)
+      xml = syntax::Writer.new.write(document)
 
       schema_errors = schema_validator.validate(xml, schema_key: schema_key)
       assert_empty schema_errors, "XSD errors:\n#{schema_errors.join("\n")}"

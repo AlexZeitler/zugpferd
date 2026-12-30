@@ -4,8 +4,6 @@
 module OutgoingSample
   VatCategory = Zugpferd::Outgoing::VatCategory
 
-  XRECHNUNG = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
-
   # @param seller_vat_identifier [String, nil] nil for a seller that is not
   #   subject to VAT, as O requires (BR-O-02)
   # @param attributes [Hash] attributes of BillingDocument.build
@@ -14,10 +12,11 @@ module OutgoingSample
   def outgoing_document(seller_vat_identifier: "DE123456789", **attributes)
     Zugpferd::Outgoing::BillingDocument.build(
       number: "RE-1", issue_date: Date.new(2024, 6, 15), due_date: Date.new(2024, 7, 15),
-      customization_id: XRECHNUNG, profile_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+      specification_identifier: Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0, business_process_type: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
       buyer_reference: "BUYER-REF", **attributes
     ) do |invoice|
-      invoice.seller(name: "Seller GmbH", vat_identifier: seller_vat_identifier, legal_registration_id: "HRB 12345") do |seller|
+      invoice.seller(name: "Seller GmbH", vat_identifier: seller_vat_identifier) do |seller|
+        seller.legal_registration_id(value: "HRB 12345")
         seller.electronic_address(value: "seller@example.com", scheme: "EM")
         seller.postal_address(country_code: "DE", city_name: "Berlin", postal_zone: "10115", street_name: "Teststr. 1")
         seller.contact(name: "Contact", telephone: "+49 123456", email: "seller@example.com")

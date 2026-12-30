@@ -52,7 +52,7 @@ invoice = Zugpferd::Model::Invoice.new(
 | `tender_or_lot_reference` | BT-17 | `String` | Tender or lot reference |
 | `invoiced_object_identifier` | BT-18 | `Identifier` | Invoiced object identifier, with its scheme (BT-18-1, UNTDID 1153) |
 | `buyer_accounting_reference` | BT-19 | `String` | Buyer accounting reference |
-| `customization_id` | BT-24 | `String` | Specification identifier |
+| `customization_id` | BT-24 | `String` | Specification identifier, the specification the document follows; see [Specification Identifier](/api/outgoing#specification-identifier) for those of EN 16931, XRechnung, Peppol and the ZUGFeRD profiles |
 | `profile_id` | BT-23 | `String` | Business process type |
 | `notes` | BG-1 | `Array<InvoiceNote>` | Invoice notes, each with its subject code |
 | `payment_terms` | BT-20 | `String` | Payment terms, also without `payment_instructions` |

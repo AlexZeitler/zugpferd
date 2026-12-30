@@ -24,6 +24,15 @@ module Zugpferd
     # Everything but the characters XML 1.0 allows
     INVALID_CHARACTERS = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/
 
+    # The characters of a valid UTF-8 text as they are written: line breaks
+    # of Word as a line feed, the characters XML does not allow removed
+    #
+    # @param text [String] valid UTF-8
+    # @return [String]
+    def self.characters(text)
+      text.gsub(LINE_BREAKS, "\n").gsub(INVALID_CHARACTERS, "")
+    end
+
     # The builder creates every element here, with its text and attributes.
     #
     # @raise [ArgumentError] if a text or an attribute value is no valid text
@@ -57,7 +66,7 @@ module Zugpferd
     def clean(value, place)
       return value unless value.is_a?(String)
 
-      utf8(value, place).gsub(LINE_BREAKS, "\n").gsub(INVALID_CHARACTERS, "")
+      self.class.characters(utf8(value, place))
     end
 
     private

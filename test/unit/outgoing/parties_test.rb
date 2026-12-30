@@ -14,13 +14,44 @@ class OutgoingPartiesTest < Minitest::Test
   def test_seller_takes_any_of_the_three_identifications
     [
       {identifiers: [Outgoing::Identifier.new(value: "4000001123452", scheme: "0088")]},
-      {legal_registration_id: "HRB 12345"},
+      {legal_registration_id: Outgoing::Identifier.new(value: "HRB 12345")},
       {vat_identifier: "DE123456789"}
     ].each do |identification|
       seller = Outgoing::Seller.new(name: "Seller GmbH", postal_address: SELLER_ADDRESS, **identification)
 
       assert_equal "Seller GmbH", seller.name
     end
+  end
+
+  # BT-30 and BT-47 are identifiers with an optional scheme (BT-30-1,
+  # BT-47-1), as on the payee; a String is refused, not written without one
+  def test_legal_registration_identifiers_keep_their_scheme
+    identifier = Outgoing::Identifier.new(value: "5923183878011", scheme: "0088")
+    seller = Outgoing::Seller.new(name: "Seller GmbH", postal_address: SELLER_ADDRESS, legal_registration_id: identifier)
+    buyer = Outgoing::Buyer.new(name: "Buyer AG", postal_address: BUYER_ADDRESS, legal_registration_id: identifier)
+
+    assert_equal ["5923183878011", "0088"], seller.to_seller.legal_registration_id.then { |id| [id.value, id.scheme] }
+    assert_equal ["5923183878011", "0088"], buyer.to_buyer.legal_registration_id.then { |id| [id.value, id.scheme] }
+    assert_raises(ArgumentError) do
+      Outgoing::Seller.new(name: "Seller GmbH", postal_address: SELLER_ADDRESS, legal_registration_id: "HRB 12345")
+    end
+    assert_raises(ArgumentError) do
+      Outgoing::Buyer.new(name: "Buyer AG", postal_address: BUYER_ADDRESS, legal_registration_id: "FN 123456a")
+    end
+  end
+
+  def test_the_builders_set_the_legal_registration_identifier_with_its_scheme
+    builder = Outgoing::SellerBuilder.new(name: "Seller GmbH")
+    builder.postal_address(country_code: "DE")
+    builder.legal_registration_id(value: "HRB 12345", scheme: "0204")
+
+    assert_equal Outgoing::Identifier.new(value: "HRB 12345", scheme: "0204"), builder.to_seller.legal_registration_id
+
+    builder = Outgoing::BuyerBuilder.new(name: "Buyer AG")
+    builder.postal_address(country_code: "AT")
+    builder.legal_registration_id(value: "FN 123456a")
+
+    assert_equal Outgoing::Identifier.new(value: "FN 123456a"), builder.to_buyer.legal_registration_id
   end
 
   def test_seller_refuses_a_missing_name
@@ -109,6 +140,25 @@ class OutgoingPartiesTest < Minitest::Test
 
       assert_equal ["BR-50"], error.rules
     end
+  end
+
+  # BR-61 and PEPPOL-EN16931-R061; both Schematrons compare the code with
+  # normalize-space. R061 is a finding, which the document decides by BT-24
+  def test_payment_instructions_refuse_a_credit_transfer_without_account_and_find_a_direct_debit_without_mandate
+    ["30", " 58 "].each do |code|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Outgoing::PaymentInstructions.new(payment_means_code: code) }
+
+      assert_equal [["BR-61"], "BT-84"], [error.rules, error.business_term], code
+    end
+    ["49", " 59 "].each do |code|
+      findings = Outgoing::PaymentInstructions.new(payment_means_code: code).findings
+
+      assert_equal [["PEPPOL-EN16931-R061", "BT-89"]], findings.map { |finding| [finding.rule, finding.business_term] }, code
+    end
+
+    assert_empty Outgoing::PaymentInstructions.new(payment_means_code: "59", mandate_reference: "MANDATE-1",
+      debited_account_id: "DE02100100109307118603").findings
+    assert Outgoing::PaymentInstructions.new(payment_means_code: "10")
   end
 
   def test_payment_instructions_refuse_a_card_holder_without_card_number

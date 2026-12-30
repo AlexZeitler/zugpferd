@@ -1,4 +1,7 @@
 require_relative "checked_copy"
+require_relative "mandatory"
+require_relative "code"
+require_relative "finding"
 
 module Zugpferd
   module Outgoing
@@ -17,6 +20,9 @@ module Zugpferd
     # (BT-84, BR-50), the card holder name (BT-88) only with the card number
     # (BT-87, which EN 16931 requires in BG-18). The writers would otherwise
     # refuse them with {UnwritableValueError}, after the document was built.
+    # And a credit transfer (30, 58) is refused without the account (BR-61).
+    # A direct debit (49, 59) without the mandate reference is a finding
+    # (PEPPOL-EN16931-R061), fatal for an XRechnung only, see {Finding}.
     #
     # It is a Data class, see {CheckedCopy}.
     #
@@ -45,15 +51,37 @@ module Zugpferd
     class PaymentInstructions
       include CheckedCopy
 
+      # Payment means codes of a credit transfer, which need the account (BR-61)
+      CREDIT_TRANSFER_CODES = %w[30 58].freeze
+
+      # Payment means codes of a direct debit, which need the mandate
+      # reference in an XRechnung (PEPPOL-EN16931-R061)
+      DIRECT_DEBIT_CODES = %w[49 59].freeze
+
       # @raise [BusinessRuleError] if BT-85 or BT-86 comes without BT-84
-      #   (BR-50), or BT-88 without BT-87
+      #   (BR-50), BT-88 without BT-87, or BT-84 is missing for the payment
+      #   means code of a credit transfer (BR-61)
       def initialize(payment_means_code:, payment_id: nil, account_id: nil, account_name: nil,
         payment_service_provider_id: nil, card_account_id: nil, card_holder_name: nil,
         card_network_id: nil, mandate_reference: nil, creditor_reference_id: nil,
         debited_account_id: nil)
+        Mandatory.check(payment_means_code, "BR-49", "BT-81", "the payment instructions have a payment means code")
+        Code.check(payment_means_code, "BR-CL-16", "BT-81", "UNTDID 4461")
         super
         check_account
         check_card
+        check_credit_transfer
+      end
+
+      # @return [Array<Finding>] the rules whose level depends on the
+      #   specification identifier (BT-24), see {Finding}: a direct debit
+      #   without the mandate reference (PEPPOL-EN16931-R061)
+      def findings
+        code = payment_means_code.to_s.strip
+        return [] unless DIRECT_DEBIT_CODES.include?(code) && !Mandatory.given?(mandate_reference)
+
+        [Finding.new(rule: "PEPPOL-EN16931-R061", business_term: "BT-89",
+          requirement: "a direct debit (payment means code #{code}) has the mandate reference identifier")]
       end
 
       # @return [Model::PaymentInstructions]
@@ -100,6 +128,15 @@ module Zugpferd
 
         raise BusinessRuleError.new(["BR-50"], business_terms.join("/"),
           "a credit transfer (BG-17) has the payment account identifier (BT-84)")
+      end
+
+      # Both Schematrons compare the code with normalize-space
+      def check_credit_transfer
+        code = payment_means_code.to_s.strip
+        return unless CREDIT_TRANSFER_CODES.include?(code) && !Mandatory.given?(account_id)
+
+        raise BusinessRuleError.new(["BR-61"], "BT-84",
+          "a credit transfer (payment means code #{code}) has the payment account identifier")
       end
 
       # BT-87 is mandatory in BG-18 by its cardinality, which has no rule number

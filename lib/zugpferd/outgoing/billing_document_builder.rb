@@ -10,6 +10,8 @@ require_relative "payment_instructions"
 require_relative "preceding_invoice"
 require_relative "additional_document"
 require_relative "invoice_note"
+require_relative "payee"
+require_relative "seller_tax_representative"
 
 module Zugpferd
   module Outgoing
@@ -23,7 +25,10 @@ module Zugpferd
     # everything to {BillingDocument.new}, which derives the totals.
     #
     # @example
-    #   Zugpferd::Outgoing::BillingDocument.build(number: "RE-1", issue_date: Date.today) do |invoice|
+    #   Zugpferd::Outgoing::BillingDocument.build(
+    #     number: "RE-1", issue_date: Date.today,
+    #     specification_identifier: Zugpferd::Outgoing::BillingDocument::EN16931
+    #   ) do |invoice|
     #     invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
     #       seller.postal_address(country_code: "DE", city_name: "Berlin", postal_zone: "10115")
     #     end
@@ -36,10 +41,11 @@ module Zugpferd
     class BillingDocumentBuilder
       # The attributes of {BillingDocument.new} that are no collection,
       # settable in the block as well
-      attr_writer :number, :issue_date, :seller, :buyer, :type_code, :currency_code,
+      attr_writer :number, :issue_date, :seller, :buyer, :payee, :seller_tax_representative, :type_code,
+        :currency_code,
         :prepaid_amount, :rounding_amount, :tax_currency_code, :tax_amount_in_tax_currency,
         :invoicing_period, :due_date, :delivery_date, :deliver_to_address,
-        :payment_instructions, :payment_terms, :customization_id, :profile_id,
+        :payment_instructions, :payment_terms, :specification_identifier, :business_process_type,
         :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
         :project_reference, :buyer_accounting_reference
 
@@ -94,6 +100,25 @@ module Zugpferd
         builder = BuyerBuilder.new(**attributes)
         yield builder if block_given?
         @buyer = builder.to_buyer
+      end
+
+      # Sets the payee (BG-10), if it is not the seller.
+      #
+      # @param attributes [Hash] attributes of {Payee.new}
+      # @return [Payee]
+      def payee(**attributes)
+        @payee = Payee.new(**attributes)
+      end
+
+      # Sets the seller tax representative party (BG-11).
+      #
+      # @param name [String] BT-62
+      # @param vat_identifier [String] BT-63
+      # @param postal_address [Hash] attributes of {SellerTaxRepresentativeAddress.new} (BG-12)
+      # @return [SellerTaxRepresentative]
+      def seller_tax_representative(name:, vat_identifier:, postal_address:)
+        @seller_tax_representative = SellerTaxRepresentative.new(name: name, vat_identifier: vat_identifier,
+          postal_address: SellerTaxRepresentativeAddress.new(**postal_address))
       end
 
       # Adds a line (BG-25).
@@ -197,7 +222,8 @@ module Zugpferd
       #   line (BR-16)
       def to_document
         BillingDocument.new(
-          number: @number, issue_date: @issue_date, seller: @seller, buyer: @buyer, lines: @lines,
+          number: @number, issue_date: @issue_date, seller: @seller, buyer: @buyer, payee: @payee,
+          seller_tax_representative: @seller_tax_representative, lines: @lines,
           type_code: @type_code, currency_code: @currency_code, allowance_charges: @allowance_charges,
           prepaid_amount: @prepaid_amount, rounding_amount: @rounding_amount, vat_amounts: @vat_amounts,
           tax_currency_code: @tax_currency_code, tax_amount_in_tax_currency: @tax_amount_in_tax_currency,
@@ -205,7 +231,7 @@ module Zugpferd
           deliver_to_address: @deliver_to_address, payment_instructions: @payment_instructions,
           payment_terms: @payment_terms, preceding_invoices: @preceding_invoices,
           additional_documents: @additional_documents,
-          customization_id: @customization_id, profile_id: @profile_id, notes: @notes,
+          specification_identifier: @specification_identifier, business_process_type: @business_process_type, notes: @notes,
           buyer_reference: @buyer_reference, purchase_order_reference: @purchase_order_reference,
           seller_order_reference: @seller_order_reference, contract_reference: @contract_reference,
           project_reference: @project_reference, buyer_accounting_reference: @buyer_accounting_reference

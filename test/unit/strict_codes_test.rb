@@ -1,8 +1,12 @@
 require "test_helper"
 
-# Writers with strict: true raise for a code that is not in its code list of
-# EN 16931 (BR-CL-01 to BR-CL-26) instead of writing it: each is a finding of
+# Writers raise for a code that is not in its code list of EN 16931
+# (BR-CL-01 to BR-CL-26) instead of writing it: each is a finding of
 # the StrictError, next to those of the amounts (see StrictAmountsTest).
+# Unless the specification identifier (BT-24) lowers the rule or takes the
+# code from a list of its own, as KoSIT validates an XRechnung; see
+# Zugpferd::Specification. Most tests write an EN 16931 invoice, which CEN
+# validates alone.
 class StrictCodesTest < Minitest::Test
   include SampleInvoice
   include Zugpferd::Model
@@ -21,11 +25,11 @@ class StrictCodesTest < Minitest::Test
   end
 
   def test_raises_for_a_unit_code_that_is_in_no_code_list
-    invoice = build_sample_invoice
+    invoice = build_en16931_invoice
     invoice.line_items.first.unit_code = "Stk"
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
 
       assert_equal 1, error.findings.size
       assert_equal "BT-130", error.findings.first.business_term
@@ -35,13 +39,13 @@ class StrictCodesTest < Minitest::Test
   end
 
   def test_raises_once_with_every_code_and_amount
-    invoice = build_sample_invoice
+    invoice = build_en16931_invoice
     invoice.line_items.first.unit_code = "Stk"
     invoice.seller.postal_address.country_code = "Germany"
     invoice.monetary_totals.payable_amount = BigDecimal("10.005")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
 
       assert_equal %w[BT-115 BT-130 BT-40], error.findings.map(&:business_term).sort
     end
@@ -93,14 +97,50 @@ class StrictCodesTest < Minitest::Test
       "BT-159" => ->(i) { i.line_items.first.item.origin_country_code = "Germany" }
     }.each do |business_term, change|
       WRITERS.each do |writer|
-        invoice = build_sample_invoice
+        invoice = build_en16931_invoice
         change.call(invoice)
         error = assert_raises(Zugpferd::StrictError, "#{business_term} #{writer}") do
-          writer.new(strict: true).write(invoice)
+          writer.new.write(invoice)
         end
 
         assert_equal [business_term], error.findings.map(&:business_term), "#{business_term} #{writer}"
       end
+    end
+  end
+
+  # KoSIT validates the unit codes (BR-CL-23) and the item standard
+  # identifier scheme (BR-CL-21) of an XRechnung as warnings
+  def test_writes_an_xrechnung_with_codes_kosit_reports_as_warnings
+    invoice = build_sample_invoice
+    invoice.line_items.first.unit_code = "Stk"
+    invoice.line_items.first.item.standard_identifier = Identifier.new(value: "1", scheme: "GTIN")
+
+    WRITERS.each do |writer|
+      assert_includes writer.new.write(invoice), "Stk"
+    end
+  end
+
+  # The XRechnung extension takes XR01 to XR03 as schemes (BR-DEX-04), and
+  # refuses what is in neither its list nor that of CEN under its own rule
+  def test_writes_the_codes_of_the_xrechnung_extension
+    extension = Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0_EXTENSION
+    invoice = build_sample_invoice
+    invoice.customization_id = extension
+    invoice.seller.identifiers << Identifier.new(value: "1", scheme: "XR01")
+
+    WRITERS.each { |writer| assert_includes writer.new.write(invoice), "XR01" }
+
+    invoice.seller.identifiers << Identifier.new(value: "2", scheme: "GLN")
+    WRITERS.each do |writer|
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
+
+      assert_equal 'BT-29-1 is not a valid code of BR-DEX-04: "GLN"', error.message
+    end
+
+    invoice = build_sample_invoice
+    invoice.seller.identifiers << Identifier.new(value: "1", scheme: "XR01")
+    WRITERS.each do |writer|
+      assert_raises(Zugpferd::StrictError, "XR01 is for the extension only") { writer.new.write(invoice) }
     end
   end
 
@@ -109,7 +149,7 @@ class StrictCodesTest < Minitest::Test
     invoice = build_sample_invoice
     invoice.tax_breakdown.subtotals.first.currency_code = "EURO"
 
-    error = assert_raises(Zugpferd::StrictError) { Zugpferd::UBL::Writer.new(strict: true).write(invoice) }
+    error = assert_raises(Zugpferd::StrictError) { Zugpferd::UBL::Writer.new.write(invoice) }
     assert_equal ["BT-116"], error.findings.map(&:business_term)
   end
 
@@ -121,18 +161,18 @@ class StrictCodesTest < Minitest::Test
       invoice = build_sample_invoice
       invoice.allowance_charges << allowance_charge(charge, reason: "x", currency_code: "EURO")
 
-      error = assert_raises(Zugpferd::StrictError) { Zugpferd::UBL::Writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { Zugpferd::UBL::Writer.new.write(invoice) }
       assert_equal [business_term], error.findings.map(&:business_term)
     end
 
     invoice = build_sample_invoice
     invoice.allowance_charges << allowance_charge(false, reason: "x", currency_code: "EUR")
     invoice.allowance_charges << allowance_charge(true, reason: "y")
-    assert Zugpferd::UBL::Writer.new(strict: true).write(invoice)
+    assert Zugpferd::UBL::Writer.new.write(invoice)
   end
 
   # A VAT breakdown without a currency of its own is in the invoice currency
-  # (BT-5): strict mode checks that one, and writes no empty currencyID
+  # (BT-5): the writer checks that one, and writes no empty currencyID
   def test_writes_a_vat_breakdown_without_a_currency_in_the_invoice_currency
     invoice = build_sample_invoice
     invoice.currency_code = "USD"
@@ -140,7 +180,7 @@ class StrictCodesTest < Minitest::Test
     invoice.tax_breakdown.subtotals.first.currency_code = nil
 
     WRITERS.each do |writer|
-      doc = Nokogiri::XML(writer.new(strict: true).write(invoice))
+      doc = Nokogiri::XML(writer.new.write(invoice))
       currencies = doc.xpath("//@currencyID").map(&:value)
 
       assert_equal %w[USD], currencies.uniq, writer.name
@@ -161,19 +201,19 @@ class StrictCodesTest < Minitest::Test
     invoice.line_items.first.price.base_quantity = 1
     invoice.line_items.first.price.base_quantity_unit_code = "HUR"
 
-    WRITERS.each { |writer| writer.new(strict: true).write(invoice) }
+    WRITERS.each { |writer| writer.new.write(invoice) }
   end
 
   # The UBL Schematron allows SEPA as the scheme of an identifier of the
   # seller (BT-29-1), where the UBL writer refuses it, as it writes the
   # creditor identifier (BT-90) there; the CII Schematron not at all. So
-  # strict mode allows the ISO 6523 ICD list only
+  # the writers allow the ISO 6523 ICD list only
   def test_refuses_sepa_as_the_scheme_of_a_buyer_identifier
     invoice = build_sample_invoice
     invoice.buyer.identifier = Identifier.new(value: "DE98ZZZ09999999999", scheme: "SEPA")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
       assert_equal ["BT-46-1"], error.findings.map(&:business_term), writer.name
     end
   end
@@ -186,7 +226,7 @@ class StrictCodesTest < Minitest::Test
     invoice.tax_breakdown.subtotals.first.exemption_reason_code = "vatex-eu-o"
 
     WRITERS.each do |writer|
-      assert_includes writer.new(strict: true).write(invoice), "vatex-eu-o"
+      assert_includes writer.new.write(invoice), "vatex-eu-o"
     end
   end
 
@@ -196,7 +236,7 @@ class StrictCodesTest < Minitest::Test
     invoice.additional_documents << attachment(" application/pdf")
 
     WRITERS.each do |writer|
-      error = assert_raises(Zugpferd::StrictError) { writer.new(strict: true).write(invoice) }
+      error = assert_raises(Zugpferd::StrictError) { writer.new.write(invoice) }
       assert_equal ["BT-125-1"], error.findings.map(&:business_term)
     end
   end
@@ -211,20 +251,18 @@ class StrictCodesTest < Minitest::Test
     invoice = build_sample_invoice
     invoice.seller.postal_address.country_code = code
 
-    Zugpferd::UBL::Writer.new(strict: true).write(invoice)
-    assert_raises(Zugpferd::StrictError) { Zugpferd::CII::Writer.new(strict: true).write(invoice) }
-  end
-
-  def test_writes_any_code_by_default
-    invoice = build_sample_invoice
-    invoice.line_items.first.unit_code = "Stk"
-
-    WRITERS.each do |writer|
-      assert_includes writer.new.write(invoice), "Stk"
-    end
+    Zugpferd::UBL::Writer.new.write(invoice)
+    assert_raises(Zugpferd::StrictError) { Zugpferd::CII::Writer.new.write(invoice) }
   end
 
   private
+
+  # The sample as an EN 16931 invoice, which CEN validates alone
+  def build_en16931_invoice
+    invoice = build_sample_invoice
+    invoice.customization_id = Zugpferd::Outgoing::BillingDocument::EN16931
+    invoice
+  end
 
   def allowance_charge(charge, **attributes)
     AllowanceCharge.new(charge_indicator: charge, amount: 1, tax_category_code: "S", tax_percent: 19, **attributes)

@@ -1,4 +1,7 @@
 require "bigdecimal"
+require_relative "code_list"
+require_relative "specification"
+require_relative "sanitizing_document"
 
 module Zugpferd
   # Converts model values into the text of XML elements for the writers.
@@ -9,43 +12,40 @@ module Zugpferd
 
     private
 
-    # Like {#format_decimal}, for an amount. A writer with +strict: true+
-    # records a finding for one that is no decimal or has more decimals than
-    # an amount may have, such as an unrounded 10.005, and writes it all the
-    # same; see {#raise_strict_findings}.
+    # Like {#format_decimal}, for an amount. Records a finding for one that
+    # is no decimal or has more decimals than an amount may have, such as an
+    # unrounded 10.005; see {#raise_findings}.
     #
     # @param business_term [String] the business term, for the finding
     def format_amount(value, business_term)
       text = format_decimal(value)
-      return text unless @strict
-
       decimal = BigDecimal(text, exception: false)
       return text if decimal && decimal == decimal.round(AMOUNT_DECIMALS)
 
-      @strict_findings << InvalidValueError.new(business_term, text, "amount of at most #{AMOUNT_DECIMALS} decimals")
+      @findings << InvalidValueError.new(business_term, text, "amount of at most #{AMOUNT_DECIMALS} decimals")
       text
     end
 
-    # Returns +code+ as it is. A writer with +strict: true+ records a finding
-    # for a code that is not in the code list of +rule+, such as "Stk" as a
-    # unit code, as the Schematron of EN 16931 would reject it, and writes it
-    # all the same; see {#raise_strict_findings}. Like the Schematron it
-    # ignores whitespace around the code, except for MIME codes (BR-CL-24),
-    # and case for VAT exemption reasons (BR-CL-22). The lists are those of
-    # the writer's syntax, in its +CODE_LISTS+.
+    # Returns +code+ as it is, and records a finding for a code that the
+    # validator of the document's specification identifier (BT-24,
+    # +@specification_identifier+) rejects; see {#raise_findings}. That is a
+    # code outside the CEN code list of +rule+, such as "Stk" as a unit code
+    # in an EN 16931 invoice, unless the specification lowers the rule, as
+    # XRechnung does for unit codes, or takes the code from a list of its
+    # own, as the XRechnung extension does with XR01; see {Specification}.
+    # It reads the code as the Schematron of the writer's syntax does, see
+    # {CodeList}.
     #
     # @param code [String, nil] the code; nil is not checked
-    # @param rule [String] the code list rule, e.g. "BR-CL-23"
+    # @param rule [String] the code list rule of CEN, e.g. "BR-CL-23"
     # @param business_term [String] the business term, for the finding
     def format_code(code, rule, business_term)
-      return code unless @strict && code
+      return code if code.nil?
 
-      normalized = code.to_s
-      normalized = normalized.strip unless rule == "BR-CL-24"
-      normalized = normalized.upcase if rule == "BR-CL-22"
-      return code if self.class::CODE_LISTS.fetch(rule).include?(normalized)
+      broken, level = Specification.code_finding(@specification_identifier, written(code), rule, [self.class::SYNTAX])
+      return code unless level == :fatal
 
-      @strict_findings << InvalidValueError.new(business_term, code.to_s, "code of #{rule}")
+      @findings << InvalidValueError.new(business_term, code.to_s, "code of #{broken}")
       code
     end
 
@@ -63,13 +63,23 @@ module Zugpferd
       format_code(currency_code, "BR-CL-03", business_term)
     end
 
+    # A code as the writer writes it, see {SanitizingDocument.characters}.
+    # Text that is no valid UTF-8 is returned as it is: the writer raises
+    # for it where it writes it, with the element's name
+    def written(code)
+      text = code.to_s
+      return text unless text.encoding == Encoding::UTF_8 && text.valid_encoding?
+
+      SanitizingDocument.characters(text)
+    end
+
     # Raises the findings {#format_amount} and {#format_code} recorded, all
-    # in one error. A writer empties +@strict_findings+ before it writes a
+    # in one error. A writer empties +@findings+ before it writes a
     # document and calls this when it has written it.
     #
     # @raise [StrictError] if there is at least one finding
-    def raise_strict_findings
-      raise StrictError.new(@strict_findings) unless @strict_findings.empty?
+    def raise_findings
+      raise StrictError.new(@findings) unless @findings.empty?
     end
 
     # The business term of a value of an allowance or charge, of the

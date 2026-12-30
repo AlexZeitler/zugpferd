@@ -16,7 +16,7 @@ class OutgoingReaderBoundaryTest < Minitest::Test
 
   READERS.each do |syntax, (writer, reader)|
     define_method("test_#{syntax.downcase}_reader_returns_what_outgoing_refuses") do
-      doc = reader.new.read(writer.new.write(invoice_against_the_rules))
+      doc = reader.new.read(written_against_the_rules(writer))
       line = doc.line_items.first
       subtotal = doc.tax_breakdown.subtotals.first
 
@@ -32,7 +32,7 @@ class OutgoingReaderBoundaryTest < Minitest::Test
   def test_ubl_reader_returns_a_vat_breakdown_in_another_currency
     invoice = invoice_against_the_rules
     invoice.tax_breakdown.subtotals.first.currency_code = "USD"
-    doc = Zugpferd::UBL::Reader.new.read(Zugpferd::UBL::Writer.new.write(invoice))
+    doc = Zugpferd::UBL::Reader.new.read(written_against_the_rules(Zugpferd::UBL::Writer, invoice))
 
     assert_equal "EUR", doc.currency_code
     assert_equal %w[USD], doc.tax_breakdown.subtotals.map(&:currency_code)
@@ -54,13 +54,19 @@ class OutgoingReaderBoundaryTest < Minitest::Test
 
   private
 
-  # A line net amount with three decimals, a negative price, S at 0 %, a line
-  # period that ends before it starts, E without an exemption reason, and an
-  # amount due that follows from nothing
+  # The writers refuse an amount with three decimals, so the line net amount
+  # is written as 10.01 and set to 10.005 in the XML
+  def written_against_the_rules(writer, invoice = invoice_against_the_rules)
+    writer.new.write(invoice).sub(">10.01<", ">10.005<")
+  end
+
+  # A line net amount with three decimals (see written_against_the_rules), a
+  # negative price, S at 0 %, a line period that ends before it starts, E
+  # without an exemption reason, and an amount due that follows from nothing
   def invoice_against_the_rules
     invoice = build_sample_invoice
     line = invoice.line_items.first
-    line.line_extension_amount = "10.005"
+    line.line_extension_amount = "10.01"
     line.price.amount = "-5"
     line.item.tax_percent = "0"
     line.period_start_date = Date.new(2024, 6, 30)

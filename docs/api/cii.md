@@ -38,7 +38,7 @@ writer = Zugpferd::CII::Writer.new
 xml_string = writer.write(invoice)
 ```
 
-`Writer.new(strict: true)` raises `Zugpferd::StrictError` for the amounts with more than two decimals and the codes that are not in their code list instead of writing them, see [Strict Mode](/guide/writing#strict-mode).
+The writer raises `Zugpferd::StrictError` for the amounts with more than two decimals and the codes that are not in their code list instead of writing them, see [Amounts and Codes the Writers Refuse](/guide/writing#amounts-and-codes-the-writers-refuse).
 
 ### `write(invoice) → String`
 
@@ -51,7 +51,7 @@ Serializes a billing document to a CII CrossIndustryInvoice XML string.
 
 **Raises:**
 - `Zugpferd::UnwritableValueError` if there is more than one preceding invoice (BG-3), if the payment account name (BT-85) or the payment service provider identifier (BT-86) comes without the payment account identifier (BT-84), if the value added tax point date (BT-7) or its code (BT-8) comes without a VAT breakdown entry (BG-23), or if an item price discount (BT-147) comes without the gross price (BT-148), see [Data the Writers Refuse](/guide/writing#data-the-writers-refuse)
-- `Zugpferd::StrictError` with `strict: true`, if an amount has more than two decimals or a code is not in its code list; it holds every such value, see [Strict Mode](/guide/writing#strict-mode)
+- `Zugpferd::StrictError` if an amount has more than two decimals or a code is not in its code list; it holds every such value, see [Amounts and Codes the Writers Refuse](/guide/writing#amounts-and-codes-the-writers-refuse)
 
 ## CII Namespaces
 
