@@ -80,12 +80,12 @@ module Zugpferd
 
         def build_exchanged_document(xml, doc)
           xml["rsm"].ExchangedDocument do
-            xml["ram"].ID doc.number
-            xml["ram"].TypeCode doc.type_code
-            xml["ram"].IssueDateTime { date_time_string(xml, doc.issue_date) }
+            xml["ram"].ID doc.number if doc.number
+            xml["ram"].TypeCode doc.type_code if doc.type_code
+            xml["ram"].IssueDateTime { date_time_string(xml, doc.issue_date) } if doc.issue_date
             doc.notes.each do |note|
               xml["ram"].IncludedNote do
-                xml["ram"].Content note.content
+                xml["ram"].Content note.content if note.content
                 xml["ram"].SubjectCode note.subject_code if note.subject_code
               end
             end
@@ -144,7 +144,7 @@ module Zugpferd
 
         def build_additional_document(xml, ad)
           xml["ram"].AdditionalReferencedDocument do
-            xml["ram"].IssuerAssignedID ad.id
+            xml["ram"].IssuerAssignedID ad.id if ad.id
             xml["ram"].URIID ad.external_uri if ad.external_uri
             xml["ram"].TypeCode ADDITIONAL_DOCUMENT_TYPE_CODE
             xml["ram"].Name ad.description if ad.description
@@ -166,7 +166,7 @@ module Zugpferd
         # BG-11. The CII syntax rules allow nothing else in it (CII-SR-282 to CII-SR-291)
         def build_tax_representative(xml, representative)
           xml["ram"].SellerTaxRepresentativeTradeParty do
-            xml["ram"].Name representative.name
+            xml["ram"].Name representative.name if representative.name
             build_postal_address(xml, representative.postal_address, "BT-69") if representative.postal_address
             if representative.vat_identifier
               xml["ram"].SpecifiedTaxRegistration do
@@ -180,7 +180,7 @@ module Zugpferd
         def build_payee(xml, payee)
           xml["ram"].PayeeTradeParty do
             build_party_identifier(xml, payee.identifier) if payee.identifier
-            xml["ram"].Name payee.name
+            xml["ram"].Name payee.name if payee.name
             if payee.legal_registration_id
               xml["ram"].SpecifiedLegalOrganization do
                 build_legal_registration_id(xml, payee.legal_registration_id)
@@ -217,7 +217,7 @@ module Zugpferd
                 schemeID: identifier.scheme)
             end
 
-            xml["ram"].Name party.name
+            xml["ram"].Name party.name if party.name
 
             xml["ram"].Description party.legal_form if seller && party.legal_form
 
@@ -264,7 +264,7 @@ module Zugpferd
             xml["ram"].LineTwo addr.additional_street_name if addr.additional_street_name
             xml["ram"].LineThree addr.address_line_3 if addr.address_line_3
             xml["ram"].CityName addr.city_name if addr.city_name
-            xml["ram"].CountryID addr.country_code
+            xml["ram"].CountryID addr.country_code if addr.country_code
             xml["ram"].CountrySubDivisionName addr.country_subdivision if addr.country_subdivision
           end
         end
@@ -331,7 +331,7 @@ module Zugpferd
             end
 
             xml["ram"].TaxCurrencyCode doc.tax_currency_code if doc.tax_currency_code
-            xml["ram"].InvoiceCurrencyCode doc.currency_code
+            xml["ram"].InvoiceCurrencyCode doc.currency_code if doc.currency_code
 
             build_payee(xml, doc.payee) if doc.payee
 
@@ -371,7 +371,7 @@ module Zugpferd
 
         def build_preceding_invoice(xml, preceding)
           xml["ram"].InvoiceReferencedDocument do
-            xml["ram"].IssuerAssignedID preceding.number
+            xml["ram"].IssuerAssignedID preceding.number if preceding.number
             if preceding.issue_date
               xml["ram"].FormattedIssueDateTime { date_time_string(xml, preceding.issue_date, prefix: "qdt") }
             end
@@ -393,7 +393,7 @@ module Zugpferd
           credit_transfers = payment.credit_transfers.empty? ? [nil] : payment.credit_transfers
           credit_transfers.each_with_index do |credit_transfer, index|
             xml["ram"].SpecifiedTradeSettlementPaymentMeans do
-              xml["ram"].TypeCode payment.payment_means_code
+              xml["ram"].TypeCode payment.payment_means_code if payment.payment_means_code
               build_first_payment_means(xml, payment) if index.zero?
               build_credit_transfer(xml, credit_transfer) if credit_transfer&.account_id
             end
@@ -438,11 +438,11 @@ module Zugpferd
         # allows one, and its code (BT-8) in each, the one value CII-SR-462 allows
         def build_tax_subtotal(xml, sub, doc, first:)
           xml["ram"].ApplicableTradeTax do
-            xml["ram"].CalculatedAmount decimal(sub.tax_amount)
+            xml["ram"].CalculatedAmount decimal(sub.tax_amount) if sub.tax_amount
             xml["ram"].TypeCode "VAT"
             xml["ram"].ExemptionReason sub.exemption_reason if sub.exemption_reason
-            xml["ram"].BasisAmount decimal(sub.taxable_amount)
-            xml["ram"].CategoryCode sub.category_code
+            xml["ram"].BasisAmount decimal(sub.taxable_amount) if sub.taxable_amount
+            xml["ram"].CategoryCode sub.category_code if sub.category_code
             xml["ram"].ExemptionReasonCode sub.exemption_reason_code if sub.exemption_reason_code
             if first && doc.tax_point_date
               xml["ram"].TaxPointDate do
@@ -464,11 +464,11 @@ module Zugpferd
         # (BT-5); BT-111 in the VAT accounting currency (BT-6)
         def build_monetary_total(xml, totals, tax_breakdown, currency_code, tax_currency_code)
           xml["ram"].SpecifiedTradeSettlementHeaderMonetarySummation do
-            xml["ram"].LineTotalAmount decimal(totals.line_extension_amount)
+            xml["ram"].LineTotalAmount decimal(totals.line_extension_amount) if totals.line_extension_amount
             xml["ram"].ChargeTotalAmount decimal(totals.charge_total_amount) if totals.charge_total_amount
             xml["ram"].AllowanceTotalAmount decimal(totals.allowance_total_amount) if totals.allowance_total_amount
-            xml["ram"].TaxBasisTotalAmount decimal(totals.tax_exclusive_amount)
-            if tax_breakdown
+            xml["ram"].TaxBasisTotalAmount decimal(totals.tax_exclusive_amount) if totals.tax_exclusive_amount
+            if tax_breakdown&.tax_amount
               xml["ram"].TaxTotalAmount(decimal(tax_breakdown.tax_amount),
                 currencyID: tax_breakdown.currency_code || currency_code)
             end
@@ -477,20 +477,20 @@ module Zugpferd
                 currencyID: tax_currency_code)
             end
             xml["ram"].RoundingAmount decimal(totals.payable_rounding_amount) if totals.payable_rounding_amount
-            xml["ram"].GrandTotalAmount decimal(totals.tax_inclusive_amount)
+            xml["ram"].GrandTotalAmount decimal(totals.tax_inclusive_amount) if totals.tax_inclusive_amount
             xml["ram"].TotalPrepaidAmount decimal(totals.prepaid_amount) if totals.prepaid_amount
-            xml["ram"].DuePayableAmount decimal(totals.payable_amount)
+            xml["ram"].DuePayableAmount decimal(totals.payable_amount) if totals.payable_amount
           end
         end
 
         def build_allowance_charge(xml, ac)
           xml["ram"].SpecifiedTradeAllowanceCharge do
-            xml["ram"].ChargeIndicator do
-              xml["udt"].Indicator ac.charge_indicator.to_s
+            unless ac.charge_indicator.nil?
+              xml["ram"].ChargeIndicator { xml["udt"].Indicator ac.charge_indicator.to_s }
             end
             xml["ram"].CalculationPercent decimal(ac.multiplier_factor) if ac.multiplier_factor
             xml["ram"].BasisAmount decimal(ac.base_amount) if ac.base_amount
-            xml["ram"].ActualAmount decimal(ac.amount)
+            xml["ram"].ActualAmount decimal(ac.amount) if ac.amount
             xml["ram"].ReasonCode ac.reason_code if ac.reason_code
             xml["ram"].Reason ac.reason if ac.reason
             if ac.tax_category_code
@@ -506,7 +506,7 @@ module Zugpferd
         def build_line_item(xml, line)
           xml["ram"].IncludedSupplyChainTradeLineItem do
             xml["ram"].AssociatedDocumentLineDocument do
-              xml["ram"].LineID line.id
+              xml["ram"].LineID line.id if line.id
               if line.note
                 xml["ram"].IncludedNote do
                   xml["ram"].Content line.note
@@ -525,7 +525,7 @@ module Zugpferd
               build_gross_price(xml, line.price) if line.price&.gross_amount
               if line.price
                 xml["ram"].NetPriceProductTradePrice do
-                  xml["ram"].ChargeAmount decimal(line.price.amount)
+                  xml["ram"].ChargeAmount decimal(line.price.amount) if line.price.amount
                   if line.price.base_quantity
                     attrs = {}
                     attrs[:unitCode] = line.price.base_quantity_unit_code if line.price.base_quantity_unit_code
@@ -536,8 +536,9 @@ module Zugpferd
             end
 
             xml["ram"].SpecifiedLineTradeDelivery do
-              xml["ram"].BilledQuantity(decimal(line.invoiced_quantity),
-                unitCode: line.unit_code)
+              if line.invoiced_quantity
+                xml["ram"].BilledQuantity(decimal(line.invoiced_quantity), {unitCode: line.unit_code}.compact)
+              end
             end
 
             xml["ram"].SpecifiedLineTradeSettlement do
@@ -553,7 +554,7 @@ module Zugpferd
               line.allowance_charges.each { |ac| build_line_allowance_charge(xml, ac) }
 
               xml["ram"].SpecifiedTradeSettlementLineMonetarySummation do
-                xml["ram"].LineTotalAmount decimal(line.line_extension_amount)
+                xml["ram"].LineTotalAmount decimal(line.line_extension_amount) if line.line_extension_amount
               end
 
               if line.object_identifier
@@ -591,12 +592,12 @@ module Zugpferd
         # line has in its settlement
         def build_line_allowance_charge(xml, ac)
           xml["ram"].SpecifiedTradeAllowanceCharge do
-            xml["ram"].ChargeIndicator do
-              xml["udt"].Indicator ac.charge_indicator.to_s
+            unless ac.charge_indicator.nil?
+              xml["ram"].ChargeIndicator { xml["udt"].Indicator ac.charge_indicator.to_s }
             end
             xml["ram"].CalculationPercent decimal(ac.multiplier_factor) if ac.multiplier_factor
             xml["ram"].BasisAmount decimal(ac.base_amount) if ac.base_amount
-            xml["ram"].ActualAmount decimal(ac.amount)
+            xml["ram"].ActualAmount decimal(ac.amount) if ac.amount
             xml["ram"].ReasonCode ac.reason_code if ac.reason_code
             xml["ram"].Reason ac.reason if ac.reason
           end
@@ -622,12 +623,12 @@ module Zugpferd
             end
             xml["ram"].SellerAssignedID item.sellers_identifier if item.sellers_identifier
             xml["ram"].BuyerAssignedID item.buyers_identifier if item.buyers_identifier
-            xml["ram"].Name item.name
+            xml["ram"].Name item.name if item.name
             xml["ram"].Description item.description if item.description
             item.item_attributes.each do |attribute|
               xml["ram"].ApplicableProductCharacteristic do
-                xml["ram"].Description attribute.name
-                xml["ram"].Value attribute.value
+                xml["ram"].Description attribute.name if attribute.name
+                xml["ram"].Value attribute.value if attribute.value
               end
             end
             item.classifications.each { |classification| build_classification(xml, classification) }

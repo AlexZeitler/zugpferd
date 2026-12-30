@@ -15,8 +15,9 @@ module Zugpferd
       # It knows the syntax and nothing else: where each business term goes,
       # in which order, with which attributes, see {Zugpferd::UBL::Mapping}.
       # It checks no value, rounds no amount and refuses no code: what it is
-      # given has been decided by {Builder} or a converter. It refuses only
-      # what UBL has no place for, with {UnwritableValueError}.
+      # given has been decided by {Builder} or a converter. A value that is nil
+      # is left out. It refuses only what UBL has no place for, with
+      # {UnwritableValueError}.
       #
       # @example
       #   xml = Zugpferd::Syntax::UBL::Serializer.new.serialize(document)
@@ -66,21 +67,21 @@ module Zugpferd
         def build_document(xml, doc)
           xml["cbc"].CustomizationID doc.customization_id if doc.customization_id
           xml["cbc"].ProfileID doc.profile_id if doc.profile_id
-          xml["cbc"].ID doc.number
-          xml["cbc"].IssueDate format_date(doc.issue_date)
+          xml["cbc"].ID doc.number if doc.number
+          xml["cbc"].IssueDate format_date(doc.issue_date) if doc.issue_date
           # The XSD puts the VAT point date (BT-7) after the notes in an
           # Invoice, before the type code in a CreditNote
           if @credit_note
             build_tax_point_date(xml, doc)
-            xml["cbc"].CreditNoteTypeCode doc.type_code
+            xml["cbc"].CreditNoteTypeCode doc.type_code if doc.type_code
             build_notes(xml, doc.notes)
           else
             xml["cbc"].DueDate format_date(doc.due_date) if doc.due_date
-            xml["cbc"].InvoiceTypeCode doc.type_code
+            xml["cbc"].InvoiceTypeCode doc.type_code if doc.type_code
             build_notes(xml, doc.notes)
             build_tax_point_date(xml, doc)
           end
-          xml["cbc"].DocumentCurrencyCode doc.currency_code
+          xml["cbc"].DocumentCurrencyCode doc.currency_code if doc.currency_code
           xml["cbc"].TaxCurrencyCode doc.tax_currency_code if doc.tax_currency_code
           xml["cbc"].AccountingCost doc.buyer_accounting_reference if doc.buyer_accounting_reference
           xml["cbc"].BuyerReference doc.buyer_reference if doc.buyer_reference
@@ -171,9 +172,7 @@ module Zugpferd
               end
             end
             build_creditor_reference(xml, creditor_reference_id) if creditor_reference_id
-            xml["cac"].PartyName do
-              xml["cbc"].Name payee.name
-            end
+            build_party_name(xml, payee.name)
             if payee.legal_registration_id
               xml["cac"].PartyLegalEntity do
                 build_identifier(xml, "CompanyID", payee.legal_registration_id)
@@ -185,9 +184,7 @@ module Zugpferd
         # BG-11. The UBL syntax rules allow nothing else in it (UBL-CR-296 to UBL-CR-341)
         def build_tax_representative(xml, representative)
           xml["cac"].TaxRepresentativeParty do
-            xml["cac"].PartyName do
-              xml["cbc"].Name representative.name
-            end
+            build_party_name(xml, representative.name)
             build_postal_address(xml, representative.postal_address, "BT-69") if representative.postal_address
             if representative.vat_identifier
               xml["cac"].PartyTaxScheme do
@@ -197,6 +194,14 @@ module Zugpferd
                 end
               end
             end
+          end
+        end
+
+        def build_party_name(xml, name)
+          return unless name
+
+          xml["cac"].PartyName do
+            xml["cbc"].Name name
           end
         end
 
@@ -246,7 +251,7 @@ module Zugpferd
             end
 
             xml["cac"].PartyLegalEntity do
-              xml["cbc"].RegistrationName party.name
+              xml["cbc"].RegistrationName party.name if party.name
               if party.legal_registration_id
                 build_identifier(xml, "CompanyID", party.legal_registration_id)
               end
@@ -281,6 +286,8 @@ module Zugpferd
               xml["cbc"].Line addr.address_line_3
             end
           end
+          return unless addr.country_code
+
           xml["cac"].Country do
             xml["cbc"].IdentificationCode addr.country_code
           end
@@ -321,7 +328,7 @@ module Zugpferd
 
         def build_additional_document(xml, ad)
           xml["cac"].AdditionalDocumentReference do
-            xml["cbc"].ID ad.id
+            xml["cbc"].ID ad.id if ad.id
             xml["cbc"].DocumentDescription ad.description if ad.description
             if ad.content || ad.external_uri
               xml["cac"].Attachment do
@@ -351,7 +358,7 @@ module Zugpferd
         def build_preceding_invoice(xml, preceding)
           xml["cac"].BillingReference do
             xml["cac"].InvoiceDocumentReference do
-              xml["cbc"].ID preceding.number
+              xml["cbc"].ID preceding.number if preceding.number
               xml["cbc"].IssueDate format_date(preceding.issue_date) if preceding.issue_date
             end
           end
@@ -405,7 +412,7 @@ module Zugpferd
           # The payment means text (BT-82) is the name of the code
           attrs = {}
           attrs[:name] = payment.payment_means_text if first && payment.payment_means_text
-          xml["cbc"].PaymentMeansCode(code, attrs)
+          xml["cbc"].PaymentMeansCode(code, attrs) if code || attrs.any?
           xml["cbc"].PaymentDueDate format_date(due_date) if @credit_note && due_date
           xml["cbc"].PaymentID payment.payment_id if payment.payment_id
           build_card_account(xml, payment.payment_card) if first && payment.payment_card&.account_id
@@ -456,17 +463,16 @@ module Zugpferd
         # The amounts in the currency the model states, else in the invoice
         # currency (BT-5)
         def build_tax_total(xml, breakdown, currency_code)
+          return if breakdown.tax_amount.nil? && breakdown.subtotals.empty?
+
           xml["cac"].TaxTotal do
-            xml["cbc"].TaxAmount(decimal(breakdown.tax_amount),
-              currencyID: breakdown.currency_code || currency_code)
+            xml["cbc"].TaxAmount(decimal(breakdown.tax_amount), currencyID: breakdown.currency_code || currency_code) if breakdown.tax_amount
             breakdown.subtotals.each do |sub|
               xml["cac"].TaxSubtotal do
-                xml["cbc"].TaxableAmount(decimal(sub.taxable_amount),
-                  currencyID: sub.currency_code || currency_code)
-                xml["cbc"].TaxAmount(decimal(sub.tax_amount),
-                  currencyID: sub.currency_code || currency_code)
+                xml["cbc"].TaxableAmount(decimal(sub.taxable_amount), currencyID: sub.currency_code || currency_code) if sub.taxable_amount
+                xml["cbc"].TaxAmount(decimal(sub.tax_amount), currencyID: sub.currency_code || currency_code) if sub.tax_amount
                 xml["cac"].TaxCategory do
-                  xml["cbc"].ID sub.category_code
+                  xml["cbc"].ID sub.category_code if sub.category_code
                   xml["cbc"].Percent decimal(sub.percent) if sub.percent
                   xml["cbc"].TaxExemptionReasonCode sub.exemption_reason_code if sub.exemption_reason_code
                   xml["cbc"].TaxExemptionReason sub.exemption_reason if sub.exemption_reason
@@ -489,30 +495,14 @@ module Zugpferd
 
         def build_monetary_total(xml, totals, currency_code)
           xml["cac"].LegalMonetaryTotal do
-            xml["cbc"].LineExtensionAmount(decimal(totals.line_extension_amount),
-              currencyID: currency_code)
-            xml["cbc"].TaxExclusiveAmount(decimal(totals.tax_exclusive_amount),
-              currencyID: currency_code)
-            xml["cbc"].TaxInclusiveAmount(decimal(totals.tax_inclusive_amount),
-              currencyID: currency_code)
-            if totals.allowance_total_amount
-              xml["cbc"].AllowanceTotalAmount(decimal(totals.allowance_total_amount),
-                currencyID: currency_code)
-            end
-            if totals.charge_total_amount
-              xml["cbc"].ChargeTotalAmount(decimal(totals.charge_total_amount),
-                currencyID: currency_code)
-            end
-            if totals.prepaid_amount
-              xml["cbc"].PrepaidAmount(decimal(totals.prepaid_amount),
-                currencyID: currency_code)
-            end
-            if totals.payable_rounding_amount
-              xml["cbc"].PayableRoundingAmount(decimal(totals.payable_rounding_amount),
-                currencyID: currency_code)
-            end
-            xml["cbc"].PayableAmount(decimal(totals.payable_amount),
-              currencyID: currency_code)
+            xml["cbc"].LineExtensionAmount(decimal(totals.line_extension_amount), currencyID: currency_code) if totals.line_extension_amount
+            xml["cbc"].TaxExclusiveAmount(decimal(totals.tax_exclusive_amount), currencyID: currency_code) if totals.tax_exclusive_amount
+            xml["cbc"].TaxInclusiveAmount(decimal(totals.tax_inclusive_amount), currencyID: currency_code) if totals.tax_inclusive_amount
+            xml["cbc"].AllowanceTotalAmount(decimal(totals.allowance_total_amount), currencyID: currency_code) if totals.allowance_total_amount
+            xml["cbc"].ChargeTotalAmount(decimal(totals.charge_total_amount), currencyID: currency_code) if totals.charge_total_amount
+            xml["cbc"].PrepaidAmount(decimal(totals.prepaid_amount), currencyID: currency_code) if totals.prepaid_amount
+            xml["cbc"].PayableRoundingAmount(decimal(totals.payable_rounding_amount), currencyID: currency_code) if totals.payable_rounding_amount
+            xml["cbc"].PayableAmount(decimal(totals.payable_amount), currencyID: currency_code) if totals.payable_amount
           end
         end
 
@@ -521,11 +511,11 @@ module Zugpferd
         def build_allowance_charge(xml, ac, currency_code)
           currency_code = ac.currency_code || currency_code
           xml["cac"].AllowanceCharge do
-            xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
+            xml["cbc"].ChargeIndicator ac.charge_indicator.to_s unless ac.charge_indicator.nil?
             xml["cbc"].AllowanceChargeReasonCode ac.reason_code if ac.reason_code
             xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
             xml["cbc"].MultiplierFactorNumeric decimal(ac.multiplier_factor) if ac.multiplier_factor
-            xml["cbc"].Amount(decimal(ac.amount), currencyID: currency_code)
+            xml["cbc"].Amount(decimal(ac.amount), currencyID: currency_code) if ac.amount
             xml["cbc"].BaseAmount(decimal(ac.base_amount), currencyID: currency_code) if ac.base_amount
             if ac.tax_category_code
               xml["cac"].TaxCategory do
@@ -544,12 +534,12 @@ module Zugpferd
           quantity_method = @credit_note ? :CreditedQuantity : :InvoicedQuantity
 
           xml["cac"].send(line_method) do
-            xml["cbc"].ID line.id
+            xml["cbc"].ID line.id if line.id
             xml["cbc"].Note line.note if line.note
-            xml["cbc"].send(quantity_method, decimal(line.invoiced_quantity),
-              unitCode: line.unit_code)
-            xml["cbc"].LineExtensionAmount(decimal(line.line_extension_amount),
-              currencyID: currency_code)
+            if line.invoiced_quantity
+              xml["cbc"].send(quantity_method, decimal(line.invoiced_quantity), {unitCode: line.unit_code}.compact)
+            end
+            xml["cbc"].LineExtensionAmount(decimal(line.line_extension_amount), currencyID: currency_code) if line.line_extension_amount
             xml["cbc"].AccountingCost line.buyer_accounting_reference if line.buyer_accounting_reference
             build_line_period(xml, line) if line.period_start_date || line.period_end_date
             if line.purchase_order_line_reference
@@ -584,11 +574,11 @@ module Zugpferd
         # line has at its item
         def build_line_allowance_charge(xml, ac, currency_code)
           xml["cac"].AllowanceCharge do
-            xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
+            xml["cbc"].ChargeIndicator ac.charge_indicator.to_s unless ac.charge_indicator.nil?
             xml["cbc"].AllowanceChargeReasonCode ac.reason_code if ac.reason_code
             xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
             xml["cbc"].MultiplierFactorNumeric decimal(ac.multiplier_factor) if ac.multiplier_factor
-            xml["cbc"].Amount(decimal(ac.amount), currencyID: currency_code)
+            xml["cbc"].Amount(decimal(ac.amount), currencyID: currency_code) if ac.amount
             xml["cbc"].BaseAmount(decimal(ac.base_amount), currencyID: currency_code) if ac.base_amount
           end
         end
@@ -596,7 +586,7 @@ module Zugpferd
         def build_item(xml, item)
           xml["cac"].Item do
             xml["cbc"].Description item.description if item.description
-            xml["cbc"].Name item.name
+            xml["cbc"].Name item.name if item.name
             if item.buyers_identifier
               xml["cac"].BuyersItemIdentification do
                 xml["cbc"].ID item.buyers_identifier
@@ -629,8 +619,8 @@ module Zugpferd
             end
             item.item_attributes.each do |attribute|
               xml["cac"].AdditionalItemProperty do
-                xml["cbc"].Name attribute.name
-                xml["cbc"].Value attribute.value
+                xml["cbc"].Name attribute.name if attribute.name
+                xml["cbc"].Value attribute.value if attribute.value
               end
             end
           end
@@ -648,7 +638,7 @@ module Zugpferd
 
         def build_price(xml, price, currency_code)
           xml["cac"].Price do
-            xml["cbc"].PriceAmount(decimal(price.amount), currencyID: currency_code)
+            xml["cbc"].PriceAmount(decimal(price.amount), currencyID: currency_code) if price.amount
             if price.base_quantity
               attrs = {}
               attrs[:unitCode] = price.base_quantity_unit_code if price.base_quantity_unit_code

@@ -1,4 +1,4 @@
-require_relative "../xml_input"
+require_relative "../reader"
 require_relative "document_adapter"
 require_relative "check"
 require_relative "../syntax/ubl"
@@ -14,8 +14,10 @@ module Zugpferd
     # @!attribute [r] xml
     #   @return [String]
     # @!attribute [r] findings
-    #   @return [Array<InvalidValueError>] empty if there is nothing to reject
-    Result = Data.define(:xml, :findings)
+    #   @return [Array<InvalidValueError>] the rules it breaks, of those {Check} knows
+    # @!attribute [r] unread
+    #   @return [Array<Reader::Unread>] what the source holds and +xml+ does not
+    Result = Data.define(:xml, :findings, :unread)
 
     # Converts someone else's invoice into a target syntax: reads it with
     # the reader of its syntax, which keeps what the document holds, and
@@ -35,23 +37,19 @@ module Zugpferd
 
       # @param xml [String, IO, Pathname, Nokogiri::XML::Document] UBL or CII XML, see {XmlInput}
       # @return [Result]
-      # @raise [ArgumentError] if the root element is of neither syntax
+      # @raise [UnknownSyntaxError] if the root element is of neither syntax
+      # @raise [Nokogiri::XML::SyntaxError, DoctypeError, InvalidValueError] as {Reader.read}
       # @raise [UnwritableValueError] if the target syntax has no place for
       #   a value, e.g. a ZUGFeRD invoice in UBL, which ZUGFeRD does not have
       def convert(xml)
-        root = XmlInput.root(xml)
-        model = source(root).reader.read(root.document)
-        check_specification(model.customization_id)
-        document = DocumentAdapter.document(model)
-        Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target))
+        reading = Reader.read(xml)
+        check_specification(reading.document.customization_id)
+        document = DocumentAdapter.document(reading.document)
+        Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target),
+          unread: reading.unread)
       end
 
       private
-
-      def source(root)
-        SyntaxBinding.for_root(root) or
-          raise ArgumentError, "Neither UBL nor CII: the root element is #{root.name}"
-      end
 
       # E.g. ZUGFeRD and Factur-X, which exist in CII only
       def check_specification(customization_id)

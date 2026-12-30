@@ -10,7 +10,11 @@ class OutgoingToPdfTest < Minitest::Test
   include OutgoingSample
 
   def test_embeds_the_xml_with_the_profile_of_the_target
-    {xrechnung_3_0_cii: "XRECHNUNG", zugferd_basic: "BASIC", zugferd_en16931: "EN 16931"}.each do |target, level|
+    {
+      Zugpferd::Builder::Target::XRECHNUNG_3_0_CII => "XRECHNUNG",
+      Zugpferd::Builder::Target::ZUGFERD_BASIC => "BASIC",
+      Zugpferd::Builder::Target::ZUGFERD_EN16931 => "EN 16931"
+    }.each do |target, level|
       document = outgoing_document(target: target) do |invoice|
         invoice.line(**sample_line("1", "10.00"), vat_category: VatCategory.standard(19))
       end
@@ -22,10 +26,10 @@ class OutgoingToPdfTest < Minitest::Test
         File.binwrite(path, pdf)
         result = Zugpferd::PDF::Extractor.new.extract(pdf_path: path)
 
-        assert_equal document.to_xml.b, result.xml, target
-        assert_equal Zugpferd::SyntaxBinding::CII_D16B, result.syntax, target
+        assert_equal document.to_xml.b, result.xml, target.to_s
+        assert_equal Zugpferd::SyntaxBinding::CII_D16B, result.syntax, target.to_s
       end
-      assert_includes pdf.b, "<fx:ConformanceLevel>#{level}</fx:ConformanceLevel>".b, target
+      assert_includes pdf.b, "<fx:ConformanceLevel>#{level}</fx:ConformanceLevel>".b, target.to_s
     end
   end
 end

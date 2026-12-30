@@ -68,7 +68,7 @@ class CIIReaderTest < Minitest::Test
   ATTACHMENT_PATH =
     "//ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument/ram:AttachmentBinaryObject"
 
-  # BT-110 may be missing in CII, see the tests on MissingTaxTotalError
+  # BT-110 may be missing in CII (BR-CO-15)
   REQUIRED_DECIMALS = %w[
     BT-106 BT-109 BT-112 BT-115 BT-116 BT-117 BT-129 BT-131 BT-146 BT-92 BT-99
     BT-136 BT-141
@@ -155,45 +155,14 @@ class CIIReaderTest < Minitest::Test
     assert_equal %w[SEK], breakdown.subtotals.map(&:currency_code)
   end
 
-  def test_raises_when_tax_total_is_missing_and_total_includes_vat
-    invoice = invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "119.00")
-    error = assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice)) }
-
-    assert_includes error.message, "BT-110"
-    assert_includes error.message, "sums to 19.0"
-  end
-
-  def test_missing_tax_total_error_names_its_business_term
-    error = assert_raises(Zugpferd::MissingValueError) { read(without_tax_total(invoice_with)) }
-
-    assert_instance_of Zugpferd::CII::Reader::MissingTaxTotalError, error
-    assert_equal "BT-110", error.business_term
-  end
-
-  def test_raises_when_tax_total_is_missing_and_total_excludes_vat
-    invoice = invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "100.00")
-
-    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice)) }
-  end
-
-  def test_raises_when_tax_total_is_missing_and_breakdown_sums_to_negative_amount
-    invoice = invoice_with(subtotal("S", "-19.00"))
-
-    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice)) }
-  end
-
-  def test_raises_when_tax_total_is_missing_and_breakdown_is_empty
-    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(without_tax_total(invoice_with)) }
-  end
-
-  def test_raises_missing_tax_total_error_for_a_document
-    document = Nokogiri::XML(without_tax_total(invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "119.00")))
-
-    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { read(document) }
-  end
-
-  def test_missing_tax_total_error_is_a_zugpferd_error
-    assert_operator Zugpferd::CII::Reader::MissingTaxTotalError, :<, Zugpferd::Error
+  # Not 0: the VAT breakdown says otherwise, or says nothing
+  def test_reads_a_missing_tax_total_as_nil_unless_the_breakdown_sums_to_zero
+    [
+      invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "119.00"),
+      invoice_with(subtotal("S", "19.00"), tax_inclusive_amount: "100.00"),
+      invoice_with(subtotal("S", "-19.00")),
+      invoice_with
+    ].each { |invoice| assert_nil read(without_tax_total(invoice)).tax_breakdown.tax_amount }
   end
 
   # BT-20 has its own element beside the payment means (BG-16)
@@ -230,45 +199,20 @@ class CIIReaderTest < Minitest::Test
     assert_equal "C62", price.base_quantity_unit_code
   end
 
-  def test_rejects_different_base_quantities_at_the_two_prices
-    error = assert_raises(Zugpferd::ConflictingValueError) do
-      read(with_gross_price(net: ["100", "C62"], gross: ["10", "C62"]))
+  # XRechnung refuses both (BR-TMP-3). The one at the net price is read, the
+  # other is reported, and no pair is read that is at neither price
+  def test_reads_the_base_quantity_of_the_net_price_and_reports_another_one
+    {
+      [["100", "C62"], ["10", "C62"]] => [BigDecimal(100), "C62", "10"],
+      [["500", nil], ["1", "XPP"]] => [BigDecimal(500), nil, "1"],
+      [["100", "C62"], ["100.0", "XPP"]] => [BigDecimal(100), "C62", "100.0"]
+    }.each do |(net, gross), (quantity, unit_code, unread)|
+      reader = Zugpferd::CII::Reader.new
+      price = reader.read(with_gross_price(net: net, gross: gross)).line_items.first.price
+
+      assert_equal [quantity, unit_code], [price.base_quantity, price.base_quantity_unit_code]
+      assert_equal [["BasisQuantity", unread]], reader.unread.map { |element| [element.name, element.value] }
     end
-
-    assert_equal "BT-149", error.business_term
-    assert_equal({"the net price" => "100", "the gross price" => "10"}, error.values)
-    assert_equal 'BT-149 conflicts: "100" at the net price, "10" at the gross price', error.message
-  end
-
-  # Read apart, this line would be 500 XPP, a pair that is at neither price
-  def test_rejects_different_base_quantities_with_a_unit_code_at_one_price_only
-    error = assert_raises(Zugpferd::ConflictingValueError) do
-      read(with_gross_price(net: ["500", nil], gross: ["1", "XPP"]))
-    end
-
-    assert_equal "BT-149", error.business_term
-  end
-
-  def test_rejects_different_unit_codes_at_the_two_prices
-    error = assert_raises(Zugpferd::ConflictingValueError) do
-      read(with_gross_price(net: ["100", "C62"], gross: ["100.0", "XPP"]))
-    end
-
-    assert_equal "BT-150", error.business_term
-    assert_equal({"the net price" => "C62", "the gross price" => "XPP"}, error.values)
-    assert_equal 'BT-150 conflicts: "C62" at the net price, "XPP" at the gross price', error.message
-  end
-
-  def test_conflicting_value_error_shortens_the_values
-    error = assert_raises(Zugpferd::ConflictingValueError) do
-      read(with_gross_price(net: ["100", "A" * 1_000_000], gross: ["100", "B" * 1_000_000]))
-    end
-
-    assert_operator error.message.length, :<, 200
-  end
-
-  def test_conflicting_value_error_is_a_zugpferd_error
-    assert_operator Zugpferd::ConflictingValueError, :<, Zugpferd::Error
   end
 
   # XRechnung BR-TMP-3 allows the unit code on the gross price only
@@ -449,12 +393,11 @@ class CIIReaderTest < Minitest::Test
     Zugpferd::CII::Writer.new
   end
 
-  def test_missing_issue_date_raises_missing_value_error
-    xml = Zugpferd::CII::Writer.new.write(invoice_with_every_date)
-    err = assert_raises(Zugpferd::MissingValueError) do
-      read(remove_element(xml, DATE_PATHS.fetch("BT-2"), CII_NS))
-    end
-    assert_equal "BT-2", err.business_term
+  # BR-03 requires it, and the readers check no rule
+  def test_reads_a_missing_issue_date_as_nil
+    xml = remove_element(Zugpferd::CII::Writer.new.write(invoice_with_every_date), DATE_PATHS.fetch("BT-2"), CII_NS)
+
+    assert_nil Zugpferd::CII::Reader.new.read(xml).issue_date
   end
 
   def read_date_with(business_term, value)

@@ -23,7 +23,7 @@ module Zugpferd
       end
 
       def amount=(value)
-        @amount = Decimal.coerce(:amount, value, required: true)
+        @amount = Decimal.coerce(:amount, value)
       end
 
       def discount_amount=(value)

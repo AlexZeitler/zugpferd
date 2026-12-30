@@ -92,7 +92,7 @@ module Zugpferd
       end
 
       def issue_date=(value)
-        @issue_date = DateValue.coerce(:issue_date, value, required: true)
+        @issue_date = DateValue.coerce(:issue_date, value)
       end
 
       def due_date=(value)

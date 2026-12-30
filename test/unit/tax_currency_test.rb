@@ -44,9 +44,10 @@ class TaxCurrencyTest < Minitest::Test
   def test_ubl_does_not_take_bt111_for_a_missing_bt110
     doc = parse_xml(ubl_xml)
     doc.at_xpath("#{UBL_TAX_TOTALS}[cbc:TaxAmount/@currencyID='EUR']", UBL_NS).remove
-    error = assert_raises(Zugpferd::MissingValueError) { ubl_read(doc.to_xml) }
+    breakdown = ubl_read(doc.to_xml).tax_breakdown
 
-    assert_equal "BT-110", error.business_term
+    assert_nil breakdown.tax_amount
+    refute_nil breakdown.tax_amount_in_tax_currency
   end
 
   def test_ubl_reads_both_totals_in_the_same_currency
@@ -126,7 +127,10 @@ class TaxCurrencyTest < Minitest::Test
     doc = parse_xml(cii_xml)
     doc.at_xpath("#{CII_TAX_TOTALS}[@currencyID='EUR']", CII_NS).remove
 
-    assert_raises(Zugpferd::CII::Reader::MissingTaxTotalError) { cii_read(doc.to_xml) }
+    breakdown = cii_read(doc.to_xml).tax_breakdown
+
+    assert_nil breakdown.tax_amount
+    refute_nil breakdown.tax_amount_in_tax_currency
   end
 
   def test_cii_rejects_an_invalid_bt111

@@ -14,6 +14,15 @@ module Zugpferd
       }.freeze
 
       # Invoice (BG-0)
+      # The elements with a value the binding fixes, which hold no business
+      # term: the UBL version (UBL-CR-002), the tax scheme, the type codes
+      # that tell the document references apart (UBL-SR-43), and the charge
+      # indicator of a price discount. Another value there is content
+      FIXED_VALUES = "//cac:TaxScheme/cbc:ID | //cbc:UBLVersionID[.='2.1'] | " \
+        "//cac:AdditionalDocumentReference/cbc:DocumentTypeCode[.='50' or .='130'] | " \
+        "//cac:DocumentReference/cbc:DocumentTypeCode[.='130'] | " \
+        "//cac:Price/cac:AllowanceCharge/cbc:ChargeIndicator[normalize-space()='false' or normalize-space()='0']"
+
       INVOICE = {
         number: "cbc:ID",
         issue_date: "cbc:IssueDate",

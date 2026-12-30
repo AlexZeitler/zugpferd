@@ -48,9 +48,7 @@ module ChargeIndicatorReadingTests
     assert_equal TERM, error.business_term
   end
 
-  def test_raises_for_a_missing_charge_indicator
-    error = assert_raises(Zugpferd::MissingValueError) { read_without_charge_indicator }
-
-    assert_equal TERM, error.business_term
+  def test_reads_a_missing_charge_indicator_as_nil
+    assert_equal [false, nil], read_without_charge_indicator.allowance_charges.map(&:charge_indicator)
   end
 end

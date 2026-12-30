@@ -75,13 +75,6 @@ class ModelDecimalsTest < Minitest::Test
     assert_nil Item.new(name: "x").tax_percent
   end
 
-  def test_required_attribute_raises_for_nil
-    error = assert_raises(ArgumentError) { Price.new(amount: nil) }
-    assert_equal "amount must be a decimal, got nil", error.message
-
-    assert_raises(ArgumentError) { Price.new(amount: 1).amount = nil }
-  end
-
   def test_raises_for_a_value_that_is_no_decimal
     ["ten", "", "1,5", "1e", "1_000", "1d2", "0x1A", ".", "1.5".encode("UTF-16LE"), "1.5\xFF", :ten, Float::NAN, Float::INFINITY, BigDecimal("NaN"), BigDecimal("Infinity"), 1r / 3, Object.new, true].each do |value|
       error = assert_raises(ArgumentError, value.inspect) { Price.new(amount: value) }
@@ -103,18 +96,6 @@ class ModelDecimalsTest < Minitest::Test
     TaxSubtotal => %i[taxable_amount tax_amount percent],
     AllowanceCharge => %i[amount base_amount multiplier_factor tax_percent],
     LineAllowanceCharge => %i[amount base_amount multiplier_factor]
-  }.freeze
-
-  # Mandatory in the constructor of its model
-  REQUIRED = {
-    LineItem => %i[invoiced_quantity line_extension_amount],
-    Price => %i[amount],
-    Item => [],
-    MonetaryTotals => %i[line_extension_amount tax_exclusive_amount tax_inclusive_amount payable_amount],
-    TaxBreakdown => %i[tax_amount],
-    TaxSubtotal => %i[taxable_amount tax_amount],
-    AllowanceCharge => %i[amount],
-    LineAllowanceCharge => %i[amount]
   }.freeze
 
   def test_every_decimal_of_the_models_is_converted
@@ -148,16 +129,13 @@ class ModelDecimalsTest < Minitest::Test
     end
   end
 
-  def test_every_decimal_of_the_models_takes_nil_unless_it_is_mandatory
+  # Also a mandatory one: a document someone else wrote may lack it
+  def test_every_decimal_of_the_models_takes_nil
     models.each do |model|
       DECIMALS.fetch(model.class).each do |attribute|
-        if REQUIRED.fetch(model.class).include?(attribute)
-          assert_raises(ArgumentError, "#{model.class}##{attribute}") { model.public_send(:"#{attribute}=", nil) }
-        else
-          model.public_send(:"#{attribute}=", nil)
+        model.public_send(:"#{attribute}=", nil)
 
-          assert_nil model.public_send(attribute), "#{model.class}##{attribute}"
-        end
+        assert_nil model.public_send(attribute), "#{model.class}##{attribute}"
       end
     end
   end

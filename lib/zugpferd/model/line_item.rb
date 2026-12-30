@@ -47,11 +47,11 @@ module Zugpferd
       end
 
       def invoiced_quantity=(value)
-        @invoiced_quantity = Decimal.coerce(:invoiced_quantity, value, required: true)
+        @invoiced_quantity = Decimal.coerce(:invoiced_quantity, value)
       end
 
       def line_extension_amount=(value)
-        @line_extension_amount = Decimal.coerce(:line_extension_amount, value, required: true)
+        @line_extension_amount = Decimal.coerce(:line_extension_amount, value)
       end
 
       def period_start_date=(value)

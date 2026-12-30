@@ -17,6 +17,16 @@ module Zugpferd
       TRANSACTION = "rsm:SupplyChainTradeTransaction"
 
       # Invoice header (BG-0)
+      # The elements with a value the binding fixes, which hold no business
+      # term: the tax type, the type codes that tell the referenced documents
+      # apart (CII-DT-018), the name of the project, see PROJECT_NAME, and
+      # the charge indicator of a price discount (CII-SR-119). Another value
+      # there is content
+      FIXED_VALUES = "//ram:ApplicableTradeTax/ram:TypeCode[.='VAT'] | //ram:CategoryTradeTax/ram:TypeCode[.='VAT'] | " \
+        "//ram:AdditionalReferencedDocument/ram:TypeCode[.='50' or .='130' or .='916'] | " \
+        "//ram:SpecifiedProcuringProject/ram:Name[.='Project reference' or .=../ram:ID] | " \
+        "//ram:AppliedTradeAllowanceCharge/ram:ChargeIndicator/udt:Indicator[normalize-space()='false' or normalize-space()='0']"
+
       INVOICE = {
         number: "#{DOCUMENT}/ram:ID",
         issue_date: "#{DOCUMENT}/ram:IssueDateTime/udt:DateTimeString",

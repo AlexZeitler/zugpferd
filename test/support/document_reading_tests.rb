@@ -70,11 +70,11 @@ module DocumentReadingTests
     assert_equal "BT-125", error.business_term
   end
 
-  def test_raises_missing_value_error_for_a_document
+  def test_reads_a_document_without_a_mandatory_amount
     xml = remove_element(new_writer.write(build_sample_invoice), self.class::REQUIRED_AMOUNT_PATH,
       self.class::NAMESPACES)
 
-    assert_raises(Zugpferd::MissingValueError) { new_reader.read(Nokogiri::XML(xml)) }
+    assert_nil new_reader.read(Nokogiri::XML(xml)).monetary_totals.payable_amount
   end
 
   # The entity is not resolved, so the invoice number would be read as empty

@@ -179,12 +179,11 @@ class UBLReaderTest < Minitest::Test
     end
   end
 
-  def test_missing_issue_date_raises_missing_value_error
-    xml = Zugpferd::UBL::Writer.new.write(invoice_with_every_date)
-    err = assert_raises(Zugpferd::MissingValueError) do
-      Zugpferd::UBL::Reader.new.read(remove_element(xml, DATE_PATHS.fetch("BT-2"), UBL_NS))
-    end
-    assert_equal "BT-2", err.business_term
+  # BR-03 requires it, and the readers check no rule
+  def test_reads_a_missing_issue_date_as_nil
+    xml = remove_element(Zugpferd::UBL::Writer.new.write(invoice_with_every_date), DATE_PATHS.fetch("BT-2"), UBL_NS)
+
+    assert_nil Zugpferd::UBL::Reader.new.read(xml).issue_date
   end
 
   private
