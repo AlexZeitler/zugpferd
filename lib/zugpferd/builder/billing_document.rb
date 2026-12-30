@@ -55,6 +55,7 @@ module Zugpferd
     #
     # @example
     #   document = Zugpferd::Builder::BillingDocument.new(
+    #     target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL,
     #     number: "RE-1", issue_date: Date.today, seller: seller, buyer: buyer,
     #     lines: [Zugpferd::Builder::Line.new(
     #       id: "1", quantity: 1, unit_code: "C62", net_amount: "100.00", net_price: "100.00",
@@ -156,7 +157,7 @@ module Zugpferd
         profile_id: nil, notes: [], buyer_reference: nil,
         purchase_order_reference: nil, seller_order_reference: nil, contract_reference: nil,
         project_reference: nil, buyer_accounting_reference: nil)
-        target = Target.fetch(target)
+        TypeCheck.check(:target, target, Target)
         lines = TypeCheck.check_all(:lines, lines, Line)
         raise BusinessRuleError.new(["BR-16"], "BG-25", "an invoice has at least one line") if lines.empty?
 
@@ -190,12 +191,12 @@ module Zugpferd
         vat_breakdown
         # What the syntax of the target has no place for, here and not only
         # when it is written
-        self.target.limits.check(DocumentAdapter.document(self))
+        self.target.syntax.limits.check(DocumentAdapter.document(self))
       end
 
       # @return [String] BT-24 specification identifier, from the {#target}
       def customization_id
-        target.specification_identifier
+        target.specification.identifier
       end
 
       # The rules the document breaks that the validator of its target
@@ -269,7 +270,7 @@ module Zugpferd
       # @return [String] UTF-8 encoded XML string in the syntax of the
       #   {#target}, decision 4 of #116
       def to_xml
-        target.serializer.serialize(DocumentAdapter.document(self))
+        target.syntax.serializer.serialize(DocumentAdapter.document(self))
       end
 
       # The visual PDF of the application with the XML embedded, as
@@ -288,7 +289,7 @@ module Zugpferd
       # @return [String] the PDF/A-3, binary
       # @raise [ArgumentError] if the target is no PDF, e.g. XRechnung in UBL
       def to_pdf(pdf, embedder: nil, **options)
-        raise ArgumentError, "the target #{target.name} is no PDF, use to_xml" unless target.pdf?
+        raise ArgumentError, "the target #{target} is no PDF, use to_xml" unless target.pdf?
 
         require_relative "../pdf"
         embedder ||= PDF::InMemoryEmbedder.new

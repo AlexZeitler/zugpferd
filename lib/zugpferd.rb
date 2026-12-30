@@ -175,6 +175,7 @@ end
 
 require_relative "zugpferd/configuration"
 require_relative "zugpferd/syntax_binding"
+require_relative "zugpferd/specification"
 require_relative "zugpferd/model/billing_document"
 require_relative "zugpferd/model/invoice"
 require_relative "zugpferd/model/credit_note"

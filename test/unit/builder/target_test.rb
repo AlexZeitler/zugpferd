@@ -12,22 +12,21 @@ class BuilderTargetTest < Minitest::Test
   STANDARD = VatCategory.standard(19)
 
   def test_a_target_names_specification_and_syntax
-    target = Target.fetch(:xrechnung_3_0_cii)
+    target = Target::XRECHNUNG_3_0_CII
 
-    assert_equal [Target::XRECHNUNG_3_0_ID, Zugpferd::SyntaxBinding::CII_D16B, Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG],
-      [target.specification_identifier, target.syntax, target.pdf_profile]
-    assert_same target, Target.fetch(target)
-    assert_raises(ArgumentError) { Target.fetch(:zugferd_ubl) }
+    assert_equal [Zugpferd::Specification::XRECHNUNG_3_0, Zugpferd::SyntaxBinding::CII_D16B,
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG], [target.specification, target.syntax, target.pdf_profile]
+    assert_equal "XRechnung 3.0 in CII D16B", target.to_s
   end
 
-  # A closed set: no target of one's own, and no changed copy
+  # A closed set: no target of one's own, no changed copy, no name for one
   def test_the_targets_are_a_closed_set
-    assert_raises(NoMethodError) do
-      Target.new(name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL_2_1, pdf_profile: nil)
-    end
-    assert_raises(NoMethodError) { Target[name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL_2_1, pdf_profile: nil] }
-    assert_raises(NoMethodError) { Target::XRECHNUNG_3_0_UBL.with(syntax: Zugpferd::SyntaxBinding::CII_D16B) }
-    assert_same Target::XRECHNUNG_3_0_CII, Target.fetch(:xrechnung_3_0_cii)
+    attributes = {specification: Zugpferd::Specification::ZUGFERD_BASIC, syntax: Zugpferd::SyntaxBinding::UBL_2_1, pdf_profile: nil}
+
+    assert_raises(NoMethodError) { Target.new(**attributes) }
+    assert_raises(NoMethodError) { Target[**attributes] }
+    assert_raises(NoMethodError) { Target::ZUGFERD_BASIC.with(syntax: Zugpferd::SyntaxBinding::UBL_2_1) }
+    assert_raises(ArgumentError) { document_for(:xrechnung_3_0_ubl) }
     assert Target::ALL.frozen?
   end
 
@@ -40,24 +39,21 @@ class BuilderTargetTest < Minitest::Test
     assert_equal Zugpferd::PDF::Profile::ZUGFERD_2_1_BASIC, matched
   end
 
-  # ZUGFeRD exists in CII only, so there is no ZUGFeRD target in UBL
-  def test_zugferd_targets_are_cii
-    zugferd = Target::ALL.values.select { |target| target.name.start_with?("zugferd") }
-
-    refute_empty zugferd
-    assert zugferd.all? { |target| target.syntax == Zugpferd::SyntaxBinding::CII_D16B && target.pdf? }
+  # E.g. no ZUGFeRD in UBL
+  def test_each_specification_exists_in_the_syntax_of_its_target
+    assert(Target::ALL.all? { |target| target.specification.exists_in?(target.syntax) })
   end
 
   def test_bt24_follows_from_the_target
-    document = document_for(:zugferd_basic)
+    document = document_for(Zugpferd::Builder::Target::ZUGFERD_BASIC)
 
-    assert_equal Target::ZUGFERD_BASIC_ID, document.customization_id
-    assert_includes document.to_xml, "<ram:ID>#{Target::ZUGFERD_BASIC_ID}</ram:ID>"
+    assert_equal Zugpferd::Specification::ZUGFERD_BASIC.identifier, document.customization_id
+    assert_includes document.to_xml, "<ram:ID>#{Zugpferd::Specification::ZUGFERD_BASIC.identifier}</ram:ID>"
   end
 
   def test_to_xml_writes_the_syntax_of_the_target
-    assert_match(/<Invoice /, document_for(:xrechnung_3_0_ubl).to_xml)
-    assert_match(/<rsm:CrossIndustryInvoice /, document_for(:xrechnung_3_0_cii).to_xml)
+    assert_match(/<Invoice /, document_for(Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL).to_xml)
+    assert_match(/<rsm:CrossIndustryInvoice /, document_for(Zugpferd::Builder::Target::XRECHNUNG_3_0_CII).to_xml)
   end
 
   def test_a_document_has_a_target
@@ -85,7 +81,7 @@ class BuilderTargetTest < Minitest::Test
   def test_a_cii_target_refuses_a_second_preceding_invoice_where_it_is_given
     reached = false
     error = assert_raises(Zugpferd::UnwritableValueError) do
-      outgoing_document(target: :xrechnung_3_0_cii) do |invoice|
+      outgoing_document(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_CII) do |invoice|
         invoice.line(**sample_line("1", "10.00"), vat_category: STANDARD)
         invoice.preceding_invoice(number: "RE-0")
         invoice.preceding_invoice(number: "RE-00")
@@ -95,26 +91,26 @@ class BuilderTargetTest < Minitest::Test
 
     assert_equal "BG-3", error.business_term
     refute reached
-    assert outgoing_document(target: :xrechnung_3_0_ubl) { |invoice| three_preceding_invoices(invoice) }
+    assert outgoing_document(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL) { |invoice| three_preceding_invoices(invoice) }
   end
 
   # The limits of the syntax also hold for a document from new, and for a copy
   def test_the_limits_of_the_syntax_hold_where_the_document_is_created
-    ubl = outgoing_document(target: :xrechnung_3_0_ubl) { |invoice| three_preceding_invoices(invoice) }
+    ubl = outgoing_document(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL) { |invoice| three_preceding_invoices(invoice) }
 
-    error = assert_raises(Zugpferd::UnwritableValueError) { ubl.with(target: :xrechnung_3_0_cii) }
+    error = assert_raises(Zugpferd::UnwritableValueError) { ubl.with(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_CII) }
     assert_equal "BG-3", error.business_term
   end
 
   def test_to_pdf_is_for_a_pdf_target_only
-    error = assert_raises(ArgumentError) { document_for(:xrechnung_3_0_ubl).to_pdf("%PDF-") }
-    assert_match "xrechnung_3_0_ubl is no PDF", error.message
+    error = assert_raises(ArgumentError) { document_for(Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL).to_pdf("%PDF-") }
+    assert_match "XRechnung 3.0 in UBL 2.1 is no PDF", error.message
   end
 
   private
 
   def header
-    {number: "RE-1", issue_date: Date.new(2024, 6, 15), target: :xrechnung_3_0_ubl}
+    {number: "RE-1", issue_date: Date.new(2024, 6, 15), target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL}
   end
 
   def complete(invoice)

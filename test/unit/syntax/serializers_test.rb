@@ -19,7 +19,7 @@ class SyntaxSerializersTest < Minitest::Test
   }.freeze
 
   # The XRechnung target of each syntax
-  TARGETS = {Zugpferd::SyntaxBinding::UBL_2_1 => :xrechnung_3_0_ubl, Zugpferd::SyntaxBinding::CII_D16B => :xrechnung_3_0_cii}.freeze
+  TARGETS = {Zugpferd::SyntaxBinding::UBL_2_1 => Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, Zugpferd::SyntaxBinding::CII_D16B => Zugpferd::Builder::Target::XRECHNUNG_3_0_CII}.freeze
 
   FIXTURE_DIRECTORIES = %w[business-cases/standard business-cases/extension technical-cases/cius technical-cases/cvd].freeze
 

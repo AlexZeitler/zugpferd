@@ -223,11 +223,11 @@ module Zugpferd
       # CII has a place for one preceding invoice (BG-3): with a CII
       # target, the second is refused at the line that gives it
       def check_preceding_invoices
-        return unless @target && Target.fetch(@target).syntax == SyntaxBinding::CII_D16B
+        return unless @target.is_a?(Target) && @target.syntax == SyntaxBinding::CII_D16B
         return if @preceding_invoices.size < Syntax::CII::Limits::PRECEDING_INVOICES
 
         raise UnwritableValueError.new("BG-3", syntax: SyntaxBinding::CII_D16B,
-          limit: "CII has a place for one preceding invoice, and the target #{Target.fetch(@target).name} is CII",
+          limit: "CII has a place for one preceding invoice, and the target is #{@target}",
           ways_out: ["keep one and name the others in the note (BT-22)", "issue for a UBL target"])
       end
     end

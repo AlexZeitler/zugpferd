@@ -14,7 +14,7 @@ module OutgoingSample
   def outgoing_document(seller_vat_identifier: "DE123456789", **attributes)
     document, _warnings = Zugpferd::Builder.build(
       number: "RE-1", issue_date: Date.new(2024, 6, 15), due_date: Date.new(2024, 7, 15),
-      target: :xrechnung_3_0_ubl, profile_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+      target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, profile_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
       buyer_reference: "BUYER-REF", **attributes
     ) do |invoice|
       invoice.seller(name: "Seller GmbH", vat_identifier: seller_vat_identifier, legal_registration_id: "HRB 12345") do |seller|

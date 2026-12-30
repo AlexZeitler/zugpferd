@@ -33,7 +33,8 @@ module Zugpferd
     # {BillingDocument.new}; see {BillingDocumentBuilder}.
     #
     # @example
-    #   document = Zugpferd::Builder.build(number: "RE-1", issue_date: Date.today) do |invoice|
+    #   target = Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL
+    #   document, warnings = Zugpferd::Builder.build(target: target, number: "RE-1", issue_date: Date.today) do |invoice|
     #     invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
     #       seller.postal_address(country_code: "DE", city_name: "Berlin", postal_zone: "10115")
     #     end
@@ -52,11 +53,6 @@ module Zugpferd
     # #116: a warning is a result, not a by-product, and a caller who writes
     # only +document = build(...)+ holds a {Built} and notices at the next
     # step. {BillingDocument.new} returns the document alone.
-    #
-    # @example
-    #   document, warnings = Zugpferd::Builder.build(target: :xrechnung_3_0_ubl, ...) do |invoice|
-    #     # ...
-    #   end
     #
     # @param attributes [Hash] attributes of {BillingDocument.new} that are no collection
     # @yieldparam invoice [BillingDocumentBuilder]

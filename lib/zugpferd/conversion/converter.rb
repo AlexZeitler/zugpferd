@@ -4,6 +4,7 @@ require_relative "check"
 require_relative "../syntax/ubl"
 require_relative "../syntax/cii"
 require_relative "../syntax_binding"
+require_relative "../specification"
 
 module Zugpferd
   module Conversion
@@ -52,13 +53,14 @@ module Zugpferd
           raise ArgumentError, "Neither UBL nor CII: the root element is #{root&.name.inspect}"
       end
 
-      # ZUGFeRD and Factur-X exist in CII only
+      # E.g. ZUGFeRD and Factur-X, which exist in CII only
       def check_specification(customization_id)
-        return unless @target == SyntaxBinding::UBL_2_1 && customization_id.to_s.include?("urn:factur-x.eu")
+        specification = Specification.for(customization_id)
+        return if specification.nil? || specification.exists_in?(@target)
 
         raise UnwritableValueError.new("BT-24", syntax: @target,
-          limit: "ZUGFeRD and Factur-X exist in CII only, and the document is #{customization_id}",
-          ways_out: ["write CII"])
+          limit: "#{specification} exists in #{specification.syntaxes.join(" and ")} only",
+          ways_out: ["write #{specification.syntaxes.map(&:name).join(" or ")}"])
       end
     end
   end
