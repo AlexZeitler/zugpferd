@@ -1,4 +1,4 @@
-require_relative "document"
+require_relative "../document"
 require_relative "../payment_account_check"
 
 module Zugpferd
@@ -13,7 +13,7 @@ module Zugpferd
         # The preceding invoices (BG-3) CII has a place for
         PRECEDING_INVOICES = 1
 
-        # @param document [Syntax::Document]
+        # @param document [Document]
         # @return [void]
         # @raise [UnwritableValueError] if there is more than one preceding invoice
         #   (BG-3), if the payment account name (BT-85) or the payment service provider

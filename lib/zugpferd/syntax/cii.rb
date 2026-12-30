@@ -1,5 +1,5 @@
 require "nokogiri"
-require_relative "document"
+require_relative "../document"
 require_relative "../cii/mapping"
 require_relative "../value_formatter"
 require_relative "../payment_account_check"
@@ -9,7 +9,7 @@ require_relative "../sanitizing_document"
 module Zugpferd
   module Syntax
     module CII
-      # Writes a {Syntax::Document} as UN/CEFACT CII CrossIndustryInvoice XML.
+      # Writes a {Document} as UN/CEFACT CII CrossIndustryInvoice XML.
       #
       # It knows the syntax and nothing else: where each business term goes,
       # in which order, with which attributes, see {Zugpferd::CII::Mapping}.
@@ -28,7 +28,7 @@ module Zugpferd
         IBAN = /\A[A-Z]{2}\d{2}[A-Z0-9]{11,30}\z/i
         private_constant :IBAN
 
-        # @param document [Syntax::Document]
+        # @param document [Document]
         # @return [String] UTF-8 encoded XML string
         # @raise [Zugpferd::UnwritableValueError] if there is more than one preceding invoice
         #   (BG-3), if the payment account name (BT-85) or the payment service provider
@@ -557,7 +557,7 @@ module Zugpferd
               end
 
               if line.object_identifier
-                build_object_identifier(xml, Syntax::Identifier.new(value: line.object_identifier,
+                build_object_identifier(xml, Document::Identifier.new(value: line.object_identifier,
                   scheme: line.object_identifier_scheme, scheme_version: nil))
               end
 

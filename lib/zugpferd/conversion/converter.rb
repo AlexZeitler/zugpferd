@@ -1,5 +1,5 @@
 require "nokogiri"
-require_relative "syntax_adapter"
+require_relative "document_adapter"
 require_relative "check"
 require_relative "../syntax/ubl"
 require_relative "../syntax/cii"
@@ -20,7 +20,7 @@ module Zugpferd
     # the reader of its syntax, which keeps what the document holds, and
     # writes it with the serializer of the target, which checks nothing.
     # What the target's Schematron will reject is reported, not refused, see
-    # {Check}. A {Model} never goes into a serializer: {SyntaxAdapter}
+    # {Check}. A {Model} never goes into a serializer: {DocumentAdapter}
     # hands it over.
     #
     # The source syntax follows from the root element, see
@@ -40,7 +40,7 @@ module Zugpferd
       def convert(xml)
         model = source(xml).reader.read(xml)
         check_specification(model.customization_id)
-        document = SyntaxAdapter.document(model)
+        document = DocumentAdapter.document(model)
         Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target))
       end
 

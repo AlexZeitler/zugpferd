@@ -1,5 +1,5 @@
 require "nokogiri"
-require_relative "document"
+require_relative "../document"
 require_relative "../ubl/mapping"
 require_relative "../value_formatter"
 require_relative "../payment_account_check"
@@ -10,7 +10,7 @@ require_relative "../model/document_types"
 module Zugpferd
   module Syntax
     module UBL
-      # Writes a {Syntax::Document} as UBL 2.1 Invoice or Credit Note XML.
+      # Writes a {Document} as UBL 2.1 Invoice or Credit Note XML.
       #
       # It knows the syntax and nothing else: where each business term goes,
       # in which order, with which attributes, see {Zugpferd::UBL::Mapping}.
@@ -27,7 +27,7 @@ module Zugpferd
         # <CreditNote>, see {Model::DocumentTypes::CREDIT_NOTE_CODES}; all
         # others an <Invoice>.
         #
-        # @param document [Syntax::Document]
+        # @param document [Document]
         # @return [String] UTF-8 encoded XML string
         # @raise [Zugpferd::UnwritableValueError] if a credit note has a due date (BT-9) but
         #   no payment instructions (BG-16), if the payment account name (BT-85) or the

@@ -1,19 +1,28 @@
 module Zugpferd
-  # The syntax layer: what reading and writing share. It holds facts of
-  # UBL and CII only, where a business term goes and in which order, and no
-  # policy: it does not check a value, round an amount or refuse a code.
+  Document = Data.define(:customization_id, :profile_id, :number, :issue_date, :type_code, :currency_code,
+    :tax_currency_code, :due_date, :tax_point_date, :tax_point_date_code, :notes, :buyer_reference,
+    :buyer_accounting_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
+    :project_reference, :tender_or_lot_reference, :despatch_advice_reference, :receiving_advice_reference,
+    :invoiced_object_identifier, :preceding_invoices, :additional_documents, :seller, :buyer, :payee,
+    :seller_tax_representative, :delivery, :payment_instructions, :payment_terms, :allowance_charges,
+    :tax_breakdown, :monetary_totals, :line_items)
+
+  # An invoice or credit note in the terms of the semantic model of
+  # EN 16931 (EN 16931-1): its business terms, in neither UBL nor CII. The
+  # serializers write it, a {SyntaxBinding} says where each term goes.
   #
-  # Why it exists: reading needs a model that keeps whatever a document
-  # holds, writing one that holds only what is valid. Passing the writers a
-  # {Model}, which readers fill, made them defend themselves against it
-  # (strict mode). Here each path hands the serializers what it has decided
-  # to write: {Builder} what it checked, a converter what it read.
+  # It holds what it is given and checks nothing. The {Builder} hands over
+  # what it checked, the converters what a reader read, each with an
+  # adapter of its own, so that neither depends on the other's classes.
   #
-  # The values below are that input. Every member is required, also when it
-  # is nil or empty, so that an adapter that forgets a business term raises
-  # ArgumentError and does not write less without notice. They mirror what
-  # the serializers write, not EN 16931 as a whole.
-  module Syntax
+  # Every member is required, also when it is nil or empty, so that an
+  # adapter that forgets a business term raises ArgumentError and does not
+  # write less without notice. The members are those the serializers write,
+  # not EN 16931 as a whole.
+  #
+  # Whether it is an invoice or a credit note follows from the type code
+  # (BT-3), see {Model::DocumentTypes.credit_note?}.
+  class Document
     # An identifier with its scheme (e.g. BT-29 with BT-29-1) and the
     # version of the scheme where EN 16931 has one (BT-158-2)
     Identifier = Data.define(:value, :scheme, :scheme_version)
@@ -105,15 +114,5 @@ module Zugpferd
     LineItem = Data.define(:id, :note, :invoiced_quantity, :unit_code, :line_extension_amount,
       :buyer_accounting_reference, :period_start_date, :period_end_date, :purchase_order_line_reference,
       :object_identifier, :object_identifier_scheme, :allowance_charges, :item, :price)
-
-    # The document. Whether it is an invoice or a credit note follows from
-    # the type code (BT-3), see {Model::DocumentTypes.credit_note?}
-    Document = Data.define(:customization_id, :profile_id, :number, :issue_date, :type_code, :currency_code,
-      :tax_currency_code, :due_date, :tax_point_date, :tax_point_date_code, :notes, :buyer_reference,
-      :buyer_accounting_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
-      :project_reference, :tender_or_lot_reference, :despatch_advice_reference, :receiving_advice_reference,
-      :invoiced_object_identifier, :preceding_invoices, :additional_documents, :seller, :buyer, :payee,
-      :seller_tax_representative, :delivery, :payment_instructions, :payment_terms, :allowance_charges,
-      :tax_breakdown, :monetary_totals, :line_items)
   end
 end

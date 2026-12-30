@@ -53,7 +53,7 @@ class ConversionCheckTest < Minitest::Test
   private
 
   def check(model, syntax)
-    Zugpferd::Conversion::Check.findings(Zugpferd::Conversion::SyntaxAdapter.document(model), syntax)
+    Zugpferd::Conversion::Check.findings(Zugpferd::Conversion::DocumentAdapter.document(model), syntax)
   end
 
   def assert_same_findings(model, label)

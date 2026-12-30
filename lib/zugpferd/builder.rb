@@ -1,6 +1,6 @@
 require_relative "builder/billing_document"
 require_relative "builder/billing_document_builder"
-require_relative "builder/syntax_adapter"
+require_relative "builder/document_adapter"
 
 module Zugpferd
   # Builds an invoice or credit note from the caller's data, the

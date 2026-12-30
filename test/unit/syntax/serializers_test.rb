@@ -2,14 +2,15 @@ require "test_helper"
 
 # The serializers of the syntax layer write what they are given, and write
 # exactly what the writers wrote before: for every document of the
-# XRechnung test suite, through Conversion::SyntaxAdapter, and for outgoing
+# XRechnung test suite, through Conversion::DocumentAdapter, and for outgoing
 # documents that use every term Builder holds, through
-# Builder::SyntaxAdapter, without a Model in between.
+# Builder::DocumentAdapter, without a Model in between.
 class SyntaxSerializersTest < Minitest::Test
   include ValidatorHelper
   include OutgoingDocuments
 
   Syntax = Zugpferd::Syntax
+  Document = Zugpferd::Document
   Builder = Zugpferd::Builder
 
   PATHS = {
@@ -32,7 +33,7 @@ class SyntaxSerializersTest < Minitest::Test
       model = reader.new.read(File.read(fixture))
       PATHS.each do |syntax, (writer, serializer)|
         assert_same_output(-> { writer.new.write(model) },
-          -> { serializer.new.serialize(Zugpferd::Conversion::SyntaxAdapter.document(model)) },
+          -> { serializer.new.serialize(Zugpferd::Conversion::DocumentAdapter.document(model)) },
           "#{File.basename(fixture)} as #{syntax}")
       end
     end
@@ -51,7 +52,7 @@ class SyntaxSerializersTest < Minitest::Test
   # as they are, and the serializer raises only for what the syntax has no
   # place for
   def test_the_serializers_check_nothing
-    document = Builder::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
+    document = Builder::DocumentAdapter.document(outgoing_documents.fetch("category S"))
     line = document.line_items.first
     document = document.with(line_items: [line.with(unit_code: "Stk", line_extension_amount: BigDecimal("10.005"))])
 
@@ -64,8 +65,8 @@ class SyntaxSerializersTest < Minitest::Test
   end
 
   def test_the_serializers_refuse_what_the_syntax_has_no_place_for
-    document = Builder::SyntaxAdapter.document(outgoing_documents.fetch("category S"))
-    preceding = Syntax::PrecedingInvoice.new(number: "RE-0", issue_date: nil)
+    document = Builder::DocumentAdapter.document(outgoing_documents.fetch("category S"))
+    preceding = Document::PrecedingInvoice.new(number: "RE-0", issue_date: nil)
     document = document.with(preceding_invoices: [preceding, preceding.with(number: "RE-00")])
 
     error = assert_raises(Zugpferd::UnwritableValueError) { Syntax::CII::Serializer.new.serialize(document) }
@@ -76,7 +77,7 @@ class SyntaxSerializersTest < Minitest::Test
   # An adapter gives every business term, nil where it has none, so that a
   # forgotten one fails and is not dropped
   def test_every_term_is_required
-    assert_raises(ArgumentError) { Syntax::Note.new(content: "x") }
+    assert_raises(ArgumentError) { Document::Note.new(content: "x") }
   end
 
   private

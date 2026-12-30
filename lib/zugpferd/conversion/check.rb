@@ -1,5 +1,5 @@
 require "bigdecimal"
-require_relative "../syntax/document"
+require_relative "../document"
 require_relative "../syntax_binding"
 require_relative "../cii/mapping"
 require_relative "../rules/code_list"
@@ -23,7 +23,7 @@ module Zugpferd
       # Most decimals of an amount (BR-DEC-01 to BR-DEC-28)
       AMOUNT_DECIMALS = 2
 
-      # @param document [Syntax::Document]
+      # @param document [Document]
       # @param syntax [SyntaxBinding] the target syntax
       # @return [Array<InvalidValueError>] one per value, each with its
       #   business term; empty if the document keeps both kinds of rule
@@ -33,7 +33,7 @@ module Zugpferd
         checker.findings
       end
 
-      # Walks a {Syntax::Document} and collects the findings
+      # Walks a {Document} and collects the findings
       class Checker
         attr_reader :findings
 

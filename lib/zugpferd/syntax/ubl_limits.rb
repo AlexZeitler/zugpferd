@@ -1,4 +1,4 @@
-require_relative "document"
+require_relative "../document"
 require_relative "../ubl/mapping"
 require_relative "../payment_account_check"
 require_relative "../model/document_types"
@@ -13,7 +13,7 @@ module Zugpferd
         include Zugpferd::UBL::Mapping
         include PaymentAccountCheck
 
-        # @param document [Syntax::Document]
+        # @param document [Document]
         # @return [void]
         # @raise [UnwritableValueError] if a credit note has a due date (BT-9) but
         #   no payment instructions (BG-16), if the payment account name (BT-85) or the

@@ -13,7 +13,7 @@ require_relative "invoice_note"
 require_relative "checked_copy"
 require_relative "type_check"
 require_relative "target"
-require_relative "syntax_adapter"
+require_relative "document_adapter"
 
 module Zugpferd
   module Builder
@@ -190,7 +190,7 @@ module Zugpferd
         vat_breakdown
         # What the syntax of the target has no place for, here and not only
         # when it is written
-        self.target.limits.check(SyntaxAdapter.document(self))
+        self.target.limits.check(DocumentAdapter.document(self))
       end
 
       # @return [String] BT-24 specification identifier, from the {#target}
@@ -260,7 +260,7 @@ module Zugpferd
       end
 
       # The document in the syntax of its target, written from what it checked and derived,
-      # without a {Model} in between: {SyntaxAdapter} hands it to the
+      # without a {Model} in between: {DocumentAdapter} hands it to the
       # serializer of the syntax, which writes it as it is.
       #
       # @example
@@ -269,7 +269,7 @@ module Zugpferd
       # @return [String] UTF-8 encoded XML string in the syntax of the
       #   {#target}, decision 4 of #116
       def to_xml
-        target.serializer.serialize(SyntaxAdapter.document(self))
+        target.serializer.serialize(DocumentAdapter.document(self))
       end
 
       # The visual PDF of the application with the XML embedded, as
