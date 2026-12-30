@@ -1,6 +1,6 @@
 require "nokogiri"
 require_relative "mapping"
-require_relative "code_lists"
+require_relative "../rules/code_list"
 require_relative "../value_formatter"
 require_relative "../payment_account_check"
 require_relative "../sanitizing_document"
@@ -17,13 +17,13 @@ module Zugpferd
       include PaymentAccountCheck
 
       # The code lists strict mode checks with, from the CEN Schematron of this syntax
-      CODE_LISTS = CodeLists::CODES
+      SYNTAX = SyntaxBinding::UBL_2_1
 
       # @param strict [Boolean] raise for what would make the document fail
       #   the Schematron of EN 16931, instead of writing it: amounts with more
       #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
       #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
-      #   as a unit code (BR-CL-01 to BR-CL-26, see {CodeLists})
+      #   as a unit code (BR-CL-01 to BR-CL-26, see {Rules::CodeList})
       def initialize(strict: false)
         @strict = strict
       end
@@ -111,16 +111,16 @@ module Zugpferd
         # Invoice, before the type code in a CreditNote
         if @credit_note
           build_tax_point_date(xml, doc)
-          xml["cbc"].CreditNoteTypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
+          xml["cbc"].CreditNoteTypeCode format_code(doc.type_code, Rules::CodeList::INVOICE_TYPE, "BT-3")
           build_notes(xml, doc.notes)
         else
           xml["cbc"].DueDate format_date(doc.due_date) if doc.due_date
-          xml["cbc"].InvoiceTypeCode format_code(doc.type_code, "BR-CL-01", "BT-3")
+          xml["cbc"].InvoiceTypeCode format_code(doc.type_code, Rules::CodeList::INVOICE_TYPE, "BT-3")
           build_notes(xml, doc.notes)
           build_tax_point_date(xml, doc)
         end
-        xml["cbc"].DocumentCurrencyCode format_code(doc.currency_code, "BR-CL-04", "BT-5")
-        xml["cbc"].TaxCurrencyCode format_code(doc.tax_currency_code, "BR-CL-05", "BT-6") if doc.tax_currency_code
+        xml["cbc"].DocumentCurrencyCode format_code(doc.currency_code, Rules::CodeList::INVOICE_CURRENCY, "BT-5")
+        xml["cbc"].TaxCurrencyCode format_code(doc.tax_currency_code, Rules::CodeList::TAX_CURRENCY, "BT-6") if doc.tax_currency_code
         xml["cbc"].AccountingCost doc.buyer_accounting_reference if doc.buyer_accounting_reference
         xml["cbc"].BuyerReference doc.buyer_reference if doc.buyer_reference
         build_invoice_period(xml, doc.delivery&.invoicing_period, doc.tax_point_date_code)
@@ -164,7 +164,7 @@ module Zugpferd
       # BT-21 as "#AAI#" before the note, see NOTE_SUBJECT_CODE
       def build_notes(xml, notes)
         notes.each do |note|
-          subject_code = format_code(note.subject_code, "BR-CL-08", "BT-21")
+          subject_code = format_code(note.subject_code, Rules::CodeList::NOTE_SUBJECT, "BT-21")
           xml["cbc"].Note(subject_code ? "##{subject_code}##{note.content}" : note.content)
         end
       end
@@ -183,7 +183,7 @@ module Zugpferd
 
       def build_invoiced_object_identifier(xml, identifier)
         xml["cac"].AdditionalDocumentReference do
-          build_identifier(xml, "ID", identifier, "BR-CL-07", "BT-18-1")
+          build_identifier(xml, "ID", identifier, Rules::CodeList::OBJECT_IDENTIFIER_SCHEME, "BT-18-1")
           xml["cbc"].DocumentTypeCode INVOICED_OBJECT_IDENTIFIER_TYPE_CODE
         end
       end
@@ -206,7 +206,7 @@ module Zugpferd
         xml["cac"].PayeeParty do
           if payee.identifier
             xml["cac"].PartyIdentification do
-              build_identifier(xml, "ID", payee.identifier, "BR-CL-10", "BT-60-1")
+              build_identifier(xml, "ID", payee.identifier, Rules::CodeList::PARTY_IDENTIFIER_SCHEME, "BT-60-1")
             end
           end
           build_creditor_reference(xml, creditor_reference_id) if creditor_reference_id
@@ -215,7 +215,7 @@ module Zugpferd
           end
           if payee.legal_registration_id
             xml["cac"].PartyLegalEntity do
-              build_identifier(xml, "CompanyID", payee.legal_registration_id, "BR-CL-11", "BT-61-1")
+              build_identifier(xml, "CompanyID", payee.legal_registration_id, Rules::CodeList::LEGAL_REGISTRATION_SCHEME, "BT-61-1")
             end
           end
         end
@@ -248,11 +248,11 @@ module Zugpferd
       # Seller-only terms are written only for the seller
       def build_party(xml, party, identifiers, creditor_reference_id: nil, seller: false)
         xml["cac"].Party do
-          build_identifier(xml, "EndpointID", party.electronic_address, "BR-CL-25", seller ? "BT-34-1" : "BT-49-1") if party.electronic_address
+          build_identifier(xml, "EndpointID", party.electronic_address, Rules::CodeList::ELECTRONIC_ADDRESS_SCHEME, seller ? "BT-34-1" : "BT-49-1") if party.electronic_address
 
           identifiers.each do |identifier|
             xml["cac"].PartyIdentification do
-              build_identifier(xml, "ID", identifier, "BR-CL-10", seller ? "BT-29-1" : "BT-46-1")
+              build_identifier(xml, "ID", identifier, Rules::CodeList::PARTY_IDENTIFIER_SCHEME, seller ? "BT-29-1" : "BT-46-1")
             end
           end
 
@@ -287,7 +287,7 @@ module Zugpferd
           xml["cac"].PartyLegalEntity do
             xml["cbc"].RegistrationName party.name
             if party.legal_registration_id
-              build_identifier(xml, "CompanyID", party.legal_registration_id, "BR-CL-11", seller ? "BT-30-1" : "BT-47-1")
+              build_identifier(xml, "CompanyID", party.legal_registration_id, Rules::CodeList::LEGAL_REGISTRATION_SCHEME, seller ? "BT-30-1" : "BT-47-1")
             end
             xml["cbc"].CompanyLegalForm party.legal_form if seller && party.legal_form
           end
@@ -322,7 +322,7 @@ module Zugpferd
           end
         end
         xml["cac"].Country do
-          xml["cbc"].IdentificationCode format_code(addr.country_code, "BR-CL-14", country_term)
+          xml["cbc"].IdentificationCode format_code(addr.country_code, Rules::CodeList::COUNTRY, country_term)
         end
       end
 
@@ -342,7 +342,7 @@ module Zugpferd
         xml["cac"].InvoicePeriod do
           xml["cbc"].StartDate format_date(period.start_date) if period&.start_date
           xml["cbc"].EndDate format_date(period.end_date) if period&.end_date
-          xml["cbc"].DescriptionCode format_code(tax_point_date_code, "BR-CL-06", "BT-8") if tax_point_date_code
+          xml["cbc"].DescriptionCode format_code(tax_point_date_code, Rules::CodeList::TAX_POINT_DATE, "BT-8") if tax_point_date_code
         end
       end
 
@@ -367,7 +367,7 @@ module Zugpferd
             xml["cac"].Attachment do
               if ad.content
                 attrs = {}
-                attrs[:mimeCode] = format_code(ad.mime_code, "BR-CL-24", "BT-125-1") if ad.mime_code
+                attrs[:mimeCode] = format_code(ad.mime_code, Rules::CodeList::MIME, "BT-125-1") if ad.mime_code
                 attrs[:filename] = ad.filename if ad.filename
                 xml["cbc"].EmbeddedDocumentBinaryObject([ad.content].pack("m0"), attrs)
               end
@@ -407,7 +407,7 @@ module Zugpferd
           xml["cbc"].ActualDeliveryDate format_date(delivery.actual_delivery_date) if delivery.actual_delivery_date
           if delivery.location_identifier || delivery.deliver_to_address
             xml["cac"].DeliveryLocation do
-              build_identifier(xml, "ID", delivery.location_identifier, "BR-CL-26", "BT-71-1") if delivery.location_identifier
+              build_identifier(xml, "ID", delivery.location_identifier, Rules::CodeList::LOCATION_IDENTIFIER_SCHEME, "BT-71-1") if delivery.location_identifier
               if delivery.deliver_to_address
                 xml["cac"].Address do
                   build_address_fields(xml, delivery.deliver_to_address, "BT-80")
@@ -441,7 +441,7 @@ module Zugpferd
 
       # A credit note has no cbc:DueDate, BT-9 is written as PaymentDueDate instead.
       def build_payment_means_content(xml, payment, credit_transfer, due_date, first:)
-        code = format_code(payment.payment_means_code, "BR-CL-16", "BT-81")
+        code = format_code(payment.payment_means_code, Rules::CodeList::PAYMENT_MEANS, "BT-81")
         # The payment means text (BT-82) is the name of the code
         attrs = {}
         attrs[:name] = payment.payment_means_text if first && payment.payment_means_text
@@ -506,9 +506,9 @@ module Zugpferd
               xml["cbc"].TaxAmount(format_amount(sub.tax_amount, "BT-117"),
                 currencyID: sub.currency_code || currency_code)
               xml["cac"].TaxCategory do
-                xml["cbc"].ID format_code(sub.category_code, "BR-CL-17", "BT-118")
+                xml["cbc"].ID format_code(sub.category_code, Rules::CodeList::VAT_CATEGORY, "BT-118")
                 xml["cbc"].Percent format_decimal(sub.percent) if sub.percent
-                xml["cbc"].TaxExemptionReasonCode format_code(sub.exemption_reason_code, "BR-CL-22", "BT-121") if sub.exemption_reason_code
+                xml["cbc"].TaxExemptionReasonCode format_code(sub.exemption_reason_code, Rules::CodeList::VAT_EXEMPTION_REASON, "BT-121") if sub.exemption_reason_code
                 xml["cbc"].TaxExemptionReason sub.exemption_reason if sub.exemption_reason
                 xml["cac"].TaxScheme do
                   xml["cbc"].ID "VAT"
@@ -562,14 +562,14 @@ module Zugpferd
         currency_code = format_currency(ac.currency_code, currency_code, allowance_charge_term(ac, :amount))
         xml["cac"].AllowanceCharge do
           xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
-          xml["cbc"].AllowanceChargeReasonCode format_code(ac.reason_code, ac.charge? ? "BR-CL-20" : "BR-CL-19", allowance_charge_term(ac, :reason_code)) if ac.reason_code
+          xml["cbc"].AllowanceChargeReasonCode format_code(ac.reason_code, ac.charge? ? Rules::CodeList::CHARGE_REASON : Rules::CodeList::ALLOWANCE_REASON, allowance_charge_term(ac, :reason_code)) if ac.reason_code
           xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
           xml["cbc"].MultiplierFactorNumeric format_decimal(ac.multiplier_factor) if ac.multiplier_factor
           xml["cbc"].Amount(format_amount(ac.amount, allowance_charge_term(ac, :amount)), currencyID: currency_code)
           xml["cbc"].BaseAmount(format_amount(ac.base_amount, allowance_charge_term(ac, :base_amount)), currencyID: currency_code) if ac.base_amount
           if ac.tax_category_code
             xml["cac"].TaxCategory do
-              xml["cbc"].ID format_code(ac.tax_category_code, "BR-CL-17", allowance_charge_term(ac, :tax_category_code))
+              xml["cbc"].ID format_code(ac.tax_category_code, Rules::CodeList::VAT_CATEGORY, allowance_charge_term(ac, :tax_category_code))
               xml["cbc"].Percent format_decimal(ac.tax_percent) if ac.tax_percent
               xml["cac"].TaxScheme do
                 xml["cbc"].ID "VAT"
@@ -587,7 +587,7 @@ module Zugpferd
           xml["cbc"].ID line.id
           xml["cbc"].Note line.note if line.note
           xml["cbc"].send(quantity_method, format_decimal(line.invoiced_quantity),
-            unitCode: format_code(line.unit_code, "BR-CL-23", "BT-130"))
+            unitCode: format_code(line.unit_code, Rules::CodeList::UNIT, "BT-130"))
           xml["cbc"].LineExtensionAmount(format_amount(line.line_extension_amount, "BT-131"),
             currencyID: currency_code)
           xml["cbc"].AccountingCost line.buyer_accounting_reference if line.buyer_accounting_reference
@@ -613,7 +613,7 @@ module Zugpferd
 
       def build_line_object_identifier(xml, line)
         attrs = {}
-        attrs[:schemeID] = format_code(line.object_identifier_scheme, "BR-CL-07", "BT-128-1") if line.object_identifier_scheme
+        attrs[:schemeID] = format_code(line.object_identifier_scheme, Rules::CodeList::OBJECT_IDENTIFIER_SCHEME, "BT-128-1") if line.object_identifier_scheme
         xml["cac"].DocumentReference do
           xml["cbc"].ID(line.object_identifier, attrs)
           xml["cbc"].DocumentTypeCode LINE_OBJECT_IDENTIFIER_TYPE_CODE
@@ -625,7 +625,7 @@ module Zugpferd
       def build_line_allowance_charge(xml, ac, currency_code)
         xml["cac"].AllowanceCharge do
           xml["cbc"].ChargeIndicator ac.charge_indicator.to_s
-          xml["cbc"].AllowanceChargeReasonCode format_code(ac.reason_code, ac.charge? ? "BR-CL-20" : "BR-CL-19", allowance_charge_term(ac, :reason_code)) if ac.reason_code
+          xml["cbc"].AllowanceChargeReasonCode format_code(ac.reason_code, ac.charge? ? Rules::CodeList::CHARGE_REASON : Rules::CodeList::ALLOWANCE_REASON, allowance_charge_term(ac, :reason_code)) if ac.reason_code
           xml["cbc"].AllowanceChargeReason ac.reason if ac.reason
           xml["cbc"].MultiplierFactorNumeric format_decimal(ac.multiplier_factor) if ac.multiplier_factor
           xml["cbc"].Amount(format_amount(ac.amount, allowance_charge_term(ac, :amount)), currencyID: currency_code)
@@ -649,18 +649,18 @@ module Zugpferd
           end
           if item.standard_identifier
             xml["cac"].StandardItemIdentification do
-              build_identifier(xml, "ID", item.standard_identifier, "BR-CL-21", "BT-157-1")
+              build_identifier(xml, "ID", item.standard_identifier, Rules::CodeList::ITEM_IDENTIFIER_SCHEME, "BT-157-1")
             end
           end
           if item.origin_country_code
             xml["cac"].OriginCountry do
-              xml["cbc"].IdentificationCode format_code(item.origin_country_code, "BR-CL-15", "BT-159")
+              xml["cbc"].IdentificationCode format_code(item.origin_country_code, Rules::CodeList::ORIGIN_COUNTRY, "BT-159")
             end
           end
           item.classifications.each { |classification| build_classification(xml, classification) }
           if item.tax_category
             xml["cac"].ClassifiedTaxCategory do
-              xml["cbc"].ID format_code(item.tax_category, "BR-CL-18", "BT-151")
+              xml["cbc"].ID format_code(item.tax_category, Rules::CodeList::LINE_VAT_CATEGORY, "BT-151")
               xml["cbc"].Percent format_decimal(item.tax_percent) if item.tax_percent
               xml["cac"].TaxScheme do
                 xml["cbc"].ID "VAT"
@@ -679,7 +679,7 @@ module Zugpferd
       # BT-158 with its scheme (BT-158-1) and scheme version (BT-158-2)
       def build_classification(xml, classification)
         attrs = {}
-        attrs[:listID] = format_code(classification.scheme, "BR-CL-13", "BT-158-1") if classification.scheme
+        attrs[:listID] = format_code(classification.scheme, Rules::CodeList::ITEM_CLASSIFICATION_SCHEME, "BT-158-1") if classification.scheme
         attrs[:listVersionID] = classification.scheme_version if classification.scheme_version
         xml["cac"].CommodityClassification do
           xml["cbc"].ItemClassificationCode(classification.value, attrs)
@@ -691,7 +691,7 @@ module Zugpferd
           xml["cbc"].PriceAmount(format_decimal(price.amount), currencyID: currency_code)
           if price.base_quantity
             attrs = {}
-            attrs[:unitCode] = format_code(price.base_quantity_unit_code, "BR-CL-23", "BT-150") if price.base_quantity_unit_code
+            attrs[:unitCode] = format_code(price.base_quantity_unit_code, Rules::CodeList::UNIT, "BT-150") if price.base_quantity_unit_code
             xml["cbc"].BaseQuantity(format_decimal(price.base_quantity), attrs)
           end
           build_price_discount(xml, price, currency_code) if price.discount_amount || price.gross_amount

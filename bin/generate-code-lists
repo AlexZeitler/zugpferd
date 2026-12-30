@@ -1,78 +1,91 @@
 #!/usr/bin/env ruby
-# Writes the EN 16931 code lists that the writers check in strict mode, from
-# the code list rules of the CEN Schematron that bin/setup-schemas downloads.
-# UBL and CII each get their own file, as their Schematrons can differ: in
-# 1.3.15 the country list of UBL has SS and that of CII has AN, and the
-# invoice note subject codes (BR-CL-08) of UBL are fewer than those of CII.
-# UBL checks those in its model Schematron, as part of cbc:Note, not in its
-# code list Schematron.
+# Writes the EN 16931 code lists, Zugpferd::Rules::CodeList, from the code
+# list rules of the CEN Schematron that bin/setup-schemas downloads: one
+# constant per rule, with the codes the Schematron of each syntax allows.
+# The two can differ: in 1.3.15 the country list of UBL has SS and that of
+# CII has AN, and the invoice note subject codes (BR-CL-08) of UBL are fewer
+# than those of CII. UBL checks those in its model Schematron, as part of
+# cbc:Note, not in its code list Schematron.
 #
-#   bin/generate-code-lists          # rewrites the files in lib/
-#   bin/generate-code-lists --check  # fails if a file in lib/ is out of date
+#   bin/generate-code-lists          # rewrites lib/zugpferd/rules/code_lists.rb
+#   bin/generate-code-lists --check  # fails if it is out of date
 #
-# test/unit/strict_codes_test.rb runs the same comparison. After raising
+# test/unit/rules/code_list_test.rb runs the same comparison. After raising
 # CEN_VERSION in bin/setup-schemas, run bin/setup-schemas and then this.
 require "nokogiri"
 
 module CodeListGenerator
   ROOT = File.expand_path("..", __dir__)
+  PATH = "lib/zugpferd/rules/code_lists.rb"
 
-  SYNTAXES = {
-    "UBL" => { source: "schematron/cen/ubl/schematron/codelist/EN16931-UBL-codes.sch",
-               path: "lib/zugpferd/ubl/code_lists.rb",
-               rule_sources: { "BR-CL-08" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch" } },
-    "CII" => { source: "schematron/cen/cii/schematron/codelist/EN16931-CII-codes.sch",
-               path: "lib/zugpferd/cii/code_lists.rb",
-               rule_sources: {} },
-  }.freeze
+  # The Schematron of a syntax, and the rules it has in another file
+  Source = Data.define(:keyword, :path, :rule_paths)
 
-  # The rules whose codes the writers check
-  RULES = {
-    "BR-CL-01" => "Invoice type code (BT-3)",
-    "BR-CL-03" => "Currency of an amount (currencyID, e.g. of BT-110, BT-116)",
-    "BR-CL-04" => "Invoice currency code (BT-5)",
-    "BR-CL-05" => "VAT accounting currency code (BT-6)",
-    "BR-CL-06" => "Value added tax point date code (BT-8)",
-    "BR-CL-07" => "Object identifier schemes (BT-18-1, BT-128-1)",
-    "BR-CL-08" => "Invoice note subject code (BT-21)",
-    "BR-CL-10" => "Seller, buyer and payee identifier schemes (BT-29-1, BT-46-1, BT-60-1)",
-    "BR-CL-11" => "Seller, buyer and payee legal registration identifier schemes (BT-30-1, BT-47-1, BT-61-1)",
-    "BR-CL-13" => "Item classification identifier scheme (BT-158-1)",
-    "BR-CL-14" => "Country codes (BT-40, BT-55, BT-69, BT-80)",
-    "BR-CL-15" => "Item country of origin (BT-159)",
-    "BR-CL-16" => "Payment means type code (BT-81)",
-    "BR-CL-17" => "VAT category code (BT-95, BT-102, BT-118)",
-    "BR-CL-18" => "Invoiced item VAT category code (BT-151)",
-    "BR-CL-19" => "Allowance reason code (BT-98, BT-140)",
-    "BR-CL-20" => "Charge reason code (BT-105, BT-145)",
-    "BR-CL-21" => "Item standard identifier scheme (BT-157-1)",
-    "BR-CL-22" => "VAT exemption reason code (BT-121)",
-    "BR-CL-23" => "Unit of measure codes (BT-130, BT-150)",
-    "BR-CL-24" => "Attached document MIME code (BT-125-1)",
-    "BR-CL-25" => "Electronic address scheme (BT-34-1, BT-49-1)",
-    "BR-CL-26" => "Deliver to location identifier scheme (BT-71-1)",
-  }.freeze
+  SOURCES = [
+    Source.new(keyword: "ubl", path: "schematron/cen/ubl/schematron/codelist/EN16931-UBL-codes.sch",
+      rule_paths: {"BR-CL-08" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch"}),
+    Source.new(keyword: "cii", path: "schematron/cen/cii/schematron/codelist/EN16931-CII-codes.sch", rule_paths: {})
+  ].freeze
 
-  # Codes a rule allows only in a place where the writers never write them.
+  # A code list rule, the constant it becomes and what it is for
+  Rule = Data.define(:id, :constant, :description)
+
+  RULES = [
+    Rule.new("BR-CL-01", "INVOICE_TYPE", "Invoice type code (BT-3)"),
+    Rule.new("BR-CL-03", "AMOUNT_CURRENCY", "Currency of an amount (currencyID, e.g. of BT-110, BT-116)"),
+    Rule.new("BR-CL-04", "INVOICE_CURRENCY", "Invoice currency code (BT-5)"),
+    Rule.new("BR-CL-05", "TAX_CURRENCY", "VAT accounting currency code (BT-6)"),
+    Rule.new("BR-CL-06", "TAX_POINT_DATE", "Value added tax point date code (BT-8)"),
+    Rule.new("BR-CL-07", "OBJECT_IDENTIFIER_SCHEME", "Object identifier schemes (BT-18-1, BT-128-1)"),
+    Rule.new("BR-CL-08", "NOTE_SUBJECT", "Invoice note subject code (BT-21)"),
+    Rule.new("BR-CL-10", "PARTY_IDENTIFIER_SCHEME",
+      "Seller, buyer and payee identifier schemes (BT-29-1, BT-46-1, BT-60-1)"),
+    Rule.new("BR-CL-11", "LEGAL_REGISTRATION_SCHEME",
+      "Seller, buyer and payee legal registration identifier schemes (BT-30-1, BT-47-1, BT-61-1)"),
+    Rule.new("BR-CL-13", "ITEM_CLASSIFICATION_SCHEME", "Item classification identifier scheme (BT-158-1)"),
+    Rule.new("BR-CL-14", "COUNTRY", "Country codes (BT-40, BT-55, BT-69, BT-80)"),
+    Rule.new("BR-CL-15", "ORIGIN_COUNTRY", "Item country of origin (BT-159)"),
+    Rule.new("BR-CL-16", "PAYMENT_MEANS", "Payment means type code (BT-81)"),
+    Rule.new("BR-CL-17", "VAT_CATEGORY", "VAT category code (BT-95, BT-102, BT-118)"),
+    Rule.new("BR-CL-18", "LINE_VAT_CATEGORY", "Invoiced item VAT category code (BT-151)"),
+    Rule.new("BR-CL-19", "ALLOWANCE_REASON", "Allowance reason code (BT-98, BT-140)"),
+    Rule.new("BR-CL-20", "CHARGE_REASON", "Charge reason code (BT-105, BT-145)"),
+    Rule.new("BR-CL-21", "ITEM_IDENTIFIER_SCHEME", "Item standard identifier scheme (BT-157-1)"),
+    Rule.new("BR-CL-22", "VAT_EXEMPTION_REASON", "VAT exemption reason code (BT-121)"),
+    Rule.new("BR-CL-23", "UNIT", "Unit of measure codes (BT-130, BT-150)"),
+    Rule.new("BR-CL-24", "MIME", "Attached document MIME code (BT-125-1)"),
+    Rule.new("BR-CL-25", "ELECTRONIC_ADDRESS_SCHEME", "Electronic address scheme (BT-34-1, BT-49-1)"),
+    Rule.new("BR-CL-26", "LOCATION_IDENTIFIER_SCHEME", "Deliver to location identifier scheme (BT-71-1)")
+  ].freeze
+
+  # Codes a rule allows only in a place where zugpferd never writes them.
   # The UBL Schematron allows SEPA as the scheme of a seller identifier
-  # (BT-29-1) and of a payee identifier (BT-60-1), and the UBL writer
-  # refuses it there, as it writes the creditor identifier (BT-90) with that
-  # scheme itself
-  EXCLUDED = { "BR-CL-10" => %w[SEPA] }.freeze
+  # (BT-29-1) and of a payee identifier (BT-60-1), and zugpferd refuses it
+  # there, as UBL has the creditor identifier (BT-90) with that scheme
+  EXCLUDED = {"BR-CL-10" => %w[SEPA]}.freeze
 
   module_function
 
   # @param schemas_path [String] where bin/setup-schemas put the schemas
-  # @return [Hash{String => String}] path below the repository => content
-  def files(schemas_path = File.join(ROOT, "vendor/schemas"))
-    SYNTAXES.to_h do |syntax, config|
-      lists = RULES.keys.to_h do |id|
-        source = config[:rule_sources].fetch(id, config[:source])
-        rules = Nokogiri::XML(File.read(File.join(schemas_path, source))).remove_namespaces!
-        [id, codes(rules, id, source)]
-      end
-      [config[:path], render(syntax, File.basename(config[:source]), lists)]
+  # @return [Boolean] whether the Schematrons are there
+  def sources?(schemas_path)
+    SOURCES.all? { |source| File.exist?(File.join(schemas_path, source.path)) }
+  end
+
+  # @param schemas_path [String] where bin/setup-schemas put the schemas
+  # @return [String] the content of {PATH}
+  def file(schemas_path = File.join(ROOT, "vendor/schemas"))
+    schematrons = Hash.new do |parsed, path|
+      parsed[path] = Nokogiri::XML(File.read(File.join(schemas_path, path))).remove_namespaces!
     end
+    constants = RULES.map do |rule|
+      lists = SOURCES.to_h do |source|
+        path = source.rule_paths.fetch(rule.id, source.path)
+        [source.keyword, codes(schematrons[path], rule.id, path)]
+      end
+      render_constant(rule, lists)
+    end
+    render(constants)
   end
 
   # A rule lists its codes as contains(' AED AFN ... ', ...). BR-CL-01 has
@@ -80,31 +93,46 @@ module CodeListGenerator
   # compares with each code in turn: @mimeCode = 'application/pdf' or ...
   # The model Schematron of UBL states its test as a parameter of an
   # abstract pattern, <param name="BR-CL-08" value="...">
-  def codes(rules, id, source)
-    test = rules.at_xpath("//assert[@id='#{id}']")&.[]("test") ||
-      rules.at_xpath("//param[@name='#{id}']")&.[]("value") or raise "#{id} not found in #{source}"
+  def codes(schematron, id, path)
+    test = schematron.at_xpath("//assert[@id='#{id}']")&.[]("test") ||
+      schematron.at_xpath("//param[@name='#{id}']")&.[]("value") or raise "#{id} not found in #{path}"
     codes = test.scan(/contains\(\s*'([^']+)'/).flat_map { |(list)| list.split }
     codes = test.scan(/= '([^']+)'/).flatten if codes.empty?
+    raise "#{id}: no codes in #{path}" if codes.empty?
+
     codes.uniq - EXCLUDED.fetch(id, [])
   end
 
-  # Writes the file as Standard Ruby wants it, so that standardrb --fix
-  # leaves it as it is and the comparison with this output holds: e.g. no
-  # comma after the last entry of the hash
-  def render(syntax, source, lists)
-    entries = lists.map do |id, codes|
-      rows = codes.each_slice(12).map { |row| "          #{row.join(" ")}\n" }.join
-      "        # #{RULES.fetch(id)}\n        #{id.inspect} => %w[\n#{rows}        ].freeze"
+  # The codes once if both syntaxes have the same, in whichever order, else
+  # one list per syntax
+  def render_constant(rule, lists)
+    keywords = if lists.values.map(&:sort).uniq.one?
+      "**both(#{render_codes(lists.values.first)})"
+    else
+      lists.map { |keyword, codes| "#{keyword}: #{render_codes(codes)}" }.join(", ")
     end
+    "      # #{rule.description}\n      #{rule.constant} = new(id: #{rule.id.inspect}, #{keywords})"
+  end
+
+  def render_codes(codes)
+    rows = codes.each_slice(12).map { |row| "        #{row.join(" ")}\n" }.join
+    "%w[\n#{rows}      ].freeze"
+  end
+
+  # Writes the file as Standard Ruby wants it, so that standardrb --fix
+  # leaves it as it is and the comparison with this output holds
+  def render(constants)
     <<~RUBY
-      # Generated by bin/generate-code-lists from #{source}. Do not edit.
+      # Generated by bin/generate-code-lists from #{SOURCES.map { |source| File.basename(source.path) }.join(" and ")}. Do not edit.
       module Zugpferd
-        module #{syntax}
-          module CodeLists
-            # The codes each code list rule of EN 16931 allows, by rule
-            CODES = {
-      #{entries.join(",\n")}
-            }.freeze
+        module Rules
+          class CodeList
+      #{constants.join("\n\n")}
+
+            # Every code list, in the order of the rules
+            ALL = [
+      #{RULES.map { |rule| "        #{rule.constant}" }.join(",\n")}
+            ].freeze
           end
         end
       end
@@ -113,14 +141,14 @@ module CodeListGenerator
 end
 
 if $PROGRAM_NAME == __FILE__
-  stale = CodeListGenerator.files.reject do |path, content|
-    file = File.join(CodeListGenerator::ROOT, path)
-    next true if File.exist?(file) && File.read(file) == content
-    next false if ARGV.include?("--check")
-
+  file = File.join(CodeListGenerator::ROOT, CodeListGenerator::PATH)
+  content = CodeListGenerator.file
+  if File.exist?(file) && File.read(file) == content
+    puts "#{CodeListGenerator::PATH} is up to date"
+  elsif ARGV.include?("--check")
+    abort "Out of date, run bin/generate-code-lists: #{CodeListGenerator::PATH}"
+  else
     File.write(file, content)
-    puts "wrote #{path}"
-    true
+    puts "wrote #{CodeListGenerator::PATH}"
   end
-  abort "Out of date, run bin/generate-code-lists: #{stale.keys.join(", ")}" unless stale.empty?
 end

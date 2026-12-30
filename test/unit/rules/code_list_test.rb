@@ -5,16 +5,24 @@ class CodeListTest < Minitest::Test
   UBL = Zugpferd::SyntaxBinding::UBL_2_1
   CII = Zugpferd::SyntaxBinding::CII_D16B
 
-  # Each list the generator writes has its constant, and none is left over
-  def test_covers_every_generated_code_list
-    assert_equal Zugpferd::UBL::CodeLists::CODES.keys, CodeList::ALL.map(&:id)
-    assert_equal Zugpferd::CII::CodeLists::CODES.keys, CodeList::ALL.map(&:id)
+  def test_the_generated_file_matches_the_schematron
+    load File.expand_path("../../../bin/generate-code-lists", __dir__)
+    skip "the CEN Schematron is missing, run bin/setup-schemas" unless CodeListGenerator.sources?(SCHEMAS_PATH)
+
+    assert_equal CodeListGenerator.file(SCHEMAS_PATH), File.read(File.expand_path("../../../#{CodeListGenerator::PATH}", __dir__)),
+      "#{CodeListGenerator::PATH} is out of date, run bin/generate-code-lists"
+  end
+
+  def test_every_list_is_frozen_and_has_codes
+    CodeList::ALL.each do |list|
+      [list.ubl, list.cii].each { |codes| assert codes.frozen? && codes.any?, list.id }
+    end
   end
 
   def test_is_a_closed_set
-    assert_raises(NoMethodError) { CodeList.new(id: "BR-CL-99") }
-    assert_raises(NoMethodError) { CodeList[id: "BR-CL-99"] }
-    assert_raises(NoMethodError) { CodeList::UNIT.with(id: "BR-CL-99") }
+    assert_raises(NoMethodError) { CodeList.new(id: "BR-CL-99", ubl: [], cii: []) }
+    assert_raises(NoMethodError) { CodeList[id: "BR-CL-99", ubl: [], cii: []] }
+    assert_raises(NoMethodError) { CodeList::UNIT.with(id: "BR-CL-99", ubl: [], cii: []) }
   end
 
   # UBL states BT-8 in UNTDID 2005, CII in UNTDID 2475

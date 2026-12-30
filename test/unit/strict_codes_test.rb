@@ -10,17 +10,6 @@ class StrictCodesTest < Minitest::Test
 
   WRITERS = [Zugpferd::UBL::Writer, Zugpferd::CII::Writer].freeze
 
-  def test_generated_files_match_the_code_lists_of_the_schematron
-    load File.expand_path("../../bin/generate-code-lists", __dir__)
-    sources = CodeListGenerator::SYNTAXES.values.map { |config| File.join(SCHEMAS_PATH, config[:source]) }
-    skip "the CEN Schematron is missing, run bin/setup-schemas" unless sources.all? { |source| File.exist?(source) }
-
-    CodeListGenerator.files(SCHEMAS_PATH).each do |path, content|
-      assert_equal content, File.read(File.expand_path("../../#{path}", __dir__)),
-        "#{path} is out of date, run bin/generate-code-lists"
-    end
-  end
-
   def test_raises_for_a_unit_code_that_is_in_no_code_list
     invoice = build_sample_invoice
     invoice.line_items.first.unit_code = "Stk"
@@ -161,8 +150,8 @@ class StrictCodesTest < Minitest::Test
 
   # The CEN Schematrons of UBL and CII differ in the country list of 1.3.15
   def test_checks_with_the_code_lists_of_its_syntax
-    ubl = Zugpferd::UBL::CodeLists::CODES.fetch("BR-CL-14")
-    cii = Zugpferd::CII::CodeLists::CODES.fetch("BR-CL-14")
+    ubl = Zugpferd::Rules::CodeList::COUNTRY.ubl
+    cii = Zugpferd::Rules::CodeList::COUNTRY.cii
     skip "the country lists of UBL and CII are the same" if ubl == cii
 
     code = (ubl - cii).first
