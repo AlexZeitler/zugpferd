@@ -12,6 +12,7 @@ require_relative "additional_document"
 require_relative "invoice_note"
 require_relative "checked_copy"
 require_relative "type_check"
+require_relative "../rules"
 require_relative "target"
 require_relative "document_adapter"
 
@@ -187,6 +188,9 @@ module Zugpferd
         # What the syntax of the target has no place for, here and not only
         # when it is written
         self.target.syntax.limits.check(DocumentAdapter.document(self))
+        # The rules that need several values, or the target
+        fatal = findings.find { |finding| rule_set.level(finding) == Rules::Level::FATAL }
+        raise fatal.to_error if fatal
       end
 
       # @return [String] BT-24 specification identifier, from the {#target}
@@ -195,12 +199,12 @@ module Zugpferd
       end
 
       # The rules the document breaks that the validator of its target
-      # reports but accepts. Empty in this proof of concept: the rules whose
-      # level depends on the specification come with #112.
+      # reports but accepts, see {Rules::RuleSet}. A fatal one is no warning:
+      # it raises where the document is created.
       #
-      # @return [Array] the warnings
+      # @return [Array<Rules::Finding>] the warnings
       def warnings
-        []
+        findings.select { |finding| rule_set.level(finding) == Rules::Level::WARNING }
       end
 
       # @return [BigDecimal] BT-106 = Σ BT-131 (BR-CO-10)
@@ -319,6 +323,17 @@ module Zugpferd
       end
 
       private
+
+      def rule_set
+        Rules::RuleSet.for(target.specification)
+      end
+
+      # Without the code lists: KoSIT takes some codes for an XRechnung that
+      # EN 16931 does not, and their levels come with #112. Raising for them
+      # would refuse an invoice its recipient accepts
+      def findings
+        Rules.check(DocumentAdapter.document(self), target.syntax).reject { |finding| finding.rule.code_list }
+      end
 
       # The delivery information (BG-13) of the model, with the invoicing
       # period (BG-14) and the deliver to address (BG-15); nil without any

@@ -60,6 +60,12 @@ class RulesTest < Minitest::Test
       [Card.new(card_account_id: "1234", card_holder_name: "x"), Card.new(card_account_id: nil, card_holder_name: nil)],
       [Card.new(card_account_id: nil, card_holder_name: "x")]
     ],
+    LINE_PERIOD_START: [
+      [[JANUARY, JANUARY], [FEBRUARY, JANUARY], [nil, JANUARY], [JANUARY, nil]].map { |line, invoicing|
+        Rules::Values::LinePeriods.new(line: Period.new(start_date: line, end_date: nil), invoicing: Period.new(start_date: invoicing, end_date: nil))
+      } + [Rules::Values::LinePeriods.new(line: Period.new(start_date: JANUARY, end_date: nil), invoicing: nil)],
+      [Rules::Values::LinePeriods.new(line: Period.new(start_date: JANUARY, end_date: nil), invoicing: Period.new(start_date: FEBRUARY, end_date: nil))]
+    ],
     LINE_NET_AMOUNT: [
       [Rules::Values::LineAmounts.new(net_amount: BigDecimal("10.02"), expected: BigDecimal(10)),
         Rules::Values::LineAmounts.new(net_amount: BigDecimal("9.98"), expected: BigDecimal(10))],

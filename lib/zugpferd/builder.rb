@@ -19,7 +19,7 @@ module Zugpferd
     # @!attribute [r] document
     #   @return [BillingDocument]
     # @!attribute [r] warnings
-    #   @return [Array] what the validator of the target reports but accepts
+    #   @return [Array<Rules::Finding>] what the validator of the target reports but accepts
     Built = Data.define(:document, :warnings) do
       # @return [Array] +[document, warnings]+, for multiple assignment
       def to_ary

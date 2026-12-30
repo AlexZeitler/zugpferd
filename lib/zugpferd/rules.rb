@@ -3,6 +3,7 @@ require_relative "rules/category_amount"
 require_relative "rules/code_list"
 require_relative "rules/document_check"
 require_relative "rules/mandatory"
+require_relative "rules/rule_set"
 require_relative "rules/values"
 require_relative "rules/vat_category"
 

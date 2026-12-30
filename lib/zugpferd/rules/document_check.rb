@@ -49,7 +49,7 @@ module Zugpferd
         doc.allowance_charges.each { |allowance_charge| allowance_charge(allowance_charge) }
         tax_breakdown(doc) if doc.tax_breakdown
         monetary_totals(doc.monetary_totals) if doc.monetary_totals
-        doc.line_items.each { |line| line_item(line) }
+        doc.line_items.each { |line| line_item(line, doc.delivery&.invoicing_period) }
       end
 
       private
@@ -214,11 +214,12 @@ module Zugpferd
         check(Mandatory::LINE_VAT_CATEGORY, line.item&.tax_category)
       end
 
-      def line_item(line)
+      def line_item(line, invoicing_period)
         mandatory_in_line(line)
         check(Values::NET_PRICE, line.price&.amount)
         period = Document::Period.new(start_date: line.period_start_date, end_date: line.period_end_date)
         check(Values::LINE_PERIOD_ORDER, period, shown: period.end_date)
+        check(Values::LINE_PERIOD_START, Values::LinePeriods.new(line: period, invoicing: invoicing_period), shown: period.start_date)
         rate(line.item&.tax_category, line.item&.tax_percent, VatCategory::LINE)
         code(line.unit_code, CodeList::UNIT, "BT-130")
         amount(line.line_extension_amount, Amounts::LINE_NET)

@@ -76,6 +76,25 @@ class BuilderTargetTest < Minitest::Test
     assert_equal built.document, document
   end
 
+  # The same data, a line period that starts before the invoicing period
+  # (PEPPOL-EN16931-R110): the validator of an XRechnung rejects it, that of
+  # ZUGFeRD does not know the rule
+  def test_a_broken_rule_is_fatal_or_a_warning_by_the_target
+    [Target::XRECHNUNG_3_0_UBL, Target::XRECHNUNG_3_0_CII].each do |target|
+      error = assert_raises(Zugpferd::BusinessRuleError) { build_with_early_line(target) }
+
+      assert_equal [["PEPPOL-EN16931-R110"], "BT-134", "2024-05-31"], [error.rules, error.business_term, error.value]
+    end
+
+    [Target::ZUGFERD_EN16931, Target::EN16931_UBL].each do |target|
+      document, warnings = build_with_early_line(target)
+
+      assert_equal ["PEPPOL-EN16931-R110"], warnings.flat_map { |warning| warning.rule.ids }
+      assert_match "starts on or after the invoicing period, 2024-06-01", warnings.first.message
+      assert_includes document.to_xml, target.syntax.ubl? ? "2024-05-31" : "20240531"
+    end
+  end
+
   # CII has a place for one preceding invoice: the second is refused at
   # the line that gives it, not when the document is written
   def test_a_cii_target_refuses_a_second_preceding_invoice_where_it_is_given
@@ -108,6 +127,14 @@ class BuilderTargetTest < Minitest::Test
   end
 
   private
+
+  def build_with_early_line(target)
+    Builder.build(**header, target: target) do |invoice|
+      complete(invoice)
+      invoice.invoicing_period(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30))
+      invoice.line(**sample_line("2", "10.00"), vat_category: STANDARD) { |line| line.period(start_date: Date.new(2024, 5, 31)) }
+    end
+  end
 
   def header
     {number: "RE-1", issue_date: Date.new(2024, 6, 15), target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL}

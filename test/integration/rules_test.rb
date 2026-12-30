@@ -17,7 +17,7 @@ class RulesIntegrationTest < Minitest::Test
     Zugpferd::SyntaxBinding::CII_D16B => :cen_cii
   }.freeze
 
-  KNOWN = Rules::DocumentCheck::RULES.flat_map(&:ids).freeze
+  KNOWN = (Rules::DocumentCheck::RULES - [Rules::Values::LINE_PERIOD_START]).flat_map(&:ids).freeze
 
   # Rules the Schematron reports on top, for the same mistake: the invoice
   # currency (BT-5) is also the currency of every amount, BR-DEC-15 looks for
@@ -95,6 +95,24 @@ class RulesIntegrationTest < Minitest::Test
     assert_same_rules(changes)
   end
 
+  # A rule of XRechnung over a line and the document, with the flag that
+  # makes it fatal: RuleSet::XRECHNUNG
+  def test_finds_the_line_period_xrechnung_refuses
+    {Date.new(2024, 1, 31) => ["fatal"], Date.new(2024, 2, 1) => []}.each do |line_start, flags|
+      invoice = build_sample_invoice
+      invoice.delivery = Model::Delivery.new(invoicing_period: Model::InvoicingPeriod.new(start_date: "2024-02-01", end_date: "2024-02-29"))
+      invoice.line_items.first.period_start_date = line_start
+      document = Zugpferd::Conversion::DocumentAdapter.document(invoice)
+      {Zugpferd::SyntaxBinding::UBL_2_1 => :xrechnung_ubl, Zugpferd::SyntaxBinding::CII_D16B => :xrechnung_cii}.each do |syntax, rule_set|
+        errors = schematron_validator.validate(syntax.serializer.serialize(document), rule_set: rule_set)
+        found = Rules.check(document, syntax).select { |finding| finding.rule == Rules::Values::LINE_PERIOD_START }
+
+        assert_equal flags, errors.select { |error| error.id == "PEPPOL-EN16931-R110" }.map(&:flag), syntax.to_s
+        assert_equal flags, found.map { |finding| Rules::RuleSet::XRECHNUNG.level(finding).to_s }, syntax.to_s
+      end
+    end
+  end
+
   def test_finds_nothing_else_in_the_test_suite
     skip "run bin/setup-schemas" unless testsuite_available?
 
@@ -133,6 +151,6 @@ class RulesIntegrationTest < Minitest::Test
   end
 
   def found_rules(document, syntax)
-    Rules.check(document, syntax).flat_map { |finding| finding.rule.ids }.uniq.sort
+    Rules.check(document, syntax).flat_map { |finding| finding.rule.ids }.uniq.sort & KNOWN
   end
 end

@@ -55,9 +55,22 @@ module Zugpferd
         !payment.card_account_id.nil? || payment.card_holder_name.nil?
       end
 
+      # The period of a line and the invoicing period of its document
+      LinePeriods = Data.define(:line, :invoicing)
+
+      # A rule of Peppol, which XRechnung has as well; EN 16931 has none
+      LINE_PERIOD_START = Rule.new(
+        ids: ["PEPPOL-EN16931-R110"], business_term: "BT-134",
+        requirement: ->(periods) { "the line period starts on or after the invoicing period, #{periods.invoicing.start_date}" }
+      ) do |periods|
+        line_start = periods.line&.start_date
+        invoicing_start = periods.invoicing&.start_date
+        line_start.nil? || invoicing_start.nil? || line_start >= invoicing_start
+      end
+
       # The rules a document can be asked about as it is; the others are about
       # what a caller gives the {Builder}
-      OF_A_DOCUMENT = [NET_PRICE, INVOICING_PERIOD_ORDER, LINE_PERIOD_ORDER, SELLER_IDENTIFICATION].freeze
+      OF_A_DOCUMENT = [NET_PRICE, INVOICING_PERIOD_ORDER, LINE_PERIOD_ORDER, SELLER_IDENTIFICATION, LINE_PERIOD_START].freeze
 
       # The net amount of a line and the unrounded amount it follows from
       LineAmounts = Data.define(:net_amount, :expected)
