@@ -157,8 +157,7 @@ embedder.embed(
   pdf_path: "rechnung.pdf",
   xml: xml,
   output_path: "rechnung_zugferd.pdf",
-  version: "2p1",
-  conformance_level: "XRECHNUNG"  # use "EN 16931" for non-XRechnung invoices
+  profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG  # ZUGFERD_2_1_EN16931 for non-XRechnung invoices
 )
 ```
 

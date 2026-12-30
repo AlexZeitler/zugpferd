@@ -57,8 +57,8 @@ module Zugpferd
         check_currencies(document)
         check_tax_point_date(document)
         check_price_discounts(document)
-        check_payment_account(document.payment_instructions, "CII")
-        check_payment_card(document.payment_instructions, "CII")
+        check_payment_account(document.payment_instructions, SyntaxBinding::CII)
+        check_payment_card(document.payment_instructions, SyntaxBinding::CII)
         @strict_findings = []
 
         builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
@@ -84,7 +84,7 @@ module Zugpferd
         count = doc.preceding_invoices.size
         return if count <= 1
 
-        raise UnwritableValueError.new("BG-3", syntax: "CII",
+        raise UnwritableValueError.new("BG-3", syntax: SyntaxBinding::CII,
           limit: "CII has a place for one preceding invoice, and the document has #{count}",
           ways_out: ["keep one and name the others in the note (BT-22)", "write UBL"])
       end
@@ -98,7 +98,7 @@ module Zugpferd
         business_term, currency = entries.find { |_term, code| code && code != doc.currency_code }
         return unless business_term
 
-        raise UnwritableValueError.new(business_term, syntax: "CII",
+        raise UnwritableValueError.new(business_term, syntax: SyntaxBinding::CII,
           limit: "CII writes these amounts in the invoice currency (BT-5) #{doc.currency_code}, " \
                  "and the document has one in #{currency}",
           ways_out: ["convert the amount to #{doc.currency_code}", "write UBL"])
@@ -115,7 +115,7 @@ module Zugpferd
         return if business_terms.empty?
 
         business_term = business_terms.join(" and ")
-        raise UnwritableValueError.new(business_term, syntax: "CII",
+        raise UnwritableValueError.new(business_term, syntax: SyntaxBinding::CII,
           limit: "CII writes it in a VAT breakdown entry (BG-23), and the document has none",
           ways_out: ["add the VAT breakdown, which EN 16931 requires (BR-CO-18)", "write UBL"])
       end
@@ -126,7 +126,7 @@ module Zugpferd
         line = doc.line_items.find { |item| item.price&.discount_amount && !item.price.gross_amount }
         return unless line
 
-        raise UnwritableValueError.new("BT-147", syntax: "CII",
+        raise UnwritableValueError.new("BT-147", syntax: SyntaxBinding::CII,
           limit: "CII writes the item price discount within the gross price (BT-148), " \
                  "and line #{line.id} has none",
           ways_out: ["add the gross price, the net price (BT-146) plus the discount", "write UBL"])

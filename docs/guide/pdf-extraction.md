@@ -26,7 +26,7 @@ result = Zugpferd::PDF::Extractor.new.extract(pdf_path: "rechnung.pdf")
 
 result.xml       # => the embedded XML, unchanged
 result.filename  # => "factur-x.xml"
-result.syntax    # => :cii or :ubl, nil for anything else
+result.syntax    # => Zugpferd::SyntaxBinding::CII or ::UBL, nil for anything else
 
 invoice = result.read  # CII::Reader or UBL::Reader, chosen by the root element
 ```

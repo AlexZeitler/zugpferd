@@ -1,35 +1,22 @@
 module Zugpferd
   module PDF
-    # The ZUGFeRD / Factur-X values that follow from the version and the
-    # conformance level. The Ghostscript embedders write {#version_value}
-    # and {#af_relationship} in place of what the vendored zugferd.ps
-    # writes. {IncrementalEmbedder} writes all of them, the others as
-    # zugferd.ps derives them, so every embedder writes the same metadata.
+    # A ZUGFeRD / Factur-X profile to embed an invoice with: a version and a
+    # conformance level, as a closed set of the combinations that exist,
+    # e.g. {ZUGFERD_2_1_EN16931}. The embedders take one as +profile:+.
+    #
+    # The values that follow from it are what the PDF states: the
+    # Ghostscript embedders write {#version_value} and {#af_relationship} in
+    # place of what the vendored zugferd.ps writes. {IncrementalEmbedder}
+    # writes all of them, the others as zugferd.ps derives them, so every
+    # embedder writes the same metadata.
     #
     # @!attribute [r] version
-    #   @return [String] "2p1", "2p0", "1p0" or "rc"
+    #   @return [String] the version as zugferd.ps reads it, "2p1", "2p0",
+    #   "1p0" or "rc"
     # @!attribute [r] conformance_level
-    #   @return [String] e.g. "EN 16931"
+    #   @return [String] the conformance level as zugferd.ps reads it, e.g.
+    #   "EN 16931"
     Profile = Data.define(:version, :conformance_level) do
-      # @raise [ArgumentError] for a version or conformance level that
-      #   {BaseEmbedder} does not accept either
-      def initialize(version:, conformance_level:)
-        unless BaseEmbedder::VERSIONS.include?(version)
-          raise ArgumentError, "Unknown version: #{version}. Valid: #{BaseEmbedder::VERSIONS.join(", ")}"
-        end
-
-        if version != "rc"
-          valid_levels = BaseEmbedder::CONFORMANCE_LEVELS.fetch(version)
-          unless valid_levels.include?(conformance_level)
-            raise ArgumentError,
-              "Unknown conformance level '#{conformance_level}' for version #{version}. " \
-              "Valid: #{valid_levels.join(", ")}"
-          end
-        end
-
-        super
-      end
-
       def factur_x?
         version == "2p1"
       end
@@ -94,6 +81,65 @@ module Zugpferd
 
       def schema_name
         "#{family} PDFA Extension Schema"
+      end
+    end
+
+    class Profile
+      # A profile is one of {ALL}: nobody builds one of their own, not with
+      # +new+, not with +[]+, and not as a changed copy (see {#with})
+      private_class_method :new, :[]
+
+      # ZUGFeRD 2.1, which is Factur-X 1.0
+      ZUGFERD_2_1_MINIMUM = new(version: "2p1", conformance_level: "MINIMUM")
+      ZUGFERD_2_1_BASIC_WL = new(version: "2p1", conformance_level: "BASIC WL")
+      ZUGFERD_2_1_BASIC = new(version: "2p1", conformance_level: "BASIC")
+      ZUGFERD_2_1_EN16931 = new(version: "2p1", conformance_level: "EN 16931")
+      ZUGFERD_2_1_EXTENDED = new(version: "2p1", conformance_level: "EXTENDED")
+      ZUGFERD_2_1_XRECHNUNG = new(version: "2p1", conformance_level: "XRECHNUNG")
+
+      # ZUGFeRD 2.0
+      ZUGFERD_2_0_MINIMUM = new(version: "2p0", conformance_level: "MINIMUM")
+      ZUGFERD_2_0_BASIC_WL = new(version: "2p0", conformance_level: "BASIC WL")
+      ZUGFERD_2_0_BASIC = new(version: "2p0", conformance_level: "BASIC")
+      ZUGFERD_2_0_EN16931 = new(version: "2p0", conformance_level: "EN 16931")
+      ZUGFERD_2_0_EXTENDED = new(version: "2p0", conformance_level: "EXTENDED")
+      ZUGFERD_2_0_XRECHNUNG = new(version: "2p0", conformance_level: "XRECHNUNG")
+
+      # ZUGFeRD 1.0
+      ZUGFERD_1_0_BASIC = new(version: "1p0", conformance_level: "BASIC")
+      ZUGFERD_1_0_COMFORT = new(version: "1p0", conformance_level: "COMFORT")
+      ZUGFERD_1_0_EXTENDED = new(version: "1p0", conformance_level: "EXTENDED")
+
+      # The ZUGFeRD release candidate
+      ZUGFERD_RC_BASIC = new(version: "rc", conformance_level: "BASIC")
+      ZUGFERD_RC_COMFORT = new(version: "rc", conformance_level: "COMFORT")
+      ZUGFERD_RC_EXTENDED = new(version: "rc", conformance_level: "EXTENDED")
+
+      # Every profile, the closed set
+      ALL = [
+        ZUGFERD_2_1_MINIMUM, ZUGFERD_2_1_BASIC_WL, ZUGFERD_2_1_BASIC, ZUGFERD_2_1_EN16931, ZUGFERD_2_1_EXTENDED,
+        ZUGFERD_2_1_XRECHNUNG,
+        ZUGFERD_2_0_MINIMUM, ZUGFERD_2_0_BASIC_WL, ZUGFERD_2_0_BASIC, ZUGFERD_2_0_EN16931, ZUGFERD_2_0_EXTENDED,
+        ZUGFERD_2_0_XRECHNUNG,
+        ZUGFERD_1_0_BASIC, ZUGFERD_1_0_COMFORT, ZUGFERD_1_0_EXTENDED,
+        ZUGFERD_RC_BASIC, ZUGFERD_RC_COMFORT, ZUGFERD_RC_EXTENDED
+      ].freeze
+
+      # @param profile [Object]
+      # @return [Profile] +profile+
+      # @raise [ArgumentError] if it is none of {ALL}, e.g. a String
+      def self.check(profile)
+        return profile if ALL.include?(profile)
+
+        raise ArgumentError, "profile must be one of Zugpferd::PDF::Profile::ALL, e.g. " \
+          "Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931, got #{profile.inspect}"
+      end
+
+      # A changed copy would be a profile that does not exist
+      #
+      # @raise [NoMethodError] always
+      def with(**)
+        raise NoMethodError, "a profile is one of Profile::ALL and cannot be changed"
       end
     end
   end

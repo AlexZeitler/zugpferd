@@ -39,7 +39,7 @@ module Zugpferd
       attr_writer :number, :issue_date, :seller, :buyer, :type_code, :currency_code,
         :prepaid_amount, :rounding_amount, :tax_currency_code, :tax_amount_in_tax_currency,
         :invoicing_period, :due_date, :delivery_date, :deliver_to_address,
-        :payment_instructions, :payment_terms, :customization_id, :profile_id,
+        :payment_instructions, :payment_terms, :target, :profile_id,
         :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
         :project_reference, :buyer_accounting_reference
 
@@ -178,6 +178,7 @@ module Zugpferd
       # @return [PrecedingInvoice]
       def preceding_invoice(**attributes)
         preceding = PrecedingInvoice.new(**attributes)
+        check_preceding_invoices
         @preceding_invoices << preceding
         preceding
       end
@@ -205,7 +206,7 @@ module Zugpferd
           deliver_to_address: @deliver_to_address, payment_instructions: @payment_instructions,
           payment_terms: @payment_terms, preceding_invoices: @preceding_invoices,
           additional_documents: @additional_documents,
-          customization_id: @customization_id, profile_id: @profile_id, notes: @notes,
+          target: @target, profile_id: @profile_id, notes: @notes,
           buyer_reference: @buyer_reference, purchase_order_reference: @purchase_order_reference,
           seller_order_reference: @seller_order_reference, contract_reference: @contract_reference,
           project_reference: @project_reference, buyer_accounting_reference: @buyer_accounting_reference
@@ -217,6 +218,17 @@ module Zugpferd
       def add_allowance_charge(entry)
         @allowance_charges << entry
         entry
+      end
+
+      # CII has a place for one preceding invoice (BG-3): with a CII
+      # target, the second is refused at the line that gives it
+      def check_preceding_invoices
+        return unless @target && Target.fetch(@target).syntax.equal?(SyntaxBinding::CII)
+        return if @preceding_invoices.size < Syntax::CII::Limits::PRECEDING_INVOICES
+
+        raise UnwritableValueError.new("BG-3", syntax: SyntaxBinding::CII,
+          limit: "CII has a place for one preceding invoice, and the target #{Target.fetch(@target).name} is CII",
+          ways_out: ["keep one and name the others in the note (BT-22)", "issue for a UBL target"])
       end
     end
   end

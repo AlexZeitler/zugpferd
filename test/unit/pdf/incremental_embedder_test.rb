@@ -67,7 +67,7 @@ class IncrementalEmbedderTest < Minitest::Test
     second = ->(**options) { objects(@embedder.embed(pdf: input, xml: XML, xml_modified_at: at, **options)).trailer[:ID].last }
 
     assert_equal second.call, second.call
-    refute_equal second.call, second.call(conformance_level: "XRECHNUNG")
+    refute_equal second.call, second.call(profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG)
   end
 
   def test_writes_both_file_identifiers_for_a_pdf_without_one
@@ -102,7 +102,7 @@ class IncrementalEmbedderTest < Minitest::Test
   end
 
   def test_writes_the_metadata_for_the_profile
-    output = embed_fixture("libreoffice-pdfa3.pdf", version: "2p0", conformance_level: "XRECHNUNG")
+    output = embed_fixture("libreoffice-pdfa3.pdf", profile: Zugpferd::PDF::Profile::ZUGFERD_2_0_XRECHNUNG)
     objects = objects(output)
     xmp = objects.deref_stream(objects.deref_hash(objects.trailer[:Root])[:Metadata]).unfiltered_data
 
@@ -446,9 +446,9 @@ class IncrementalEmbedderTest < Minitest::Test
     end
   end
 
-  def test_checks_the_version_before_reading_the_pdf
-    error = assert_raises(ArgumentError) { @embedder.embed(pdf: 42, xml: XML, version: "9p9") }
-    assert_match(/Unknown version/, error.message)
+  def test_checks_the_profile_before_reading_the_pdf
+    error = assert_raises(ArgumentError) { @embedder.embed(pdf: 42, xml: XML, profile: "2p1") }
+    assert_match(/profile must be one of/, error.message)
   end
 
   def test_names_the_gem_when_pdf_reader_is_missing

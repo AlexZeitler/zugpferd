@@ -36,8 +36,8 @@ The writers take a `BillingDocument` as it is: they call `BillingDocument#to_bil
 ## BillingDocument
 
 ```ruby
-document = Zugpferd::Outgoing::BillingDocument.new(number:, issue_date:, seller:, buyer:, lines:, **optional)
-xml = Zugpferd::UBL::Writer.new.write(document)
+document = Zugpferd::Outgoing::BillingDocument.new(target:, number:, issue_date:, seller:, buyer:, lines:, **optional)
+xml = document.to_xml
 ```
 
 For invoices and credit notes alike: a credit note type code (BT-3) such as `"381"` makes it a credit note.
@@ -66,7 +66,8 @@ For invoices and credit notes alike: a credit note type code (BT-3) such as `"38
 | `preceding_invoices` | BG-3 | `Array<PrecedingInvoice>` | Preceding invoices |
 | `additional_documents` | BG-24 | `Array<AdditionalDocument>` | Supporting documents |
 | `notes` | BG-1 | `Array<InvoiceNote>` | Invoice notes, each with its text (BT-22, required) and subject code (BT-21); `invoice.note(content:, subject_code:)` in `build` adds one |
-| `customization_id`, `profile_id`, `buyer_reference`, `purchase_order_reference`, `seller_order_reference`, `contract_reference`, `project_reference`, `buyer_accounting_reference` | BT-24, BT-23, BT-10, BT-13, BT-14, BT-12, BT-11, BT-19 | `String` | As in [the data model](/api/models#billingdocument-module) |
+| `profile_id`, `buyer_reference`, `purchase_order_reference`, `seller_order_reference`, `contract_reference`, `project_reference`, `buyer_accounting_reference` | BT-24, BT-23, BT-10, BT-13, BT-14, BT-12, BT-11, BT-19 | `String` | As in [the data model](/api/models#billingdocument-module) |
+| `target` | BT-24 and the syntax | `Symbol`, `Outgoing::Target` | What the document is issued for, required: e.g. `:xrechnung_3_0_ubl`, `:zugferd_basic`. BT-24 follows from it, `to_xml` and `to_pdf` use it, and the limits of its syntax apply where the document is built |
 
 Derived, each with its rule:
 
@@ -86,7 +87,7 @@ A VAT amount in `vat_amounts` is for a category that a line, allowance or charge
 ## BillingDocument.build
 
 ```ruby
-document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-1", issue_date: Date.today) do |invoice|
+document, warnings = Zugpferd::Outgoing::BillingDocument.build(target: :xrechnung_3_0_ubl, number: "RE-1", issue_date: Date.today) do |invoice|
   invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
     seller.postal_address(country_code: "DE")
   end
@@ -97,7 +98,7 @@ document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-1", issue_date:
 end
 ```
 
-Takes the arguments of `BillingDocument.new` that are no collection, yields a `BillingDocumentBuilder` and returns the frozen `BillingDocument`. The builders hold no rules: each value is created by its constructor where it is given, a party when its block ends.
+Takes the arguments of `BillingDocument.new` that are no collection, yields a `BillingDocumentBuilder` and returns the frozen `BillingDocument` and its warnings as a pair (`Outgoing::Built`). The builders hold no rules: each value is created by its constructor where it is given, a party when its block ends.
 
 | `BillingDocumentBuilder` | Adds or sets |
 |--------------------------|--------------|

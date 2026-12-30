@@ -30,8 +30,7 @@ class PdfEmbeddingTest < Minitest::Test
         pdf_path: base_pdf,
         xml: xml,
         output_path: output_pdf,
-        version: "2p1",
-        conformance_level: "EN 16931"
+        profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931
       )
 
       assert_equal output_pdf, result
@@ -57,8 +56,7 @@ class PdfEmbeddingTest < Minitest::Test
         pdf_path: base_pdf,
         xml: xml,
         output_path: output_pdf,
-        version: "2p1",
-        conformance_level: "EN 16931"
+        profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931
       )
 
       assert File.exist?(output_pdf), "Output PDF must exist"
@@ -73,19 +71,18 @@ class PdfEmbeddingTest < Minitest::Test
       xml = Zugpferd::CII::Writer.new.write(invoice)
       embedder = Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH)
 
-      %w[1p0 2p0 2p1].each do |version|
-        level = (version == "1p0") ? "BASIC" : "EN 16931"
-        output_pdf = File.join(dir, "zugferd_#{version}.pdf")
+      [Zugpferd::PDF::Profile::ZUGFERD_1_0_BASIC, Zugpferd::PDF::Profile::ZUGFERD_2_0_EN16931,
+        Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931].each do |profile|
+        output_pdf = File.join(dir, "zugferd_#{profile.version}.pdf")
 
         embedder.embed(
           pdf_path: base_pdf,
           xml: xml,
           output_path: output_pdf,
-          version: version,
-          conformance_level: level
+          profile: profile
         )
 
-        assert File.exist?(output_pdf), "PDF for version #{version} must exist"
+        assert File.exist?(output_pdf), "PDF for version #{profile.version} must exist"
       end
     end
   end
@@ -97,23 +94,23 @@ class PdfEmbeddingTest < Minitest::Test
       ubl = Zugpferd::UBL::Writer.new.write(build_sample_invoice)
 
       [
-        [cii, "2p1", "EN 16931", "factur-x.xml"],
-        [ubl, "2p1", "EN 16931", "factur-x.xml"],
-        [cii, "2p1", "XRECHNUNG", "xrechnung.xml"],
-        [cii, "2p0", "EN 16931", "zugferd-invoice.xml"],
-        [cii, "1p0", "BASIC", "ZUGFeRD-invoice.xml"],
-        [cii, "rc", "EN 16931", "ZUGFeRD-invoice.xml"]
-      ].each do |xml, version, level, filename|
-        output_pdf = File.join(dir, "roundtrip_#{version}_#{level.tr(" ", "_")}.pdf")
+        [cii, Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931, "factur-x.xml"],
+        [ubl, Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931, "factur-x.xml"],
+        [cii, Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG, "xrechnung.xml"],
+        [cii, Zugpferd::PDF::Profile::ZUGFERD_2_0_EN16931, "zugferd-invoice.xml"],
+        [cii, Zugpferd::PDF::Profile::ZUGFERD_1_0_BASIC, "ZUGFeRD-invoice.xml"],
+        [cii, Zugpferd::PDF::Profile::ZUGFERD_RC_BASIC, "ZUGFeRD-invoice.xml"]
+      ].each do |xml, profile, filename|
+        output_pdf = File.join(dir, "roundtrip_#{profile.version}_#{profile.conformance_level.tr(" ", "_")}.pdf")
         Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(
           pdf_path: base_pdf, xml: xml, output_path: output_pdf,
-          version: version, conformance_level: level
+          profile: profile
         )
 
         result = Zugpferd::PDF::Extractor.new.extract(pdf_path: output_pdf)
 
-        assert_equal filename, result.filename, "file name for #{version} #{level}"
-        assert_equal xml.b, result.xml, "XML for #{version} #{level}"
+        assert_equal filename, result.filename, "file name for #{profile.inspect}"
+        assert_equal xml.b, result.xml, "XML for #{profile.inspect}"
       end
     end
   end
@@ -153,8 +150,7 @@ class PdfEmbeddingTest < Minitest::Test
         pdf_path: base_pdf,
         xml: xml,
         output_path: output_pdf,
-        version: "2p1",
-        conformance_level: "EN 16931"
+        profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931
       )
 
       assert File.exist?(output_pdf)
@@ -261,8 +257,7 @@ class PdfVeraPdfValidationTest < Minitest::Test
       pdf_path: base_pdf,
       xml: xml,
       output_path: output_pdf,
-      version: "2p1",
-      conformance_level: "XRECHNUNG"
+      profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG
     )
 
     output_pdf
@@ -324,8 +319,7 @@ class PdfMustangValidationTest < Minitest::Test
       pdf_path: base_pdf,
       xml: xml,
       output_path: output_pdf,
-      version: "2p1",
-      conformance_level: "XRECHNUNG"
+      profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG
     )
 
     output_pdf

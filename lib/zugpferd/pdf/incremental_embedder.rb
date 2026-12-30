@@ -92,15 +92,15 @@ module Zugpferd
 
       # @param pdf [String, #read] the PDF, or an IO to read it from
       # @param xml [String] the invoice XML (CII or UBL)
-      # @param version [String] "2p1" (default), "2p0", "1p0", "rc"
-      # @param conformance_level [String] "EN 16931" (default), "BASIC", etc.
+      # @param profile [Profile] the ZUGFeRD / Factur-X profile, one of
+      #   {Profile::ALL}. Default: {Profile::ZUGFERD_2_1_EN16931}
       # @param declare_pdfa [Boolean] true to vouch yourself that a PDF which
       #   declares no PDF/A part meets PDF/A-3b; ignored for a PDF that
       #   declares one
       # @param xml_modified_at [Time] when the XML was last modified, for the
       #   ModDate of the embedded file. Default: now
       # @return [String] the PDF/A-3 with the XML embedded, binary
-      # @raise [ArgumentError] for an unknown version or conformance level,
+      # @raise [ArgumentError] for a profile that is none of {Profile::ALL},
       #   an xml_modified_at that is no Time, or a pdf that is neither a
       #   String nor an IO
       # @raise [PdfReaderNotFound] if the pdf-reader gem is not installed
@@ -108,11 +108,10 @@ module Zugpferd
       #   other than 2 or 3, or it breaks a rule checked here
       # @raise [Unsupported] for input this embedder cannot handle, e.g. an encrypted PDF
       # @raise [EmbedError] if the input is not a readable PDF
-      def embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", declare_pdfa: false,
-        xml_modified_at: Time.now)
+      def embed(pdf:, xml:, profile: Profile::ZUGFERD_2_1_EN16931, declare_pdfa: false, xml_modified_at: Time.now)
         raise ArgumentError, "xml_modified_at must be a Time, got #{xml_modified_at.class}" unless xml_modified_at.is_a?(Time)
 
-        profile = Profile.new(version: version, conformance_level: conformance_level)
+        Profile.check(profile)
         bytes = read_input(pdf)
         load_pdf_reader!
         build(bytes, xml, profile, declare_pdfa, xml_modified_at)

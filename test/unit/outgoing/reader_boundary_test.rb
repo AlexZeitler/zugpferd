@@ -10,12 +10,12 @@ class OutgoingReaderBoundaryTest < Minitest::Test
   Outgoing = Zugpferd::Outgoing
 
   READERS = {
-    "UBL" => [Zugpferd::UBL::Writer, Zugpferd::UBL::Reader],
-    "CII" => [Zugpferd::CII::Writer, Zugpferd::CII::Reader]
+    Zugpferd::SyntaxBinding::UBL => [Zugpferd::UBL::Writer, Zugpferd::UBL::Reader],
+    Zugpferd::SyntaxBinding::CII => [Zugpferd::CII::Writer, Zugpferd::CII::Reader]
   }.freeze
 
   READERS.each do |syntax, (writer, reader)|
-    define_method("test_#{syntax.downcase}_reader_returns_what_outgoing_refuses") do
+    define_method("test_#{syntax.name.downcase}_reader_returns_what_outgoing_refuses") do
       doc = reader.new.read(writer.new.write(invoice_against_the_rules))
       line = doc.line_items.first
       subtotal = doc.tax_breakdown.subtotals.first

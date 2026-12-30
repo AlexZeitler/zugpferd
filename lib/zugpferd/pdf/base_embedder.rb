@@ -6,13 +6,6 @@ require_relative "../configuration"
 module Zugpferd
   module PDF
     class BaseEmbedder
-      VERSIONS = ["rc", "1p0", "2p0", "2p1"].freeze
-      CONFORMANCE_LEVELS = {
-        "2p1" => ["MINIMUM", "BASIC WL", "BASIC", "EN 16931", "EXTENDED", "XRECHNUNG"],
-        "2p0" => ["MINIMUM", "BASIC WL", "BASIC", "EN 16931", "EXTENDED", "XRECHNUNG"],
-        "1p0" => ["BASIC", "COMFORT", "EXTENDED"]
-      }.freeze
-
       # The ICC's sRGB profile, for the PDF/A output intent of every
       # embedder. Freely licensed, unlike Ghostscript's AGPL profiles,
       # because it goes into every output PDF. See icc/NOTICE.
@@ -99,8 +92,8 @@ module Zugpferd
         raise EmbedError, "zugferd.ps not found at #{zugferd_ps_path}"
       end
 
-      def validate_version!(version, conformance_level)
-        Profile.new(version: version, conformance_level: conformance_level)
+      def validate_profile!(profile)
+        Profile.check(profile)
       end
 
       def validate_xml_modified_at!(xml_modified_at)
@@ -123,9 +116,7 @@ module Zugpferd
         time.strftime("D:%Y%m%d%H%M%S") + format("%s%02d'%02d'", sign, hours, minutes)
       end
 
-      def ghostscript_command(xml_file:, input_pdf:, output:, version:, conformance_level:, xml_modified_at:,
-        options: [], preludes: [])
-        profile = Profile.new(version: version, conformance_level: conformance_level)
+      def ghostscript_command(xml_file:, input_pdf:, output:, profile:, xml_modified_at:, options: [], preludes: [])
         [
           "gs",
           *options,
@@ -136,8 +127,8 @@ module Zugpferd
           "--permit-file-read=#{SRGB_PROFILE_PATH}",
           "-sZUGFeRDXMLFile=#{xml_file}",
           "-sZUGFeRDProfile=#{SRGB_PROFILE_PATH}",
-          "-sZUGFeRDVersion=#{version}",
-          "-sZUGFeRDConformanceLevel=#{conformance_level}",
+          "-sZUGFeRDVersion=#{profile.version}",
+          "-sZUGFeRDConformanceLevel=#{profile.conformance_level}",
           # Without it zugferd.ps writes a fixed date of 2013 as ModDate
           "-sZUGFeRDDateTime=#{pdf_date(xml_modified_at)}",
           "-sZugpferdVersionData=#{profile.version_value}",

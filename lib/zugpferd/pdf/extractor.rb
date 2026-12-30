@@ -13,7 +13,7 @@ module Zugpferd
     # @example
     #   result = Zugpferd::PDF::Extractor.new.extract(pdf_path: "rechnung.pdf")
     #   result.filename # => "factur-x.xml"
-    #   result.syntax   # => :cii
+    #   result.syntax   # => Zugpferd::SyntaxBinding::CII
     #   invoice = result.read
     class Extractor
       class PdfReaderNotFound < Zugpferd::Error; end
@@ -41,12 +41,6 @@ module Zugpferd
       DEFAULT_MAX_XML_BYTES = 10 * 1024 * 1024
       DEFAULT_MAX_NAME_TREE_DEPTH = 32
 
-      ROOTS = {
-        ["urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100", "CrossIndustryInvoice"] => :cii,
-        ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2", "Invoice"] => :ubl,
-        ["urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2", "CreditNote"] => :ubl
-      }.freeze
-
       # The extracted attachment. Frozen; a missing member raises
       # ArgumentError.
       #
@@ -55,18 +49,17 @@ module Zugpferd
       # @!attribute [r] filename
       #   @return [String] the attachment name, e.g. "factur-x.xml"
       # @!attribute [r] syntax
-      #   @return [Symbol, nil] :cii or :ubl, nil for any other root element
+      #   @return [SyntaxBinding, nil] {SyntaxBinding::CII} or {SyntaxBinding::UBL}, nil
+      #   for any other root element
       Result = Data.define(:xml, :filename, :syntax) do
         # Parses the XML with {CII::Reader} or {UBL::Reader}.
         #
         # @return [Model::BillingDocument]
         # @raise [UnsupportedSyntax] for any other root element, e.g. ZUGFeRD 1.0
         def read
-          case syntax
-          when :cii then CII::Reader.new.read(xml)
-          when :ubl then UBL::Reader.new.read(xml)
-          else raise UnsupportedSyntax, unsupported_message
-          end
+          raise UnsupportedSyntax, unsupported_message unless syntax
+
+          syntax.reader.new.read(xml)
         end
 
         private
@@ -127,7 +120,7 @@ module Zugpferd
 
       def detect_syntax(xml)
         root = Nokogiri::XML(xml).root
-        ROOTS[[root.namespace&.href, root.name]] if root
+        SyntaxBinding.for_root(root.namespace&.href, root.name) if root
       end
 
       # Walks one PDF's object tree. A new one per call keeps Extractor

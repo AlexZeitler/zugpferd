@@ -12,14 +12,30 @@ require_relative "additional_document"
 require_relative "invoice_note"
 require_relative "checked_copy"
 require_relative "type_check"
+require_relative "target"
+require_relative "syntax_adapter"
 
 module Zugpferd
   module Outgoing
+    # What {BillingDocument.build} returns: the document and its warnings.
+    # It destructures as a pair, +document, warnings = build(...)+.
+    #
+    # @!attribute [r] document
+    #   @return [BillingDocument]
+    # @!attribute [r] warnings
+    #   @return [Array] what the validator of the target reports but accepts
+    Built = Data.define(:document, :warnings) do
+      # @return [Array] +[document, warnings]+, for multiple assignment
+      def to_ary
+        [document, warnings]
+      end
+    end
+
     BillingDocument = Data.define(
       :number, :issue_date, :seller, :buyer, :lines, :type_code, :currency_code, :allowance_charges,
       :prepaid_amount, :rounding_amount, :vat_amounts, :tax_currency_code, :tax_amount_in_tax_currency,
       :invoicing_period, :due_date, :delivery_date, :deliver_to_address, :payment_instructions, :payment_terms,
-      :preceding_invoices, :additional_documents, :customization_id, :profile_id, :notes,
+      :preceding_invoices, :additional_documents, :target, :profile_id, :notes,
       :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
       :project_reference, :buyer_accounting_reference
     )
@@ -112,8 +128,9 @@ module Zugpferd
     #   @return [Array<PrecedingInvoice>] BG-3 preceding invoices
     # @!attribute [r] additional_documents
     #   @return [Array<AdditionalDocument>] BG-24 supporting documents
-    # @!attribute [r] customization_id
-    #   @return [String, nil] BT-24 specification identifier
+    # @!attribute [r] target
+    #   @return [Target] what the document is issued for: the specification,
+    #   which sets BT-24, and the syntax; see {Target}
     # @!attribute [r] profile_id
     #   @return [String, nil] BT-23 business process type
     # @!attribute [r] notes
@@ -159,14 +176,28 @@ module Zugpferd
       #     invoice.charge(amount: "4.99", vat_category: standard, reason: "Freight")
       #   end
       #
+      # It returns the document and its warnings as a pair, decision 3 of
+      # #116: a warning is a result, not a by-product, and a caller who writes
+      # only +document = build(...)+ holds a {Built} and notices at the next
+      # step. {.new} returns the document alone.
+      #
+      # @example
+      #   document, warnings = Zugpferd::Outgoing::BillingDocument.build(target: :xrechnung_3_0_ubl, ...) do |invoice|
+      #     # ...
+      #   end
+      #
       # @param attributes [Hash] attributes of {.new} that are no collection
       # @yieldparam invoice [BillingDocumentBuilder]
-      # @return [BillingDocument]
+      # @return [Built] the document and its warnings, which destructures
+      #   as +document, warnings = ...+
       # @raise [BusinessRuleError] where a value breaks a rule, and as {.new}
+      # @raise [UnwritableValueError] where a value has no place in the
+      #   syntax of the target, e.g. a second preceding invoice in CII
       def self.build(**attributes)
         builder = BillingDocumentBuilder.new(**attributes)
         yield builder if block_given?
-        builder.to_document
+        document = builder.to_document
+        Built.new(document: document, warnings: document.warnings)
       end
 
       # @raise [BusinessRuleError] if there is no line (BR-16), if BT-111,
@@ -176,14 +207,15 @@ module Zugpferd
       # @raise [ArgumentError] if a value is not of its class, or if
       #   +vat_amounts+ names a VAT category that no line, allowance or
       #   charge has
-      def initialize(number:, issue_date:, seller:, buyer:, lines:, type_code: "380", currency_code: "EUR",
+      def initialize(target:, number:, issue_date:, seller:, buyer:, lines:, type_code: "380", currency_code: "EUR",
         allowance_charges: [], prepaid_amount: nil, rounding_amount: nil, vat_amounts: {},
         tax_currency_code: nil, tax_amount_in_tax_currency: nil, invoicing_period: nil,
         due_date: nil, delivery_date: nil, deliver_to_address: nil, payment_instructions: nil,
         payment_terms: nil, preceding_invoices: [], additional_documents: [],
-        customization_id: nil, profile_id: nil, notes: [], buyer_reference: nil,
+        profile_id: nil, notes: [], buyer_reference: nil,
         purchase_order_reference: nil, seller_order_reference: nil, contract_reference: nil,
         project_reference: nil, buyer_accounting_reference: nil)
+        target = Target.fetch(target)
         lines = TypeCheck.check_all(:lines, lines, Line)
         raise BusinessRuleError.new(["BR-16"], "BG-25", "an invoice has at least one line") if lines.empty?
 
@@ -206,7 +238,7 @@ module Zugpferd
           payment_terms: payment_terms,
           preceding_invoices: TypeCheck.check_all(:preceding_invoices, preceding_invoices, PrecedingInvoice),
           additional_documents: TypeCheck.check_all(:additional_documents, additional_documents, AdditionalDocument),
-          customization_id: customization_id, profile_id: profile_id,
+          target: target, profile_id: profile_id,
           notes: TypeCheck.check_all(:notes, notes, InvoiceNote), buyer_reference: buyer_reference,
           purchase_order_reference: purchase_order_reference, seller_order_reference: seller_order_reference,
           contract_reference: contract_reference, project_reference: project_reference,
@@ -215,6 +247,23 @@ module Zugpferd
         # Raises for the rules of the breakdown here, where the document is
         # created, not where it is first written
         vat_breakdown
+        # What the syntax of the target has no place for, here and not only
+        # when it is written
+        self.target.limits.check(SyntaxAdapter.document(self))
+      end
+
+      # @return [String] BT-24 specification identifier, from the {#target}
+      def customization_id
+        target.specification_identifier
+      end
+
+      # The rules the document breaks that the validator of its target
+      # reports but accepts. Empty in this proof of concept: the rules whose
+      # level depends on the specification come with #112.
+      #
+      # @return [Array] the warnings
+      def warnings
+        []
       end
 
       # @return [BigDecimal] BT-106 = Σ BT-131 (BR-CO-10)
@@ -267,6 +316,42 @@ module Zugpferd
       # @return [BigDecimal] BT-115 = BT-112 - BT-113 + BT-114 (BR-CO-16)
       def amount_due
         total_with_vat - (prepaid_amount || 0) + (rounding_amount || 0)
+      end
+
+      # The document in the syntax of its target, written from what it checked and derived,
+      # without a {Model} in between: {SyntaxAdapter} hands it to the
+      # serializer of the syntax, which writes it as it is.
+      #
+      # @example
+      #   document.to_xml
+      #
+      # @return [String] UTF-8 encoded XML string in the syntax of the
+      #   {#target}, decision 4 of #116
+      def to_xml
+        target.serializer.serialize(SyntaxAdapter.document(self))
+      end
+
+      # The visual PDF of the application with the XML embedded, as
+      # ZUGFeRD or Factur-X with the profile of the {#target}, decision 5 of
+      # #116: the profile is not named a second time, so XML and PDF cannot
+      # state different things. zugpferd does not create the visual PDF.
+      #
+      # @example
+      #   File.binwrite("invoice.pdf", document.to_pdf(File.binread("visual.pdf")))
+      #
+      # @param pdf [String, IO] the visual PDF
+      # @param embedder [#embed] an embedder of {PDF} that returns the PDF,
+      #   e.g. {PDF::IncrementalEmbedder}; default {PDF::InMemoryEmbedder}
+      # @param options [Hash] further options of the embedder, e.g.
+      #   +declare_pdfa:+ of {PDF::IncrementalEmbedder}
+      # @return [String] the PDF/A-3, binary
+      # @raise [ArgumentError] if the target is no PDF, e.g. XRechnung in UBL
+      def to_pdf(pdf, embedder: nil, **options)
+        raise ArgumentError, "the target #{target.name} is no PDF, use to_xml" unless target.pdf?
+
+        require_relative "../pdf"
+        embedder ||= PDF::InMemoryEmbedder.new
+        embedder.embed(pdf: pdf, xml: to_xml, profile: target.pdf_profile, **options)
       end
 
       # The document as the writers write it, with the derived values. The

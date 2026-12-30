@@ -160,7 +160,9 @@ Use `Zugpferd::Outgoing` for an invoice or credit note you issue, and `Zugpferd:
 `Zugpferd::Outgoing::BillingDocument` builds the document from its lines, allowances and charges, and derives what follows from them: the totals (BT-106 to BT-115) and the VAT breakdown (BG-23). Each of these values then has one source and cannot contradict the values it follows from. Every value is of a class of `Outgoing`, none of `Model`, and wrong data raises `Zugpferd::BusinessRuleError` where it is given, before anything is written, with the rule it breaks.
 
 ```ruby
-document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-2024-001", issue_date: Date.today) do |invoice|
+document, warnings = Zugpferd::Outgoing::BillingDocument.build(
+  target: :xrechnung_3_0_ubl, number: "RE-2024-001", issue_date: Date.today
+) do |invoice|
   invoice.due_date = Date.today + 14
   invoice.payment_terms = "Payable within 14 days"
 
@@ -187,10 +189,12 @@ document.total_without_vat  # => BigDecimal("950")
 document.vat_total          # => BigDecimal("180.5")
 document.amount_due         # => BigDecimal("1130.5")
 
-xml = Zugpferd::UBL::Writer.new.write(document)
+xml = document.to_xml  # UBL, from the target
 ```
 
-The writers take the outgoing document as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
+The target names the specification and the syntax in one value: `:xrechnung_3_0_ubl`, `:xrechnung_3_0_cii`, `:xrechnung_3_0_extension_ubl`, `:xrechnung_3_0_extension_cii`, `:en16931_ubl`, `:peppol_billing_3_0_ubl`, `:zugferd_basic`, `:zugferd_en16931` or `:zugferd_extended` (see `Zugpferd::Outgoing::Target`). BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
+
+The document is written as it is. The blocks follow the structure of the invoice: The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
 
 ```ruby
 lines = order.items.map do |order_item|
@@ -198,8 +202,8 @@ lines = order.items.map do |order_item|
                                net_amount: order_item.net, net_price: order_item.price,
                                item_name: order_item.name, vat_category: standard)
 end
-document = Zugpferd::Outgoing::BillingDocument.new(number: "RE-2024-001", issue_date: Date.today,
-                                                   seller: seller, buyer: buyer, lines: lines)
+document = Zugpferd::Outgoing::BillingDocument.new(target: :xrechnung_3_0_ubl, number: "RE-2024-001",
+                                                   issue_date: Date.today, seller: seller, buyer: buyer, lines: lines)
 ```
 
 A VAT category is best given by its name, which says what the code means: `VatCategory.standard(19)`, `.zero_rated`, `.exempt(reason_code: "VATEX-EU-132")`, `.reverse_charge(reason: "Reverse charge")`, `.intra_community(...)`, `.export(...)`, `.not_subject(reason: "Not subject to VAT")`, `.canary_islands(7)` and `.ceuta_and_melilla(4)`. `VatCategory.new(code: "S", rate: 19)` is the same as `VatCategory.standard(19)`. B (split payment) is refused: BR-B-01 allows it in domestic Italian invoices only, which `Outgoing` does not support.
@@ -262,7 +266,7 @@ begin
 rescue Zugpferd::UnwritableValueError => e
   e.message       # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
   e.business_term # => "BG-3"
-  e.syntax        # => "CII"
+  e.syntax        # => Zugpferd::SyntaxBinding::CII
   e.limit         # => "CII has a place for one preceding invoice, and the document has 2"
   e.ways_out      # => ["keep one and name the others in the note (BT-22)", "write UBL"]
 end

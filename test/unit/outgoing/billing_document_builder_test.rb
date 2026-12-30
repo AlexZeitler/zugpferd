@@ -20,7 +20,7 @@ class OutgoingBillingDocumentBuilderTest < Minitest::Test
 
     by_new = Outgoing::BillingDocument.new(
       number: built.number, issue_date: built.issue_date, due_date: built.due_date,
-      customization_id: built.customization_id, profile_id: built.profile_id, buyer_reference: built.buyer_reference,
+      target: built.target, profile_id: built.profile_id, buyer_reference: built.buyer_reference,
       seller: built.seller, buyer: built.buyer, payment_instructions: built.payment_instructions,
       prepaid_amount: "50.00",
       lines: [Outgoing::Line.new(

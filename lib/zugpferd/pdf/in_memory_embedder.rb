@@ -6,22 +6,22 @@ module Zugpferd
 
       # @param pdf [String, IO] PDF content, or an IO to read it from
       # @param xml [String] XML-String (UBL oder CII)
-      # @param version [String] "2p1" (default), "2p0", "1p0", "rc"
-      # @param conformance_level [String] "EN 16931" (default), "BASIC", etc.
+      # @param profile [Profile] the ZUGFeRD / Factur-X profile, one of
+      #   {Profile::ALL}. Default: {Profile::ZUGFERD_2_1_EN16931}
       # @param xml_modified_at [Time] when the XML was last modified, for the
       #   ModDate of the embedded file. Default: now
       # @return [String] the PDF/A-3 as a binary String
-      def embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now)
-        validate_params!(pdf, version, conformance_level, xml_modified_at)
+      def embed(pdf:, xml:, profile: Profile::ZUGFERD_2_1_EN16931, xml_modified_at: Time.now)
+        validate_params!(pdf, profile, xml_modified_at)
         ensure_ghostscript!
-        run_ghostscript(pdf, xml, version, conformance_level, xml_modified_at)
+        run_ghostscript(pdf, xml, profile, xml_modified_at)
       end
 
       private
 
       def stdin_to_ram_ps_path = File.expand_path("stdin_to_ram.ps", __dir__)
 
-      def validate_params!(pdf, version, conformance_level, xml_modified_at)
+      def validate_params!(pdf, profile, xml_modified_at)
         if pdf.is_a?(String)
           raise ArgumentError, "PDF data is empty" if pdf.empty?
         elsif !pdf.respond_to?(:read)
@@ -29,13 +29,13 @@ module Zugpferd
         end
 
         validate_xml_modified_at!(xml_modified_at)
-        validate_version!(version, conformance_level)
+        validate_profile!(profile)
       end
 
-      def run_ghostscript(pdf, xml, version, conformance_level, xml_modified_at)
+      def run_ghostscript(pdf, xml, profile, xml_modified_at)
         ensure_zugferd_ps!
 
-        cmd = build_command(version, conformance_level, xml_modified_at)
+        cmd = build_command(profile, xml_modified_at)
 
         Open3.popen3(*cmd) do |stdin, stdout, stderr, wait_thread|
           [stdin, stdout, stderr].each(&:binmode)
@@ -74,13 +74,12 @@ module Zugpferd
         stdin.close
       end
 
-      def build_command(version, conformance_level, xml_modified_at)
+      def build_command(profile, xml_modified_at)
         ghostscript_command(
           xml_file: RAM_XML_PATH,
           input_pdf: RAM_PDF_PATH,
           output: "-",
-          version: version,
-          conformance_level: conformance_level,
+          profile: profile,
           xml_modified_at: xml_modified_at,
           options: ["-q", "-sstdout=%stderr"],
           preludes: [stdin_to_ram_ps_path]

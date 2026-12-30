@@ -73,7 +73,7 @@ class IncrementalXmpPacketTest < Minitest::Test
   end
 
   def test_adds_the_factur_x_values
-    xml = parse(packet(PdfBuilder.xmp).with_invoice(profile(level: "XRECHNUNG")))
+    xml = parse(packet(PdfBuilder.xmp).with_invoice(Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG))
 
     assert_equal "XRECHNUNG", xml.at_xpath("//fx:ConformanceLevel", NAMESPACES).text
     assert_equal "xrechnung.xml", xml.at_xpath("//fx:DocumentFileName", NAMESPACES).text
@@ -83,7 +83,7 @@ class IncrementalXmpPacketTest < Minitest::Test
   end
 
   def test_adds_the_zugferd_values
-    xml = parse(packet(PdfBuilder.xmp).with_invoice(profile(version: "2p0")))
+    xml = parse(packet(PdfBuilder.xmp).with_invoice(Zugpferd::PDF::Profile::ZUGFERD_2_0_EN16931))
 
     assert_equal "zugferd-invoice.xml", xml.at_xpath("//zf:DocumentFileName", NAMESPACES).text
     assert_equal "ZUGFeRD PDFA Extension Schema", xml.at_xpath("//pdfaSchema:schema", NAMESPACES).text
@@ -130,7 +130,7 @@ class IncrementalXmpPacketTest < Minitest::Test
     Nokogiri::XML(xml) { |config| config.strict }
   end
 
-  def profile(version: "2p1", level: "EN 16931")
-    Zugpferd::PDF::Profile.new(version: version, conformance_level: level)
+  def profile
+    Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931
   end
 end

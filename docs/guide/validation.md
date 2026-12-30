@@ -147,6 +147,6 @@ Zugpferd::PDF::Embedder.new.embed(
   pdf_path: "input.pdf",
   xml: xml,
   output_path: "zugferd.pdf",
-  conformance_level: "XRECHNUNG"  # must match the CIUS in customization_id
+  profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG  # must match the CIUS in customization_id
 )
 ```

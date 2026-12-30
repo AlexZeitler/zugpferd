@@ -152,7 +152,7 @@ module Zugpferd
     # @return [String] the business term or group that would be lost, e.g.
     #   "BG-3", or "BT-85 and BT-86" if both would be
     attr_reader :business_term
-    # @return [String] the syntax that was to be written, "UBL" or "CII"
+    # @return [SyntaxBinding] the syntax that was to be written
     attr_reader :syntax
     # @return [String] why the value cannot be written
     attr_reader :limit
@@ -160,7 +160,7 @@ module Zugpferd
     attr_reader :ways_out
 
     # @param business_term [String] the business term or group, e.g. "BG-3"
-    # @param syntax [String] "UBL" or "CII"
+    # @param syntax [SyntaxBinding] {SyntaxBinding::UBL} or {SyntaxBinding::CII}
     # @param limit [String] why the value cannot be written
     # @param ways_out [Array<String>] what the caller can do
     def initialize(business_term, syntax:, limit:, ways_out:)
@@ -168,12 +168,13 @@ module Zugpferd
       @syntax = syntax
       @limit = limit
       @ways_out = ways_out
-      super("Cannot write #{business_term} to #{syntax}: #{limit}. Either #{ways_out.join(", or ")}")
+      super("Cannot write #{business_term} to #{syntax.name}: #{limit}. Either #{ways_out.join(", or ")}")
     end
   end
 end
 
 require_relative "zugpferd/configuration"
+require_relative "zugpferd/syntax_binding"
 require_relative "zugpferd/model/billing_document"
 require_relative "zugpferd/model/invoice"
 require_relative "zugpferd/model/credit_note"
@@ -213,6 +214,11 @@ require_relative "zugpferd/model/preceding_invoice"
 require_relative "zugpferd/model/additional_document"
 require_relative "zugpferd/outgoing/billing_document"
 require_relative "zugpferd/outgoing/billing_document_builder"
+require_relative "zugpferd/outgoing/syntax_adapter"
+require_relative "zugpferd/syntax/document"
+require_relative "zugpferd/syntax/ubl"
+require_relative "zugpferd/syntax/cii"
+require_relative "zugpferd/conversion/converter"
 require_relative "zugpferd/ubl/reader"
 require_relative "zugpferd/ubl/writer"
 require_relative "zugpferd/cii/reader"
