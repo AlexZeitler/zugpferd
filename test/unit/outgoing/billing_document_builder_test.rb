@@ -20,7 +20,7 @@ class OutgoingBillingDocumentBuilderTest < Minitest::Test
 
     by_new = Outgoing::BillingDocument.new(
       number: built.number, issue_date: built.issue_date, due_date: built.due_date,
-      customization_id: built.customization_id, profile_id: built.profile_id, buyer_reference: built.buyer_reference,
+      specification_identifier: built.specification_identifier, business_process_type: built.business_process_type, buyer_reference: built.buyer_reference,
       seller: built.seller, buyer: built.buyer, payment_instructions: built.payment_instructions,
       prepaid_amount: "50.00",
       lines: [Outgoing::Line.new(
@@ -62,7 +62,7 @@ class OutgoingBillingDocumentBuilderTest < Minitest::Test
   def test_gives_the_identifiers_inside_the_party
     document = outgoing_document do |invoice|
       invoice.line(**sample_line("1", "10.00"), vat_category: STANDARD)
-      invoice.seller(name: "Seller GmbH") do |seller|
+      invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
         seller.postal_address(country_code: "DE")
         seller.identifier(value: "4000001123452", scheme: "0088")
         seller.identifier(value: "SELLER-1")

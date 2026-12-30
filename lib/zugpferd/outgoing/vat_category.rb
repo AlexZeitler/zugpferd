@@ -1,5 +1,6 @@
 require_relative "../model/decimal"
 require_relative "checked_copy"
+require_relative "code"
 
 module Zugpferd
   module Outgoing
@@ -41,20 +42,28 @@ module Zugpferd
     class VatCategory
       include CheckedCopy
 
-      # What each category requires of its rate and its exemption reason, and
-      # the prefix of its rules
+      # What each category requires of its rate and its exemption reason, of
+      # the identifiers of seller and buyer (x-02 to x-04, checked by
+      # {BillingDocument}, which sees the parties), and the prefix of its
+      # rules. The identifiers as the Schematrons test them: for S, Z, E, AE,
+      # L and M the seller's VAT identifier (BT-31) or tax registration
+      # identifier (BT-32), schemeID VA or FC in CII; for K and G the VAT
+      # identifier only, schemeID VA. The VAT identifier of the seller tax
+      # representative (BT-63) stands in for the seller's
       RULES = {
-        "S" => {rate: :positive, exemption_reason: :forbidden, rule_prefix: "BR-S"},
-        "Z" => {rate: :zero, exemption_reason: :forbidden, rule_prefix: "BR-Z"},
-        "E" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-E"},
-        "AE" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-AE"},
-        "K" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-IC"},
-        "G" => {rate: :zero, exemption_reason: :required, rule_prefix: "BR-G"},
-        "O" => {rate: :none, exemption_reason: :required, rule_prefix: "BR-O"},
+        "S" => {rate: :positive, exemption_reason: :forbidden, seller: :vat_or_tax_registration, rule_prefix: "BR-S"},
+        "Z" => {rate: :zero, exemption_reason: :forbidden, seller: :vat_or_tax_registration, rule_prefix: "BR-Z"},
+        "E" => {rate: :zero, exemption_reason: :required, seller: :vat_or_tax_registration, rule_prefix: "BR-E"},
+        "AE" => {rate: :zero, exemption_reason: :required, seller: :vat_or_tax_registration,
+                 buyer: :vat_or_legal_registration, rule_prefix: "BR-AE"},
+        "K" => {rate: :zero, exemption_reason: :required, seller: :vat, buyer: :vat, rule_prefix: "BR-IC"},
+        "G" => {rate: :zero, exemption_reason: :required, seller: :vat, rule_prefix: "BR-G"},
+        "O" => {rate: :none, exemption_reason: :required, seller: :no_vat, buyer: :no_vat, rule_prefix: "BR-O"},
         # BR-AF-05 to BR-AF-07 allow a rate of 0, and so does the UBL
         # Schematron (>= 0); the CII Schematron checks > 0. Above 0 passes both
-        "L" => {rate: :positive, exemption_reason: :forbidden, rule_prefix: "BR-AF"},
-        "M" => {rate: :zero_or_positive, exemption_reason: :forbidden, rule_prefix: "BR-AG"}
+        "L" => {rate: :positive, exemption_reason: :forbidden, seller: :vat_or_tax_registration, rule_prefix: "BR-AF"},
+        "M" => {rate: :zero_or_positive, exemption_reason: :forbidden, seller: :vat_or_tax_registration,
+                rule_prefix: "BR-AG"}
       }.freeze
 
       # What a rate requirement means in a message
@@ -138,6 +147,18 @@ module Zugpferd
         RULES.fetch(code)[:rule_prefix]
       end
 
+      # @return [Symbol] what the category requires of the seller's
+      #   identifiers, see {RULES}
+      def seller_requirement
+        RULES.fetch(code)[:seller]
+      end
+
+      # @return [Symbol, nil] what the category requires of the buyer's
+      #   identifiers, see {RULES}; nil for none
+      def buyer_requirement
+        RULES.fetch(code)[:buyer]
+      end
+
       private
 
       def check_rules
@@ -154,6 +175,7 @@ module Zugpferd
 
         check_rate(rules[:rate], rules[:rule_prefix])
         check_exemption_reason(rules[:exemption_reason], rules[:rule_prefix])
+        Code.check(exemption_reason_code, "BR-CL-22", "BT-121", "the VAT exemption reason codes (VATEX)")
       end
 
       def check_rate(requirement, rule_prefix)

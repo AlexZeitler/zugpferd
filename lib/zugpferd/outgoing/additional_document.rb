@@ -1,4 +1,6 @@
 require_relative "checked_copy"
+require_relative "mandatory"
+require_relative "code"
 
 module Zugpferd
   module Outgoing
@@ -32,8 +34,19 @@ module Zugpferd
     class AdditionalDocument
       include CheckedCopy
 
+      # @raise [BusinessRuleError] if the reference is missing (BR-52)
       def initialize(id:, description: nil, external_uri: nil, content: nil, mime_code: nil, filename: nil)
+        Mandatory.check(id, "BR-52", "BT-122", "the supporting document has a reference")
         super
+      end
+
+      # @return [Array<Finding>] the code list rules whose level depends on
+      #   the specification identifier (BT-24), see {Finding}: the MIME code
+      #   (BR-CL-24), which the XRechnung extension takes from its own list
+      #   (BR-DEX-01)
+      def findings
+        found = Code.finding(mime_code, "BR-CL-24", "BT-125-1", "the MIME codes EN 16931 allows")
+        found ? [found.with(requirement: "supporting document #{id}: #{found.requirement}")] : []
       end
 
       # @return [Model::AdditionalDocument]

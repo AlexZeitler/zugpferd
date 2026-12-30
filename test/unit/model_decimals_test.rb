@@ -168,7 +168,7 @@ class ModelDecimalsTest < Minitest::Test
     totals = MonetaryTotals.new(line_extension_amount: "100", tax_exclusive_amount: "100",
       tax_inclusive_amount: "119", payable_amount: "119")
     totals.payable_amount = 0.1 + 0.2
-    totals.prepaid_amount = 1.0e-05
+    totals.prepaid_amount = 1.1 * 3
     assert_instance_of BigDecimal, totals.payable_amount
     assert_instance_of BigDecimal, totals.prepaid_amount
     invoice = Invoice.new(number: "RE-1", issue_date: Date.new(2024, 6, 15), currency_code: "EUR", monetary_totals: totals)
@@ -178,7 +178,7 @@ class ModelDecimalsTest < Minitest::Test
       doc = Nokogiri::XML(writer.new.write(invoice))
 
       assert_equal "0.3", doc.at_xpath("//*[local-name() = '#{payable}']").text, writer.name
-      assert_equal "0.00001", doc.at_xpath("//*[local-name() = '#{prepaid}']").text, writer.name
+      assert_equal "3.3", doc.at_xpath("//*[local-name() = '#{prepaid}']").text, writer.name
     end
   end
 

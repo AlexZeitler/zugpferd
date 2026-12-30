@@ -10,7 +10,7 @@ module Zugpferd
     # @return [String] the business term, e.g. "BT-115"
     attr_reader :business_term
     # @return [String] the raw value from the XML, or, for a finding of a
-    #   strict writer, the value as written
+    #   writer, the value as written
     attr_reader :value
 
     # Shortens text from the XML for a message, so that a value of a million
@@ -24,7 +24,7 @@ module Zugpferd
 
     # @param business_term [String] the business term, e.g. "BT-115"
     # @param value [String] the raw value from the XML, or, for a finding of
-    #   a strict writer, the value as written
+    #   a writer, the value as written
     # @param expected [String] what the value should have been, e.g. "decimal"
     def initialize(business_term, value, expected)
       @business_term = business_term
@@ -33,8 +33,8 @@ module Zugpferd
     end
   end
 
-  # Raised by a writer with +strict: true+ for the values it would otherwise
-  # write so that the document fails the Schematron, all of them at once:
+  # Raised by a writer for the values that would make the document fail the
+  # Schematron of EN 16931, all of them at once, instead of writing it:
   # an invoice with three unrounded amounts raises once, with three findings.
   class StrictError < Error
     # Most findings repeated in the message. One unrounded line amount brings

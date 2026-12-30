@@ -10,16 +10,22 @@ require_relative "payment_instructions"
 require_relative "preceding_invoice"
 require_relative "additional_document"
 require_relative "invoice_note"
+require_relative "payee"
+require_relative "seller_tax_representative"
+require_relative "document_rules"
+require_relative "mandatory"
+require_relative "code"
 require_relative "checked_copy"
 require_relative "type_check"
 
 module Zugpferd
   module Outgoing
     BillingDocument = Data.define(
-      :number, :issue_date, :seller, :buyer, :lines, :type_code, :currency_code, :allowance_charges,
+      :number, :issue_date, :seller, :buyer, :payee, :seller_tax_representative, :lines, :type_code,
+      :currency_code, :allowance_charges,
       :prepaid_amount, :rounding_amount, :vat_amounts, :tax_currency_code, :tax_amount_in_tax_currency,
       :invoicing_period, :due_date, :delivery_date, :deliver_to_address, :payment_instructions, :payment_terms,
-      :preceding_invoices, :additional_documents, :customization_id, :profile_id, :notes,
+      :preceding_invoices, :additional_documents, :specification_identifier, :business_process_type, :notes,
       :buyer_reference, :purchase_order_reference, :seller_order_reference, :contract_reference,
       :project_reference, :buyer_accounting_reference
     )
@@ -46,14 +52,27 @@ module Zugpferd
     # caller may give it per category instead, e.g. when the ERP rounds the
     # VAT per line: see +vat_amounts+.
     #
+    # What it guarantees: it refuses what the validator of its specification
+    # identifier (BT-24) rejects among the rules of EN 16931, as the CEN
+    # Schematron checks them, and the rules of Peppol XRechnung adopted,
+    # e.g. an allowance amount that is not base amount x percentage
+    # (PEPPOL-EN16931-R040) in an XRechnung. It refuses no more: what that
+    # validator only reports, such as a unit code outside BR-CL-23 in an
+    # XRechnung, or a rule of Peppol in a document that is no XRechnung, is
+    # in {#warnings}. See {Specification}. It does not check the rules a
+    # CIUS adds on top, such as the buyer reference of XRechnung
+    # (BR-DE-15): validate against the specification you send.
+    #
     # Every value is of a class of {Outgoing}, none of {Model}: each applies
     # its rules where it is created, so a broken rule raises there, one at a
-    # time. {#to_billing_document} converts the document to the {Model} one
+    # time. The rules that need several values, e.g. the VAT identifiers a
+    # VAT category requires of the parties, are those of {DocumentRules}. {#to_billing_document} converts the document to the {Model} one
     # that the writers write.
     #
     # @example
     #   document = Zugpferd::Outgoing::BillingDocument.new(
     #     number: "RE-1", issue_date: Date.today, seller: seller, buyer: buyer,
+    #     specification_identifier: Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0,
     #     lines: [Zugpferd::Outgoing::Line.new(
     #       id: "1", quantity: 1, unit_code: "C62", net_amount: "100.00", net_price: "100.00",
     #       item_name: "Consulting", vat_category: Zugpferd::Outgoing::VatCategory.standard(19)
@@ -72,6 +91,10 @@ module Zugpferd
     #   @return [Seller] BG-4 seller
     # @!attribute [r] buyer
     #   @return [Buyer] BG-7 buyer
+    # @!attribute [r] payee
+    #   @return [Payee, nil] BG-10 payee, if it is not the seller
+    # @!attribute [r] seller_tax_representative
+    #   @return [SellerTaxRepresentative, nil] BG-11 seller tax representative party
     # @!attribute [r] lines
     #   @return [Array<Line>] BG-25 lines, at least one
     # @!attribute [r] type_code
@@ -112,9 +135,13 @@ module Zugpferd
     #   @return [Array<PrecedingInvoice>] BG-3 preceding invoices
     # @!attribute [r] additional_documents
     #   @return [Array<AdditionalDocument>] BG-24 supporting documents
-    # @!attribute [r] customization_id
-    #   @return [String, nil] BT-24 specification identifier
-    # @!attribute [r] profile_id
+    # @!attribute [r] specification_identifier
+    #   @return [String] BT-24 specification identifier, required (BR-01):
+    #   the specification the invoice follows, e.g. {XRECHNUNG_3_0} or
+    #   {ZUGFERD_BASIC}. There is no default, so that a forgotten one fails
+    #   here and does not turn an intended XRechnung into an invoice the
+    #   recipient rejects
+    # @!attribute [r] business_process_type
     #   @return [String, nil] BT-23 business process type
     # @!attribute [r] notes
     #   @return [Array<InvoiceNote>] BG-1 invoice notes, frozen
@@ -132,6 +159,30 @@ module Zugpferd
     #   @return [String, nil] BT-19 buyer accounting reference
     class BillingDocument
       include CheckedCopy
+      include DocumentRules
+
+      # The specification identifier (BT-24) of an invoice that follows
+      # EN 16931 and no CIUS or profile on top of it; also that of the
+      # ZUGFeRD and Factur-X profile EN 16931
+      EN16931 = "urn:cen.eu:en16931:2017"
+
+      # XRechnung 3.0, +XR-CIUS-ID+ of the XRechnung Schematron (common.sch)
+      XRECHNUNG_3_0 = "#{EN16931}#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+
+      # XRechnung 3.0 with the XRechnung extension, +XR-EXTENSION-ID+ of the
+      # XRechnung Schematron
+      XRECHNUNG_3_0_EXTENSION = "#{XRECHNUNG_3_0}#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0"
+
+      # Peppol BIS Billing 3.0, as the XRechnung test suite has it
+      PEPPOL_BILLING_3_0 = "#{EN16931}#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0"
+
+      # The ZUGFeRD and Factur-X profile BASIC, as Mustangproject's
+      # Profiles.java has it
+      ZUGFERD_BASIC = "#{EN16931}#compliant#urn:factur-x.eu:1p0:basic"
+
+      # The ZUGFeRD and Factur-X profile EXTENDED, as Mustangproject's
+      # Profiles.java has it
+      ZUGFERD_EXTENDED = "#{EN16931}#conformant#urn:factur-x.eu:1p0:extended"
 
       # How far a VAT category tax amount (BT-117) given by the caller may
       # lie from the taxable amount times the rate: less than this, as the
@@ -144,7 +195,10 @@ module Zugpferd
       # {.new}; see {BillingDocumentBuilder}.
       #
       # @example
-      #   document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-1", issue_date: Date.today) do |invoice|
+      #   document = Zugpferd::Outgoing::BillingDocument.build(
+      #     number: "RE-1", issue_date: Date.today,
+      #     specification_identifier: Zugpferd::Outgoing::BillingDocument::XRECHNUNG_3_0
+      #   ) do |invoice|
       #     invoice.seller(name: "Seller GmbH", vat_identifier: "DE123456789") do |seller|
       #       seller.postal_address(country_code: "DE", city_name: "Berlin", postal_zone: "10115")
       #     end
@@ -169,27 +223,43 @@ module Zugpferd
         builder.to_document
       end
 
-      # @raise [BusinessRuleError] if there is no line (BR-16), if BT-111,
-      #   BT-113, BT-114 or a given BT-117 has more than two decimals, if a
-      #   category and rate comes with two exemption reasons (x-01), or if a
-      #   given BT-117 breaks BR-CO-17
+      # @raise [BusinessRuleError] if the specification identifier is
+      #   missing or blank (BR-01),
+      #   the number (BR-02), the issue date (BR-03), the type code (BR-04)
+      #   or the currency code (BR-05) is missing, if there is no line
+      #   (BR-16), if BT-111, BT-113, BT-114 or a given BT-117 has more than
+      #   two decimals, if a category and rate comes with two exemption
+      #   reasons (x-01), if a given BT-117 breaks BR-CO-17, or as
+      #   {DocumentRules}
       # @raise [ArgumentError] if a value is not of its class, or if
       #   +vat_amounts+ names a VAT category that no line, allowance or
       #   charge has
-      def initialize(number:, issue_date:, seller:, buyer:, lines:, type_code: "380", currency_code: "EUR",
+      def initialize(number:, issue_date:, seller:, buyer:, lines:, payee: nil, seller_tax_representative: nil,
+        type_code: "380", currency_code: "EUR",
         allowance_charges: [], prepaid_amount: nil, rounding_amount: nil, vat_amounts: {},
         tax_currency_code: nil, tax_amount_in_tax_currency: nil, invoicing_period: nil,
         due_date: nil, delivery_date: nil, deliver_to_address: nil, payment_instructions: nil,
         payment_terms: nil, preceding_invoices: [], additional_documents: [],
-        customization_id: nil, profile_id: nil, notes: [], buyer_reference: nil,
+        specification_identifier: nil, business_process_type: nil, notes: [], buyer_reference: nil,
         purchase_order_reference: nil, seller_order_reference: nil, contract_reference: nil,
         project_reference: nil, buyer_accounting_reference: nil)
+        Mandatory.check(specification_identifier, "BR-01", "BT-24", "an invoice has a specification identifier")
+        Mandatory.check(number, "BR-02", "BT-1", "an invoice has a number")
+        Mandatory.check(issue_date, "BR-03", "BT-2", "an invoice has an issue date")
+        Mandatory.check(type_code, "BR-04", "BT-3", "an invoice has a type code")
+        Mandatory.check(currency_code, "BR-05", "BT-5", "an invoice has a currency code")
+        Code.check(type_code, "BR-CL-01", "BT-3", "the invoice and credit note codes of UNTDID 1001")
+        Code.check(currency_code, "BR-CL-04", "BT-5", "ISO 4217")
+        Code.check(tax_currency_code, "BR-CL-05", "BT-6", "ISO 4217")
         lines = TypeCheck.check_all(:lines, lines, Line)
         raise BusinessRuleError.new(["BR-16"], "BG-25", "an invoice has at least one line") if lines.empty?
 
         super(
           number: number, issue_date: issue_date,
           seller: TypeCheck.check(:seller, seller, Seller), buyer: TypeCheck.check(:buyer, buyer, Buyer),
+          payee: TypeCheck.check(:payee, payee, Payee, optional: true),
+          seller_tax_representative: TypeCheck.check(:seller_tax_representative, seller_tax_representative,
+            SellerTaxRepresentative, optional: true),
           lines: lines, type_code: type_code, currency_code: currency_code,
           allowance_charges: TypeCheck.check_all(:allowance_charges, allowance_charges, AllowanceCharge),
           prepaid_amount: Amount.coerce("BT-113", prepaid_amount, required: false),
@@ -206,7 +276,7 @@ module Zugpferd
           payment_terms: payment_terms,
           preceding_invoices: TypeCheck.check_all(:preceding_invoices, preceding_invoices, PrecedingInvoice),
           additional_documents: TypeCheck.check_all(:additional_documents, additional_documents, AdditionalDocument),
-          customization_id: customization_id, profile_id: profile_id,
+          specification_identifier: specification_identifier, business_process_type: business_process_type,
           notes: TypeCheck.check_all(:notes, notes, InvoiceNote), buyer_reference: buyer_reference,
           purchase_order_reference: purchase_order_reference, seller_order_reference: seller_order_reference,
           contract_reference: contract_reference, project_reference: project_reference,
@@ -215,6 +285,7 @@ module Zugpferd
         # Raises for the rules of the breakdown here, where the document is
         # created, not where it is first written
         vat_breakdown
+        check_document_rules
       end
 
       # @return [BigDecimal] BT-106 = Σ BT-131 (BR-CO-10)
@@ -269,6 +340,26 @@ module Zugpferd
         total_with_vat - (prepaid_amount || 0) + (rounding_amount || 0)
       end
 
+      # The rules the document or one of its values breaks that are not
+      # fatal for its specification identifier (BT-24): the validator of
+      # that specification reports them, but accepts the document. E.g. a
+      # line net amount off from quantity x price (PEPPOL-EN16931-R120), a
+      # warning for an XRechnung, or a rule of Peppol such as
+      # PEPPOL-EN16931-R040 for a document that is no XRechnung, which its
+      # validator does not check. The document does not log them: show
+      # them, log them or refuse the document, as the application needs.
+      #
+      # @example
+      #   document.warnings.each do |warning|
+      #     Rails.logger.warn(warning.message)
+      #   end
+      #
+      # @return [Array<Finding>] each with its level, :warning or
+      #   :information; see {Specification}
+      def warnings
+        specification_findings.reject { |finding| finding.level == :fatal }
+      end
+
       # The document as the writers write it, with the derived values. The
       # writers call it themselves, so a document is written as it is:
       # <tt>Zugpferd::UBL::Writer.new.write(document)</tt>. Not +to_model+,
@@ -280,12 +371,13 @@ module Zugpferd
         Model::DocumentTypes.class_for(type_code).new(
           number: number, issue_date: issue_date, type_code: type_code, currency_code: currency_code,
           tax_currency_code: tax_currency_code, due_date: due_date, delivery: delivery_model,
-          customization_id: customization_id, profile_id: profile_id,
+          customization_id: specification_identifier, profile_id: business_process_type,
           notes: notes.map(&:to_invoice_note),
           buyer_reference: buyer_reference, purchase_order_reference: purchase_order_reference,
           seller_order_reference: seller_order_reference, contract_reference: contract_reference,
           project_reference: project_reference, buyer_accounting_reference: buyer_accounting_reference,
-          seller: seller.to_seller, buyer: buyer.to_buyer,
+          seller: seller.to_seller, buyer: buyer.to_buyer, payee: payee&.to_payee,
+          seller_tax_representative: seller_tax_representative&.to_seller_tax_representative,
           payment_instructions: payment_instructions&.to_payment_instructions, payment_terms: payment_terms,
           preceding_invoices: preceding_invoices.map(&:to_preceding_invoice),
           additional_documents: additional_documents.map(&:to_additional_document),

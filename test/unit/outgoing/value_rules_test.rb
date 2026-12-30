@@ -8,6 +8,40 @@ class OutgoingValueRulesTest < Minitest::Test
 
   # Amount
 
+  # BR-33, BR-38, BR-42, BR-44 and BR-CO-21 to BR-CO-24
+  def test_allowances_and_charges_need_a_reason_or_a_reason_code
+    standard = Outgoing::VatCategory.standard(19)
+    {
+      [Outgoing::AllowanceCharge, false] => [%w[BR-33 BR-CO-21], "BT-97/BT-98"],
+      [Outgoing::AllowanceCharge, true] => [%w[BR-38 BR-CO-22], "BT-104/BT-105"],
+      [Outgoing::LineAllowanceCharge, false] => [%w[BR-42 BR-CO-23], "BT-139/BT-140"],
+      [Outgoing::LineAllowanceCharge, true] => [%w[BR-44 BR-CO-24], "BT-144/BT-145"]
+    }.each do |(klass, charge), (rules, business_term)|
+      attributes = {charge: charge, amount: "10.00"}
+      attributes[:vat_category] = standard if klass == Outgoing::AllowanceCharge
+      error = assert_raises(Zugpferd::BusinessRuleError) { klass.new(**attributes, reason: " ") }
+
+      assert_equal [rules, business_term], [error.rules, error.business_term]
+      assert klass.new(**attributes, reason_code: charge ? "FC" : "95")
+    end
+  end
+
+  # PEPPOL-EN16931-R040 to R042, with the slack of 0.02 the Schematron of
+  # XRechnung allows; findings, which the document decides by BT-24
+  def test_allowances_and_charges_find_an_amount_that_does_not_fit_their_base_amount_and_percentage
+    findings = ->(**attributes) do
+      Outgoing::LineAllowanceCharge.new(charge: false, reason: "Discount", **attributes).findings
+        .map { |finding| [finding.rule, finding.business_term] }
+    end
+
+    assert_equal [["PEPPOL-EN16931-R041", "BT-137"]], findings.call(amount: "10.00", percentage: 10)
+    assert_equal [["PEPPOL-EN16931-R042", "BT-138"]], findings.call(amount: "10.00", base_amount: "100.00")
+    assert_equal [["PEPPOL-EN16931-R040", "BT-136"]], findings.call(amount: "11.00", base_amount: "100.00", percentage: 10)
+
+    assert_empty findings.call(amount: "10.00", base_amount: "100.00", percentage: 10)
+    assert_empty findings.call(amount: "3.35", base_amount: "33.33", percentage: 10)
+  end
+
   # BT-22 is mandatory in BG-1
   def test_invoice_note_refuses_a_note_without_text
     [nil, "", "  "].each do |content|
@@ -232,28 +266,40 @@ class OutgoingValueRulesTest < Minitest::Test
     line = Outgoing::Line.new(
       id: "1", quantity: 30, unit_code: "C62", net_amount: "92.04", net_price: "33.348", price_base_quantity: 10,
       item_name: "Screws", vat_category: Outgoing::VatCategory.standard(19),
-      allowance_charges: [Outgoing::LineAllowanceCharge.new(charge: false, amount: "10.00"),
-        Outgoing::LineAllowanceCharge.new(charge: true, amount: "2.00")]
+      allowance_charges: [Outgoing::LineAllowanceCharge.new(charge: false, amount: "10.00", reason: "Discount"),
+        Outgoing::LineAllowanceCharge.new(charge: true, amount: "2.00", reason: "Packing")]
     )
 
     assert_equal BigDecimal("92.04"), line.net_amount
   end
 
-  def test_line_refuses_a_net_amount_outside_the_slack
-    error = assert_raises(Zugpferd::BusinessRuleError) do
-      Outgoing::Line.new(id: "1", quantity: 10, unit_code: "C62", net_amount: "900.00", net_price: "100.00",
-        item_name: "Item", vat_category: Outgoing::VatCategory.standard(19))
-    end
+  def test_line_finds_a_net_amount_outside_the_slack
+    line = Outgoing::Line.new(id: "1", quantity: 10, unit_code: "C62", net_amount: "900.00", net_price: "100.00",
+      item_name: "Item", vat_category: Outgoing::VatCategory.standard(19))
 
-    assert_equal ["PEPPOL-EN16931-R120"], error.rules
-    assert_equal "BT-131", error.business_term
-    assert_equal "900.0", error.value
+    assert_equal [["PEPPOL-EN16931-R120", "BT-131", "900.0"]],
+      line.findings.map { |finding| [finding.rule, finding.business_term, finding.value] }
+    assert_match(/\Aline 1: /, line.findings.first.requirement)
   end
 
-  def test_line_counts_a_price_base_quantity_of_zero_as_one
-    line = Outgoing::Line.new(id: "1", quantity: 2, unit_code: "C62", net_amount: "20.00", net_price: "10.00",
-      price_base_quantity: 0, item_name: "Item", vat_category: Outgoing::VatCategory.standard(19))
+  # With 0, the price per unit is undefined: R121, and no R120, which would divide by it
+  def test_line_finds_a_price_base_quantity_that_is_not_above_zero
+    [0, -1].each do |base_quantity|
+      line = Outgoing::Line.new(id: "1", quantity: 2, unit_code: "C62", net_amount: "20.00", net_price: "10.00",
+        price_base_quantity: base_quantity, item_name: "Item", vat_category: Outgoing::VatCategory.standard(19))
 
-    assert_equal BigDecimal(20), line.net_amount
+      assert_equal [["PEPPOL-EN16931-R121", "BT-149"]], line.findings.map { |finding| [finding.rule, finding.business_term] }
+    end
+  end
+
+  # The findings of a line's allowances and charges name the line
+  def test_line_names_itself_in_the_findings_of_its_allowances_and_charges
+    line = Outgoing::Line.new(id: "7", quantity: 1, unit_code: "C62", net_amount: "89.00", net_price: "100.00",
+      item_name: "Item", vat_category: Outgoing::VatCategory.standard(19),
+      allowance_charges: [Outgoing::LineAllowanceCharge.new(charge: false, amount: "11.00", base_amount: "100.00",
+        percentage: 10, reason: "Discount")])
+
+    assert_equal [["PEPPOL-EN16931-R040", "line 7: the amount of the allowance"]],
+      line.findings.map { |finding| [finding.rule, finding.requirement[0, 35]] }
   end
 end

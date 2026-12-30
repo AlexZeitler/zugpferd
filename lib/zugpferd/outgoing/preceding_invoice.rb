@@ -1,4 +1,5 @@
 require_relative "checked_copy"
+require_relative "mandatory"
 
 module Zugpferd
   module Outgoing
@@ -18,7 +19,9 @@ module Zugpferd
     class PrecedingInvoice
       include CheckedCopy
 
+      # @raise [BusinessRuleError] if the number is missing (BR-55)
       def initialize(number:, issue_date: nil)
+        Mandatory.check(number, "BR-55", "BT-25", "the preceding invoice reference has the invoice number")
         super
       end
 

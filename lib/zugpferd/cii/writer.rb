@@ -22,17 +22,8 @@ module Zugpferd
       IBAN = /\A[A-Z]{2}\d{2}[A-Z0-9]{11,30}\z/i
       private_constant :IBAN
 
-      # The code lists strict mode checks with, from the CEN Schematron of this syntax
-      CODE_LISTS = CodeLists::CODES
-
-      # @param strict [Boolean] raise for what would make the document fail
-      #   the Schematron of EN 16931, instead of writing it: amounts with more
-      #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
-      #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
-      #   as a unit code (BR-CL-01 to BR-CL-26, see {CodeLists})
-      def initialize(strict: false)
-        @strict = strict
-      end
+      # The syntax whose code lists the writer checks codes with, see {CodeList}
+      SYNTAX = "CII"
 
       # Serializes a billing document to CII D16B XML.
       #
@@ -48,9 +39,12 @@ module Zugpferd
       #   another currency than the invoice (BT-5), if the VAT point date (BT-7) or
       #   its code (BT-8) comes without a VAT breakdown entry, or if an item price
       #   discount (BT-147) comes without the gross price (BT-148)
-      # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
-      #   than two decimals or a code is not in its code list; it holds every
-      #   such value
+      # @raise [Zugpferd::StrictError] if an amount has more than two decimals
+      #   (BR-DEC-01 to BR-DEC-28) or a code is not in its code list (BR-CL-01
+      #   to BR-CL-26) and the validator of the specification identifier
+      #   (BT-24) rejects it, see {Specification}: an XRechnung may have a unit
+      #   code outside BR-CL-23, which KoSIT reports as a warning. It holds
+      #   every such value, and no XML is written
       def write(document)
         document = document.to_billing_document if document.respond_to?(:to_billing_document)
         check_preceding_invoices(document)
@@ -59,7 +53,8 @@ module Zugpferd
         check_price_discounts(document)
         check_payment_account(document.payment_instructions, "CII")
         check_payment_card(document.payment_instructions, "CII")
-        @strict_findings = []
+        @findings = []
+        @specification_identifier = document.customization_id
 
         builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
           xml["rsm"].CrossIndustryInvoice(
@@ -73,7 +68,7 @@ module Zugpferd
             build_transaction(xml, document)
           end
         end
-        raise_strict_findings
+        raise_findings
         builder.to_xml
       end
 
@@ -524,7 +519,7 @@ module Zugpferd
       end
 
       # BT-8 in the code CII has for it, see TAX_POINT_DATE_CODES. A code in
-      # neither list is written as it is, and strict mode refuses it (BR-CL-06)
+      # neither list is refused, as any code outside its list (BR-CL-06)
       def cii_tax_point_date_code(code)
         format_code(TAX_POINT_DATE_CODES.key(code.to_s.strip) || code, "BR-CL-06", "BT-8")
       end

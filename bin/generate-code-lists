@@ -20,10 +20,11 @@ module CodeListGenerator
   SYNTAXES = {
     "UBL" => { source: "schematron/cen/ubl/schematron/codelist/EN16931-UBL-codes.sch",
                path: "lib/zugpferd/ubl/code_lists.rb",
-               rule_sources: { "BR-CL-08" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch" } },
+               rule_sources: { "BR-CL-08" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch",
+                               "BR-CO-09" => "schematron/cen/ubl/schematron/UBL/EN16931-UBL-model.sch" } },
     "CII" => { source: "schematron/cen/cii/schematron/codelist/EN16931-CII-codes.sch",
                path: "lib/zugpferd/cii/code_lists.rb",
-               rule_sources: {} },
+               rule_sources: { "BR-CO-09" => "schematron/cen/cii/schematron/CII/EN16931-CII-model.sch" } },
   }.freeze
 
   # The rules whose codes the writers check
@@ -51,6 +52,7 @@ module CodeListGenerator
     "BR-CL-24" => "Attached document MIME code (BT-125-1)",
     "BR-CL-25" => "Electronic address scheme (BT-34-1, BT-49-1)",
     "BR-CL-26" => "Deliver to location identifier scheme (BT-71-1)",
+    "BR-CO-09" => "Country prefix of a VAT identifier (BT-31, BT-48, BT-63), checked by Zugpferd::Outgoing",
   }.freeze
 
   # Codes a rule allows only in a place where the writers never write them.

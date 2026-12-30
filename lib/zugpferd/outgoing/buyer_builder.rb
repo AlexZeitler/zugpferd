@@ -45,6 +45,15 @@ module Zugpferd
         @identifier = Identifier.new(value: value, scheme: scheme)
       end
 
+      # Sets the legal registration identifier (BT-47).
+      #
+      # @param value [String] the identifier
+      # @param scheme [String, nil] its scheme (BT-47-1), e.g. "0088"
+      # @return [Identifier]
+      def legal_registration_id(value:, scheme: nil)
+        @legal_registration_id = Identifier.new(value: value, scheme: scheme)
+      end
+
       # Sets the electronic address (BT-49).
       #
       # @param value [String] the address

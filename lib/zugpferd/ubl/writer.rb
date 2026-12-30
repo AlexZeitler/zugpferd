@@ -16,17 +16,8 @@ module Zugpferd
       include ValueFormatter
       include PaymentAccountCheck
 
-      # The code lists strict mode checks with, from the CEN Schematron of this syntax
-      CODE_LISTS = CodeLists::CODES
-
-      # @param strict [Boolean] raise for what would make the document fail
-      #   the Schematron of EN 16931, instead of writing it: amounts with more
-      #   than two decimals, as from a calculation with Floats (BR-DEC-01 to
-      #   BR-DEC-28), and codes that are not in their code list, such as "Stk"
-      #   as a unit code (BR-CL-01 to BR-CL-26, see {CodeLists})
-      def initialize(strict: false)
-        @strict = strict
-      end
+      # The syntax whose code lists the writer checks codes with, see {CodeList}
+      SYNTAX = "UBL"
 
       # Serializes a billing document to UBL 2.1 XML. A document whose type
       # code (BT-3) denotes a credit note becomes a <CreditNote>, see
@@ -41,9 +32,12 @@ module Zugpferd
       #   payment service provider identifier (BT-86) comes without the account (BT-84), if
       #   the payment card holder name (BT-88) comes without the card number (BT-87), or if
       #   a seller identifier (BT-29) or the payee identifier (BT-60) has the scheme SEPA
-      # @raise [Zugpferd::StrictError] with +strict: true+, if an amount has more
-      #   than two decimals or a code is not in its code list; it holds every
-      #   such value
+      # @raise [Zugpferd::StrictError] if an amount has more than two decimals
+      #   (BR-DEC-01 to BR-DEC-28) or a code is not in its code list (BR-CL-01
+      #   to BR-CL-26) and the validator of the specification identifier
+      #   (BT-24) rejects it, see {Specification}: an XRechnung may have a unit
+      #   code outside BR-CL-23, which KoSIT reports as a warning. It holds
+      #   every such value, and no XML is written
       def write(document)
         document = document.to_billing_document if document.respond_to?(:to_billing_document)
         @credit_note = Model::DocumentTypes.credit_note?(document.type_code)
@@ -51,7 +45,8 @@ module Zugpferd
         check_payment_account(document.payment_instructions, "UBL")
         check_payment_card(document.payment_instructions, "UBL")
         check_party_identifiers(document)
-        @strict_findings = []
+        @findings = []
+        @specification_identifier = document.customization_id
 
         builder = Nokogiri::XML::Builder.new({encoding: "UTF-8"}, SanitizingDocument.new) do |xml|
           if @credit_note
@@ -68,7 +63,7 @@ module Zugpferd
             end
           end
         end
-        raise_strict_findings
+        raise_findings
         builder.to_xml
       end
 
@@ -296,7 +291,7 @@ module Zugpferd
         end
       end
 
-      # The scheme is checked against the code list of +rule+ in strict mode
+      # The scheme is checked against the code list of +rule+
       def build_identifier(xml, element_name, identifier, rule, scheme_term)
         attrs = {}
         attrs[:schemeID] = format_code(identifier.scheme, rule, scheme_term) if identifier.scheme
