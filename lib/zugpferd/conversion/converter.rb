@@ -1,4 +1,4 @@
-require "nokogiri"
+require_relative "../xml_input"
 require_relative "document_adapter"
 require_relative "check"
 require_relative "../syntax/ubl"
@@ -33,13 +33,14 @@ module Zugpferd
         @target = target
       end
 
-      # @param xml [String] UBL or CII XML
+      # @param xml [String, IO, Pathname, Nokogiri::XML::Document] UBL or CII XML, see {XmlInput}
       # @return [Result]
       # @raise [ArgumentError] if the root element is of neither syntax
       # @raise [UnwritableValueError] if the target syntax has no place for
       #   a value, e.g. a ZUGFeRD invoice in UBL, which ZUGFeRD does not have
       def convert(xml)
-        model = source(xml).reader.read(xml)
+        root = XmlInput.root(xml)
+        model = source(root).reader.read(root.document)
         check_specification(model.customization_id)
         document = DocumentAdapter.document(model)
         Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target))
@@ -47,10 +48,9 @@ module Zugpferd
 
       private
 
-      def source(xml)
-        root = Nokogiri::XML(xml).root
+      def source(root)
         SyntaxBinding.for_root(root) or
-          raise ArgumentError, "Neither UBL nor CII: the root element is #{root&.name.inspect}"
+          raise ArgumentError, "Neither UBL nor CII: the root element is #{root.name}"
       end
 
       # E.g. ZUGFeRD and Factur-X, which exist in CII only

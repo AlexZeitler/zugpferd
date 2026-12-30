@@ -97,6 +97,13 @@ module Zugpferd
     end
   end
 
+  # Raised for XML with a document type declaration, see {XmlInput}
+  class DoctypeError < Error
+    def initialize(message = "The XML has a document type declaration (DOCTYPE), which no invoice in UBL or CII has")
+      super
+    end
+  end
+
   # Raised when data for an outgoing document breaks a business rule of
   # EN 16931, where the data is given and before anything is written, for
   # example a line net amount of 10.005 (BR-DEC-23). It names the rule, so

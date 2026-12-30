@@ -77,6 +77,17 @@ module DocumentReadingTests
     assert_raises(Zugpferd::MissingValueError) { new_reader.read(Nokogiri::XML(xml)) }
   end
 
+  # The entity is not resolved, so the invoice number would be read as empty
+  def test_rejects_a_document_type_declaration
+    xml = File.read(self.class::FIXTURES.first).sub(/\A(<\?xml.*?\?>)?/m) do |declaration|
+      %(#{declaration}<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/hosts">]>)
+    end
+
+    [xml, Nokogiri::XML(xml)].each do |input|
+      assert_raises(Zugpferd::DoctypeError) { new_reader.read(input) }
+    end
+  end
+
   def test_rejects_a_document_without_root_element
     error = assert_raises(ArgumentError) { new_reader.read(Nokogiri::XML::Document.new) }
 

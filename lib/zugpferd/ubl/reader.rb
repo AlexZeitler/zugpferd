@@ -20,7 +20,6 @@ module Zugpferd
     class Reader
       include Mapping
       include ValueParser
-      include XmlInput
 
       # Reads a UBL 2.1 Invoice or Credit Note.
       #
@@ -34,13 +33,14 @@ module Zugpferd
       #   or a document parsed from it
       # @return [Model::BillingDocument]
       # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+      # @raise [DoctypeError] if +xml+ has a document type declaration
       # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
       #   {Zugpferd::ValueParser::MAX_DIGITS} digits, a date is not an xsd:date, a charge indicator
       #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
       def read(xml)
-        root = root_element(xml)
+        root = XmlInput.root(xml)
         @credit_note = root.name == "CreditNote"
         @ns = @credit_note ? CN_NS : NS
         build_invoice(root)

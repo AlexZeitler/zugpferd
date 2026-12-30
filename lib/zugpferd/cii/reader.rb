@@ -18,7 +18,6 @@ module Zugpferd
     class Reader
       include Mapping
       include ValueParser
-      include XmlInput
 
       # Raised when BT-110 is missing and the VAT breakdown (BG-23) does not sum to 0.
       class MissingTaxTotalError < Zugpferd::MissingValueError
@@ -42,6 +41,7 @@ module Zugpferd
       # @param xml [String, IO, Pathname, Nokogiri::XML::Document] valid CII D16B XML, or a document parsed from it
       # @return [Model::BillingDocument]
       # @raise [Nokogiri::XML::SyntaxError] if +xml+ is not a document and is not well-formed XML
+      # @raise [DoctypeError] if +xml+ has a document type declaration
       # @raise [ArgumentError] if +xml+ is a document without a root element, or an HTML document
       # @raise [MissingTaxTotalError] if BT-110 is missing and the VAT breakdown does not sum to 0
       # @raise [Zugpferd::InvalidValueError] if a decimal is not an xsd:decimal or has more than
@@ -49,7 +49,7 @@ module Zugpferd
       #   is not an xsd:boolean, or an attached document is not valid xsd:base64Binary
       # @raise [Zugpferd::MissingValueError] if a mandatory amount, quantity or charge indicator is missing
       def read(xml)
-        build_invoice(root_element(xml))
+        build_invoice(XmlInput.root(xml))
       end
 
       private
