@@ -13,12 +13,12 @@ class SyntaxSerializersTest < Minitest::Test
   Builder = Zugpferd::Builder
 
   PATHS = {
-    Zugpferd::SyntaxBinding::UBL => [Zugpferd::UBL::Writer, Syntax::UBL::Serializer],
-    Zugpferd::SyntaxBinding::CII => [Zugpferd::CII::Writer, Syntax::CII::Serializer]
+    Zugpferd::SyntaxBinding::UBL_2_1 => [Zugpferd::UBL::Writer, Syntax::UBL::Serializer],
+    Zugpferd::SyntaxBinding::CII_D16B => [Zugpferd::CII::Writer, Syntax::CII::Serializer]
   }.freeze
 
   # The XRechnung target of each syntax
-  TARGETS = {Zugpferd::SyntaxBinding::UBL => :xrechnung_3_0_ubl, Zugpferd::SyntaxBinding::CII => :xrechnung_3_0_cii}.freeze
+  TARGETS = {Zugpferd::SyntaxBinding::UBL_2_1 => :xrechnung_3_0_ubl, Zugpferd::SyntaxBinding::CII_D16B => :xrechnung_3_0_cii}.freeze
 
   FIXTURE_DIRECTORIES = %w[business-cases/standard business-cases/extension technical-cases/cius technical-cases/cvd].freeze
 

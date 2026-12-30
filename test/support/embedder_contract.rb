@@ -12,8 +12,8 @@ module EmbedderContract
   INPUT = File.expand_path("../fixtures/pdf/producers/ghostscript-pdfa2.pdf", __dir__)
 
   Profile = Zugpferd::PDF::Profile
-  UBL = Zugpferd::SyntaxBinding::UBL
-  CII = Zugpferd::SyntaxBinding::CII
+  UBL = Zugpferd::SyntaxBinding::UBL_2_1
+  CII = Zugpferd::SyntaxBinding::CII_D16B
 
   # syntax, profile, file name, Version property, ConformanceLevel property
   CASES = [

@@ -10,7 +10,7 @@ class ConversionCheckTest < Minitest::Test
   include SampleInvoice
   include CodeMutations
 
-  WRITERS = {Zugpferd::SyntaxBinding::UBL => Zugpferd::UBL::Writer, Zugpferd::SyntaxBinding::CII => Zugpferd::CII::Writer}.freeze
+  WRITERS = {Zugpferd::SyntaxBinding::UBL_2_1 => Zugpferd::UBL::Writer, Zugpferd::SyntaxBinding::CII_D16B => Zugpferd::CII::Writer}.freeze
 
   def test_finds_each_code_outside_its_list
     code_mutations.each do |business_term, change|
@@ -38,7 +38,7 @@ class ConversionCheckTest < Minitest::Test
     invoice.payment_instructions.credit_transfers << Zugpferd::Model::CreditTransfer.new(account_id: "DE02100100109307118603")
 
     assert_same_findings(invoice, "two credit transfers")
-    assert_equal 2, check(invoice, Zugpferd::SyntaxBinding::UBL).count { |finding| finding.business_term == "BT-81" }
+    assert_equal 2, check(invoice, Zugpferd::SyntaxBinding::UBL_2_1).count { |finding| finding.business_term == "BT-81" }
   end
 
   def test_finds_what_the_strict_writers_found_in_the_test_suite

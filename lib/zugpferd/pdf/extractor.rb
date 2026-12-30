@@ -13,7 +13,7 @@ module Zugpferd
     # @example
     #   result = Zugpferd::PDF::Extractor.new.extract(pdf_path: "rechnung.pdf")
     #   result.filename # => "factur-x.xml"
-    #   result.syntax   # => Zugpferd::SyntaxBinding::CII
+    #   result.syntax   # => Zugpferd::SyntaxBinding::CII_D16B
     #   invoice = result.read
     class Extractor
       class PdfReaderNotFound < Zugpferd::Error; end
@@ -49,7 +49,7 @@ module Zugpferd
       # @!attribute [r] filename
       #   @return [String] the attachment name, e.g. "factur-x.xml"
       # @!attribute [r] syntax
-      #   @return [SyntaxBinding, nil] {SyntaxBinding::CII} or {SyntaxBinding::UBL}, nil
+      #   @return [SyntaxBinding, nil] {SyntaxBinding::CII_D16B} or {SyntaxBinding::UBL_2_1}, nil
       #   for any other root element
       Result = Data.define(:xml, :filename, :syntax) do
         # Parses the XML with {CII::Reader} or {UBL::Reader}.
@@ -59,7 +59,7 @@ module Zugpferd
         def read
           raise UnsupportedSyntax, unsupported_message unless syntax
 
-          syntax.reader.new.read(xml)
+          syntax.reader.read(xml)
         end
 
         private
@@ -120,7 +120,7 @@ module Zugpferd
 
       def detect_syntax(xml)
         root = Nokogiri::XML(xml).root
-        SyntaxBinding.for_root(root.namespace&.href, root.name) if root
+        SyntaxBinding.for_root(root)
       end
 
       # Walks one PDF's object tree. A new one per call keeps Extractor

@@ -23,7 +23,7 @@ class OutgoingToPdfTest < Minitest::Test
         result = Zugpferd::PDF::Extractor.new.extract(pdf_path: path)
 
         assert_equal document.to_xml.b, result.xml, target
-        assert_equal Zugpferd::SyntaxBinding::CII, result.syntax, target
+        assert_equal Zugpferd::SyntaxBinding::CII_D16B, result.syntax, target
       end
       assert_includes pdf.b, "<fx:ConformanceLevel>#{level}</fx:ConformanceLevel>".b, target
     end

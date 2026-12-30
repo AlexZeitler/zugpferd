@@ -14,7 +14,7 @@ class BuilderTargetTest < Minitest::Test
   def test_a_target_names_specification_and_syntax
     target = Target.fetch(:xrechnung_3_0_cii)
 
-    assert_equal [Target::XRECHNUNG_3_0_ID, Zugpferd::SyntaxBinding::CII, Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG],
+    assert_equal [Target::XRECHNUNG_3_0_ID, Zugpferd::SyntaxBinding::CII_D16B, Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG],
       [target.specification_identifier, target.syntax, target.pdf_profile]
     assert_same target, Target.fetch(target)
     assert_raises(ArgumentError) { Target.fetch(:zugferd_ubl) }
@@ -23,10 +23,10 @@ class BuilderTargetTest < Minitest::Test
   # A closed set: no target of one's own, and no changed copy
   def test_the_targets_are_a_closed_set
     assert_raises(NoMethodError) do
-      Target.new(name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL, pdf_profile: nil)
+      Target.new(name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL_2_1, pdf_profile: nil)
     end
-    assert_raises(NoMethodError) { Target[name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL, pdf_profile: nil] }
-    assert_raises(NoMethodError) { Target::XRECHNUNG_3_0_UBL.with(syntax: Zugpferd::SyntaxBinding::CII) }
+    assert_raises(NoMethodError) { Target[name: :mine, specification_identifier: "urn:x", syntax: Zugpferd::SyntaxBinding::UBL_2_1, pdf_profile: nil] }
+    assert_raises(NoMethodError) { Target::XRECHNUNG_3_0_UBL.with(syntax: Zugpferd::SyntaxBinding::CII_D16B) }
     assert_same Target::XRECHNUNG_3_0_CII, Target.fetch(:xrechnung_3_0_cii)
     assert Target::ALL.frozen?
   end
@@ -34,7 +34,7 @@ class BuilderTargetTest < Minitest::Test
   # Pattern matching reads a target like any Data value
   def test_a_target_matches_by_its_members
     matched = case Target::ZUGFERD_BASIC
-    in {syntax: Zugpferd::SyntaxBinding::CII, pdf_profile: Zugpferd::PDF::Profile => profile} then profile
+    in {syntax: Zugpferd::SyntaxBinding::CII_D16B, pdf_profile: Zugpferd::PDF::Profile => profile} then profile
     end
 
     assert_equal Zugpferd::PDF::Profile::ZUGFERD_2_1_BASIC, matched
@@ -45,7 +45,7 @@ class BuilderTargetTest < Minitest::Test
     zugferd = Target::ALL.values.select { |target| target.name.start_with?("zugferd") }
 
     refute_empty zugferd
-    assert zugferd.all? { |target| target.syntax.equal?(Zugpferd::SyntaxBinding::CII) && target.pdf? }
+    assert zugferd.all? { |target| target.syntax == Zugpferd::SyntaxBinding::CII_D16B && target.pdf? }
   end
 
   def test_bt24_follows_from_the_target

@@ -38,7 +38,7 @@ module Zugpferd
       # @raise [UnwritableValueError] if the target syntax has no place for
       #   a value, e.g. a ZUGFeRD invoice in UBL, which ZUGFeRD does not have
       def convert(xml)
-        model = source(xml).reader.new.read(xml)
+        model = source(xml).reader.read(xml)
         check_specification(model.customization_id)
         document = SyntaxAdapter.document(model)
         Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target))
@@ -48,13 +48,13 @@ module Zugpferd
 
       def source(xml)
         root = Nokogiri::XML(xml).root
-        SyntaxBinding.for_root(root&.namespace&.href, root&.name) or
+        SyntaxBinding.for_root(root) or
           raise ArgumentError, "Neither UBL nor CII: the root element is #{root&.name.inspect}"
       end
 
       # ZUGFeRD and Factur-X exist in CII only
       def check_specification(customization_id)
-        return unless @target.equal?(SyntaxBinding::UBL) && customization_id.to_s.include?("urn:factur-x.eu")
+        return unless @target == SyntaxBinding::UBL_2_1 && customization_id.to_s.include?("urn:factur-x.eu")
 
         raise UnwritableValueError.new("BT-24", syntax: @target,
           limit: "ZUGFeRD and Factur-X exist in CII only, and the document is #{customization_id}",
@@ -72,7 +72,7 @@ module Zugpferd
     #   result.findings  # => what the UBL Schematron of EN 16931 will reject
     class Converter < Conversion::Converter
       def initialize
-        super(SyntaxBinding::UBL)
+        super(SyntaxBinding::UBL_2_1)
       end
     end
   end
@@ -81,7 +81,7 @@ module Zugpferd
     # Converts a UBL or CII invoice into CII, see {Conversion::Converter}
     class Converter < Conversion::Converter
       def initialize
-        super(SyntaxBinding::CII)
+        super(SyntaxBinding::CII_D16B)
       end
     end
   end

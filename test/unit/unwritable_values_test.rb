@@ -7,8 +7,8 @@ class UnwritableValuesTest < Minitest::Test
   include XmlHelper
   include Zugpferd::Model
 
-  WRITERS = {Zugpferd::SyntaxBinding::UBL => Zugpferd::UBL::Writer, Zugpferd::SyntaxBinding::CII => Zugpferd::CII::Writer}.freeze
-  READERS = {Zugpferd::SyntaxBinding::UBL => Zugpferd::UBL::Reader, Zugpferd::SyntaxBinding::CII => Zugpferd::CII::Reader}.freeze
+  WRITERS = {Zugpferd::SyntaxBinding::UBL_2_1 => Zugpferd::UBL::Writer, Zugpferd::SyntaxBinding::CII_D16B => Zugpferd::CII::Writer}.freeze
+  READERS = {Zugpferd::SyntaxBinding::UBL_2_1 => Zugpferd::UBL::Reader, Zugpferd::SyntaxBinding::CII_D16B => Zugpferd::CII::Reader}.freeze
 
   NO_ACCOUNT = "EN 16931 requires the payment account identifier (BT-84) for a credit transfer (BR-50), " \
                "and the document has none".freeze
@@ -18,11 +18,11 @@ class UnwritableValuesTest < Minitest::Test
   # The value is in the XML or there is no XML, whatever the error is called
 
   def test_cii_loses_no_preceding_invoice
-    assert_not_lost "RE-0002", Zugpferd::SyntaxBinding::CII, with_two_preceding_invoices(build_sample_invoice)
+    assert_not_lost "RE-0002", Zugpferd::SyntaxBinding::CII_D16B, with_two_preceding_invoices(build_sample_invoice)
   end
 
   def test_ubl_loses_no_due_date_of_a_credit_note
-    assert_not_lost "2024-01-25", Zugpferd::SyntaxBinding::UBL, without_payment_instructions(build_sample_credit_note)
+    assert_not_lost "2024-01-25", Zugpferd::SyntaxBinding::UBL_2_1, without_payment_instructions(build_sample_credit_note)
   end
 
   WRITERS.each_key do |syntax|
@@ -42,7 +42,7 @@ class UnwritableValuesTest < Minitest::Test
   # BG-3
 
   def test_cii_raises_for_several_preceding_invoices
-    error = assert_unwritable(Zugpferd::SyntaxBinding::CII, with_two_preceding_invoices(build_sample_invoice))
+    error = assert_unwritable(Zugpferd::SyntaxBinding::CII_D16B, with_two_preceding_invoices(build_sample_invoice))
 
     assert_equal "BG-3", error.business_term
     assert_equal "CII has a place for one preceding invoice, and the document has 2", error.limit
@@ -52,22 +52,22 @@ class UnwritableValuesTest < Minitest::Test
   end
 
   def test_cii_raises_for_several_preceding_invoices_read_from_ubl
-    xml = write(Zugpferd::SyntaxBinding::UBL, with_two_preceding_invoices(build_sample_invoice))
+    xml = write(Zugpferd::SyntaxBinding::UBL_2_1, with_two_preceding_invoices(build_sample_invoice))
 
-    assert_equal "BG-3", assert_unwritable(Zugpferd::SyntaxBinding::CII, read(Zugpferd::SyntaxBinding::UBL, xml)).business_term
+    assert_equal "BG-3", assert_unwritable(Zugpferd::SyntaxBinding::CII_D16B, read(Zugpferd::SyntaxBinding::UBL_2_1, xml)).business_term
   end
 
   def test_cii_writes_one_preceding_invoice_and_the_others_in_the_note
     invoice = with_two_preceding_invoices(build_sample_invoice)
     invoice.notes << Zugpferd::Model::InvoiceNote.new(content: "Also corrects #{invoice.preceding_invoices.pop.number}")
-    written = roundtrip(Zugpferd::SyntaxBinding::CII, invoice)
+    written = roundtrip(Zugpferd::SyntaxBinding::CII_D16B, invoice)
 
     assert_equal ["RE-0001"], written.preceding_invoices.map(&:number)
     assert_equal ["Also corrects RE-0002"], written.notes.map(&:content)
   end
 
   def test_ubl_writes_several_preceding_invoices
-    written = roundtrip(Zugpferd::SyntaxBinding::UBL, with_two_preceding_invoices(build_sample_invoice))
+    written = roundtrip(Zugpferd::SyntaxBinding::UBL_2_1, with_two_preceding_invoices(build_sample_invoice))
 
     assert_equal %w[RE-0001 RE-0002], written.preceding_invoices.map(&:number)
   end
@@ -75,7 +75,7 @@ class UnwritableValuesTest < Minitest::Test
   # BT-9
 
   def test_ubl_raises_for_the_due_date_of_a_credit_note_without_payment_instructions
-    error = assert_unwritable(Zugpferd::SyntaxBinding::UBL, without_payment_instructions(build_sample_credit_note))
+    error = assert_unwritable(Zugpferd::SyntaxBinding::UBL_2_1, without_payment_instructions(build_sample_credit_note))
 
     assert_equal "BT-9", error.business_term
     assert_equal "a credit note has a place for the due date only in the payment instructions (BG-16), " \
@@ -91,25 +91,25 @@ class UnwritableValuesTest < Minitest::Test
     invoice = without_payment_instructions(build_sample_invoice)
     invoice.type_code = "396"
 
-    assert_equal "BT-9", assert_unwritable(Zugpferd::SyntaxBinding::UBL, invoice).business_term
+    assert_equal "BT-9", assert_unwritable(Zugpferd::SyntaxBinding::UBL_2_1, invoice).business_term
   end
 
   def test_ubl_writes_the_due_date_of_a_credit_note_with_a_payment_means_code
     credit_note = build_sample_credit_note
     credit_note.payment_instructions = PaymentInstructions.new(payment_means_code: "1")
 
-    assert_equal Date.new(2024, 1, 25), roundtrip(Zugpferd::SyntaxBinding::UBL, credit_note).due_date
+    assert_equal Date.new(2024, 1, 25), roundtrip(Zugpferd::SyntaxBinding::UBL_2_1, credit_note).due_date
   end
 
   def test_cii_writes_the_due_date_of_a_credit_note_without_payment_instructions
-    written = roundtrip(Zugpferd::SyntaxBinding::CII, without_payment_instructions(build_sample_credit_note))
+    written = roundtrip(Zugpferd::SyntaxBinding::CII_D16B, without_payment_instructions(build_sample_credit_note))
 
     assert_instance_of CreditNote, written
     assert_equal Date.new(2024, 1, 25), written.due_date
   end
 
   def test_ubl_writes_the_due_date_of_an_invoice_without_payment_instructions
-    written = roundtrip(Zugpferd::SyntaxBinding::UBL, without_payment_instructions(build_sample_invoice))
+    written = roundtrip(Zugpferd::SyntaxBinding::UBL_2_1, without_payment_instructions(build_sample_invoice))
 
     assert_equal Date.new(2024, 1, 25), written.due_date
   end
@@ -118,7 +118,7 @@ class UnwritableValuesTest < Minitest::Test
     credit_note = without_payment_instructions(build_sample_credit_note)
     credit_note.due_date = nil
 
-    assert_nil roundtrip(Zugpferd::SyntaxBinding::UBL, credit_note).due_date
+    assert_nil roundtrip(Zugpferd::SyntaxBinding::UBL_2_1, credit_note).due_date
   end
 
   # BT-85 and BT-86
@@ -131,7 +131,7 @@ class UnwritableValuesTest < Minitest::Test
         assert_equal business_term, error.business_term
         assert_equal NO_ACCOUNT, error.limit
         assert_equal ["add BT-84", "leave #{business_term} out"], error.ways_out
-        assert_equal "Cannot write #{business_term} to #{syntax}: #{NO_ACCOUNT}. " \
+        assert_equal "Cannot write #{business_term} to #{syntax.name}: #{NO_ACCOUNT}. " \
                      "Either add BT-84, or leave #{business_term} out", error.message
       end
     end
@@ -160,7 +160,7 @@ class UnwritableValuesTest < Minitest::Test
       assert_equal "BT-88", error.business_term
       assert_equal NO_CARD, error.limit
       assert_equal ["add BT-87", "leave BT-88 out"], error.ways_out
-      assert_equal "Cannot write BT-88 to #{syntax}: #{NO_CARD}. Either add BT-87, or leave BT-88 out", error.message
+      assert_equal "Cannot write BT-88 to #{syntax.name}: #{NO_CARD}. Either add BT-87, or leave BT-88 out", error.message
     end
 
     define_method("test_#{syntax.name.downcase}_writes_the_card_holder_name_with_a_card_number") do
@@ -181,7 +181,7 @@ class UnwritableValuesTest < Minitest::Test
   def test_the_error_names_the_first_case_found
     invoice = without_account(with_two_preceding_invoices(build_sample_invoice))
 
-    assert_equal "BG-3", assert_unwritable(Zugpferd::SyntaxBinding::CII, invoice).business_term
+    assert_equal "BG-3", assert_unwritable(Zugpferd::SyntaxBinding::CII_D16B, invoice).business_term
   end
 
   private

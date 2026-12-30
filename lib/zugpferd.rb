@@ -160,7 +160,7 @@ module Zugpferd
     attr_reader :ways_out
 
     # @param business_term [String] the business term or group, e.g. "BG-3"
-    # @param syntax [SyntaxBinding] {SyntaxBinding::UBL} or {SyntaxBinding::CII}
+    # @param syntax [SyntaxBinding] {SyntaxBinding::UBL_2_1} or {SyntaxBinding::CII_D16B}
     # @param limit [String] why the value cannot be written
     # @param ways_out [Array<String>] what the caller can do
     def initialize(business_term, syntax:, limit:, ways_out:)

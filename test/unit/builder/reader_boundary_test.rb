@@ -10,8 +10,8 @@ class BuilderReaderBoundaryTest < Minitest::Test
   Builder = Zugpferd::Builder
 
   READERS = {
-    Zugpferd::SyntaxBinding::UBL => [Zugpferd::UBL::Writer, Zugpferd::UBL::Reader],
-    Zugpferd::SyntaxBinding::CII => [Zugpferd::CII::Writer, Zugpferd::CII::Reader]
+    Zugpferd::SyntaxBinding::UBL_2_1 => [Zugpferd::UBL::Writer, Zugpferd::UBL::Reader],
+    Zugpferd::SyntaxBinding::CII_D16B => [Zugpferd::CII::Writer, Zugpferd::CII::Reader]
   }.freeze
 
   READERS.each do |syntax, (writer, reader)|
