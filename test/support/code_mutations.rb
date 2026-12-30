@@ -1,6 +1,6 @@
 # For each code the writers write, a change to the sample invoice that
 # puts a code outside its code list there, by the business term of the
-# code. The strict writers and Zugpferd::Conversion::Check must find each.
+# code. The strict writers and Zugpferd::Rules.check must find each.
 module CodeMutations
   include Zugpferd::Model
 

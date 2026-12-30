@@ -1,0 +1,30 @@
+require_relative "rules/amount_rule"
+require_relative "rules/code_list"
+require_relative "rules/document_check"
+
+module Zugpferd
+  # Rules of EN 16931 as pure functions: a value goes in, a {Finding} or nil
+  # comes out. A rule raises nothing and knows neither who asks nor why:
+  #
+  # - the {Builder} asks where a value is given, and raises
+  # - the converters ask about the document they write, and report
+  # - an application may ask about an invoice it received, see {.check}
+  #
+  # They are the amounts (BR-DEC) and the code lists (BR-CL), as the CEN
+  # Schematron tests them. They do not replace it: a document without a
+  # finding may still be invalid, only the validator can tell.
+  module Rules
+    # @example An invoice someone else wrote
+    #   reading = Zugpferd::Reader.read(xml)
+    #   Zugpferd::Rules.check(reading.to_document, reading.syntax)
+    #
+    # @param document [Document]
+    # @param syntax [SyntaxBinding] the code lists of UBL and CII differ
+    # @return [Array<Finding>] one per place a value is written at
+    def self.check(document, syntax)
+      check = DocumentCheck.new(syntax)
+      check.document(document)
+      check.findings
+    end
+  end
+end

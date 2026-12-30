@@ -17,17 +17,17 @@ class BuilderValueRulesTest < Minitest::Test
   end
 
   def test_amount_takes_up_to_two_decimals
-    assert_equal BigDecimal("10.01"), Builder::Amount.coerce("BT-131", "10.01")
-    assert_equal BigDecimal(10), Builder::Amount.coerce("BT-131", 10)
+    assert_equal BigDecimal("10.01"), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, "10.01")
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, 10)
   end
 
   def test_amount_takes_trailing_zeros
-    assert_equal BigDecimal(10), Builder::Amount.coerce("BT-131", "10.000")
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, "10.000")
   end
 
   def test_amount_refuses_a_third_decimal_with_its_rule
     error = assert_raises(Zugpferd::BusinessRuleError) do
-      Builder::Amount.coerce("BT-131", BigDecimal("3.335") * 3)
+      Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, BigDecimal("3.335") * 3)
     end
 
     assert_equal ["BR-DEC-23"], error.rules
@@ -36,20 +36,16 @@ class BuilderValueRulesTest < Minitest::Test
   end
 
   def test_amount_names_the_rule_of_each_business_term
-    {"BT-92" => "BR-DEC-01", "BT-115" => "BR-DEC-18", "BT-142" => "BR-DEC-28"}.each do |business_term, rule|
-      error = assert_raises(Zugpferd::BusinessRuleError) { Builder::Amount.coerce(business_term, "0.001") }
+    Zugpferd::Rules::AmountRule::ALL.each do |rule|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Builder::Amount.coerce(rule, "0.001") }
 
-      assert_equal [rule], error.rules
+      assert_equal [[rule.id], rule.business_term], [error.rules, error.business_term]
     end
   end
 
   def test_amount_takes_nil_only_if_not_required
-    assert_nil Builder::Amount.coerce("BT-113", nil, required: false)
-    assert_raises(ArgumentError) { Builder::Amount.coerce("BT-131", nil) }
-  end
-
-  def test_amount_refuses_a_business_term_that_is_no_amount
-    assert_raises(KeyError) { Builder::Amount.coerce("BT-146", "1") }
+    assert_nil Builder::Amount.coerce(Zugpferd::Rules::AmountRule::PREPAID, nil, required: false)
+    assert_raises(ArgumentError) { Builder::Amount.coerce(Zugpferd::Rules::AmountRule::LINE_NET, nil) }
   end
 
   # UnitPrice

@@ -17,6 +17,9 @@ module Zugpferd
   #   reading.document  # => #<Zugpferd::Model::Invoice ...>
   #   reading.syntax    # => Zugpferd::SyntaxBinding::CII_D16B
   #   reading.unread    # => [] if everything in it was read
+  #
+  # @example Checking it, if wanted
+  #   Zugpferd::Rules.check(reading.to_document, reading.syntax)
   module Reader
     # An element of the XML with a value that no business term took, e.g. one
     # of an extension, or a second one where EN 16931 has a place for one
@@ -37,7 +40,12 @@ module Zugpferd
     #   @return [SyntaxBinding]
     # @!attribute [r] unread
     #   @return [Array<Unread>] what the invoice holds and +document+ does not
-    Reading = Data.define(:document, :syntax, :unread)
+    Reading = Data.define(:document, :syntax, :unread) do
+      # @return [Zugpferd::Document] the document for {Rules.check}
+      def to_document
+        Conversion::DocumentAdapter.document(document)
+      end
+    end
 
     # @param xml [String, IO, Pathname, Nokogiri::XML::Document] UBL or CII XML, see {XmlInput}
     # @return [Reading]

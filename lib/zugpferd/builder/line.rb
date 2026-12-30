@@ -83,7 +83,7 @@ module Zugpferd
         period: nil, allowance_charges: [])
         super(
           id: id, quantity: Model::Decimal.coerce(:quantity, quantity, required: true), unit_code: unit_code,
-          net_amount: Amount.coerce("BT-131", net_amount), net_price: UnitPrice.coerce("BT-146", net_price),
+          net_amount: Amount.coerce(Rules::AmountRule::LINE_NET, net_amount), net_price: UnitPrice.coerce("BT-146", net_price),
           item_name: item_name, vat_category: TypeCheck.check(:vat_category, vat_category, VatCategory),
           price_base_quantity: Model::Decimal.coerce(:price_base_quantity, price_base_quantity),
           item_description: item_description, sellers_item_identifier: sellers_item_identifier, note: note,

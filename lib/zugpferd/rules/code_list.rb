@@ -1,4 +1,5 @@
 require_relative "../syntax_binding"
+require_relative "finding"
 
 module Zugpferd
   module Rules
@@ -42,6 +43,16 @@ module Zugpferd
         normalized = normalized.strip unless self == MIME
         normalized = normalized.upcase if self == VAT_EXEMPTION_REASON
         codes(syntax).include?(normalized)
+      end
+
+      # @param code [String, nil]
+      # @param syntax [SyntaxBinding]
+      # @param business_term [String] where the code is given, e.g. "BT-130"
+      # @return [Finding, nil] nil if the list has the code, or without a code
+      def finding(code, syntax, business_term)
+        return if code.nil? || include?(code, syntax)
+
+        Finding.new(rule: self, business_term: business_term, requirement: "a code of its code list", value: code.to_s)
       end
 
       # @raise [NoMethodError] always, see {ALL}

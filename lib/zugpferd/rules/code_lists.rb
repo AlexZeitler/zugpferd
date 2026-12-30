@@ -393,12 +393,12 @@ module Zugpferd
         76 77 78 91 92 93 94 95 96 97 98 ZZZ
       ].freeze))
 
-      # VAT category code (BT-95, BT-102, BT-118)
+      # VAT category code (BT-95, BT-102, in UBL also BT-118)
       VAT_CATEGORY = new(id: "BR-CL-17", **both(%w[
         AE L M E S Z G O K B
       ].freeze))
 
-      # Invoiced item VAT category code (BT-151)
+      # Invoiced item VAT category code (BT-151, in CII also BT-118)
       LINE_VAT_CATEGORY = new(id: "BR-CL-18", **both(%w[
         AE L M E S Z G O K B
       ].freeze))

@@ -166,11 +166,11 @@ module Zugpferd
           seller: TypeCheck.check(:seller, seller, Seller), buyer: TypeCheck.check(:buyer, buyer, Buyer),
           lines: lines, type_code: type_code, currency_code: currency_code,
           allowance_charges: TypeCheck.check_all(:allowance_charges, allowance_charges, AllowanceCharge),
-          prepaid_amount: Amount.coerce("BT-113", prepaid_amount, required: false),
-          rounding_amount: Amount.coerce("BT-114", rounding_amount, required: false),
+          prepaid_amount: Amount.coerce(Rules::AmountRule::PREPAID, prepaid_amount, required: false),
+          rounding_amount: Amount.coerce(Rules::AmountRule::ROUNDING, rounding_amount, required: false),
           vat_amounts: coerce_vat_amounts(vat_amounts),
           tax_currency_code: tax_currency_code,
-          tax_amount_in_tax_currency: Amount.coerce("BT-111", tax_amount_in_tax_currency, required: false),
+          tax_amount_in_tax_currency: Amount.coerce(Rules::AmountRule::VAT_TOTAL_IN_ACCOUNTING_CURRENCY, tax_amount_in_tax_currency, required: false),
           invoicing_period: TypeCheck.check(:invoicing_period, invoicing_period, InvoicingPeriod, optional: true),
           due_date: due_date, delivery_date: delivery_date,
           deliver_to_address: TypeCheck.check(:deliver_to_address, deliver_to_address, DeliverToAddress,
@@ -344,7 +344,7 @@ module Zugpferd
         end
 
         vat_amounts.to_h do |vat_category, amount|
-          [TypeCheck.check(:vat_amounts, vat_category, VatCategory), Amount.coerce("BT-117", amount)]
+          [TypeCheck.check(:vat_amounts, vat_category, VatCategory), Amount.coerce(Rules::AmountRule::CATEGORY_VAT, amount)]
         end.freeze
       end
 
@@ -372,7 +372,7 @@ module Zugpferd
       # there (BR-48), XRechnung requires one (BR-DE-14)
       def subtotal(vat_category, taxable_amount)
         rate = vat_category.rate || BigDecimal(0)
-        derived = (taxable_amount * rate / 100).round(Amount::DECIMALS, BigDecimal::ROUND_HALF_UP)
+        derived = (taxable_amount * rate / 100).round(Rules::AmountRule::DECIMALS, BigDecimal::ROUND_HALF_UP)
         Model::TaxSubtotal.new(
           taxable_amount: taxable_amount,
           tax_amount: vat_amount(vat_category, derived),

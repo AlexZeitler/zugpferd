@@ -1,6 +1,6 @@
 require_relative "../reader"
 require_relative "document_adapter"
-require_relative "check"
+require_relative "../rules"
 require_relative "../syntax/ubl"
 require_relative "../syntax/cii"
 require_relative "../syntax_binding"
@@ -8,13 +8,14 @@ require_relative "../specification"
 
 module Zugpferd
   module Conversion
-    # The result of a conversion: the XML in the target syntax, and what
-    # the CEN Schematron of that syntax will reject in it
+    # The result of a conversion: the XML in the target syntax, and what the
+    # caller should know about it
     #
     # @!attribute [r] xml
     #   @return [String]
     # @!attribute [r] findings
-    #   @return [Array<InvalidValueError>] the rules it breaks, of those {Check} knows
+    #   @return [Array<Rules::Finding>] the rules +xml+ breaks, of those {Rules} knows. Without
+    #   a finding it may still be invalid: the validator decides
     # @!attribute [r] unread
     #   @return [Array<Reader::Unread>] what the source holds and +xml+ does not
     Result = Data.define(:xml, :findings, :unread)
@@ -22,8 +23,8 @@ module Zugpferd
     # Converts someone else's invoice into a target syntax: reads it with
     # the reader of its syntax, which keeps what the document holds, and
     # writes it with the serializer of the target, which checks nothing.
-    # What the target's Schematron will reject is reported, not refused, see
-    # {Check}. A {Model} never goes into a serializer: {DocumentAdapter}
+    # What {Rules} finds is reported, not refused: it is someone else's
+    # invoice, and the original is the one to keep. A {Model} never goes into a serializer: {DocumentAdapter}
     # hands it over.
     #
     # The source syntax follows from the root element, see
@@ -44,8 +45,8 @@ module Zugpferd
       def convert(xml)
         reading = Reader.read(xml)
         check_specification(reading.document.customization_id)
-        document = DocumentAdapter.document(reading.document)
-        Result.new(xml: @target.serializer.serialize(document), findings: Check.findings(document, @target),
+        document = reading.to_document
+        Result.new(xml: @target.serializer.serialize(document), findings: Rules.check(document, @target),
           unread: reading.unread)
       end
 
@@ -69,7 +70,8 @@ module Zugpferd
     # @example
     #   result = Zugpferd::UBL::Converter.new.convert(cii_xml)
     #   result.xml       # => "<?xml ...><Invoice ..."
-    #   result.findings  # => what the UBL Schematron of EN 16931 will reject
+    #   result.findings  # => the rules it breaks, e.g. a unit code "Stk"
+    #   result.unread    # => what it does not hold, e.g. sub invoice lines
     class Converter < Conversion::Converter
       def initialize
         super(SyntaxBinding::UBL_2_1)

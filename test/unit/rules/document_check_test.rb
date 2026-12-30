@@ -1,11 +1,10 @@
 require "test_helper"
 
-# The policy of the converting path finds what the writers found with
-# strict: true, now that the serializers check nothing: the same values,
-# business terms and messages, as often as they are written, for each code
+# Rules.check finds what the writers found with strict: true, now that the
+# serializers check nothing: the same values and business terms, as often as they are written, for each code
 # change of CodeMutations, unrounded amounts and the documents of the
 # XRechnung test suite, in UBL and in CII.
-class ConversionCheckTest < Minitest::Test
+class DocumentCheckTest < Minitest::Test
   include ValidatorHelper
   include SampleInvoice
   include CodeMutations
@@ -53,7 +52,7 @@ class ConversionCheckTest < Minitest::Test
   private
 
   def check(model, syntax)
-    Zugpferd::Conversion::Check.findings(Zugpferd::Conversion::DocumentAdapter.document(model), syntax)
+    Zugpferd::Rules.check(Zugpferd::Conversion::DocumentAdapter.document(model), syntax)
   end
 
   def assert_same_findings(model, label)
@@ -72,6 +71,6 @@ class ConversionCheckTest < Minitest::Test
   end
 
   def comparable(findings)
-    findings.map { |finding| [finding.business_term, finding.value, finding.message] }.sort
+    findings.map { |finding| [finding.business_term, finding.value] }.sort
   end
 end

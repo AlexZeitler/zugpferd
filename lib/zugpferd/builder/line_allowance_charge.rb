@@ -31,18 +31,18 @@ module Zugpferd
     class LineAllowanceCharge
       include CheckedCopy
 
-      # Business terms of an allowance (BG-27)
-      ALLOWANCE_TERMS = {amount: "BT-136", base_amount: "BT-137"}.freeze
+      # The rules of the amounts of an allowance (BG-27)
+      ALLOWANCE_RULES = {amount: Rules::AmountRule::LINE_ALLOWANCE, base_amount: Rules::AmountRule::LINE_ALLOWANCE_BASE}.freeze
 
-      # Business terms of a charge (BG-28)
-      CHARGE_TERMS = {amount: "BT-141", base_amount: "BT-142"}.freeze
+      # The rules of the amounts of a charge (BG-28)
+      CHARGE_RULES = {amount: Rules::AmountRule::LINE_CHARGE, base_amount: Rules::AmountRule::LINE_CHARGE_BASE}.freeze
 
       # @raise [BusinessRuleError] if an amount has more than two decimals
       def initialize(charge:, amount:, base_amount: nil, percentage: nil, reason: nil, reason_code: nil)
-        terms = charge ? CHARGE_TERMS : ALLOWANCE_TERMS
+        rules = charge ? CHARGE_RULES : ALLOWANCE_RULES
         super(
-          charge: charge, amount: Amount.coerce(terms[:amount], amount),
-          base_amount: Amount.coerce(terms[:base_amount], base_amount, required: false),
+          charge: charge, amount: Amount.coerce(rules[:amount], amount),
+          base_amount: Amount.coerce(rules[:base_amount], base_amount, required: false),
           percentage: Model::Decimal.coerce(:percentage, percentage), reason: reason, reason_code: reason_code
         )
       end

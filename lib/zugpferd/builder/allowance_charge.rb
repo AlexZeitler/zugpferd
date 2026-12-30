@@ -35,21 +35,21 @@ module Zugpferd
     class AllowanceCharge
       include CheckedCopy
 
-      # Business terms of an allowance (BG-20)
-      ALLOWANCE_TERMS = {amount: "BT-92", base_amount: "BT-93"}.freeze
+      # The rules of the amounts of an allowance (BG-20)
+      ALLOWANCE_RULES = {amount: Rules::AmountRule::ALLOWANCE, base_amount: Rules::AmountRule::ALLOWANCE_BASE}.freeze
 
-      # Business terms of a charge (BG-21)
-      CHARGE_TERMS = {amount: "BT-99", base_amount: "BT-100"}.freeze
+      # The rules of the amounts of a charge (BG-21)
+      CHARGE_RULES = {amount: Rules::AmountRule::CHARGE, base_amount: Rules::AmountRule::CHARGE_BASE}.freeze
 
       # @raise [BusinessRuleError] if an amount has more than two decimals
       # @raise [ArgumentError] if +vat_category+ is no {VatCategory}
       def initialize(charge:, amount:, vat_category:, base_amount: nil, percentage: nil,
         reason: nil, reason_code: nil)
-        terms = charge ? CHARGE_TERMS : ALLOWANCE_TERMS
+        rules = charge ? CHARGE_RULES : ALLOWANCE_RULES
         super(
-          charge: charge, amount: Amount.coerce(terms[:amount], amount),
+          charge: charge, amount: Amount.coerce(rules[:amount], amount),
           vat_category: TypeCheck.check(:vat_category, vat_category, VatCategory),
-          base_amount: Amount.coerce(terms[:base_amount], base_amount, required: false),
+          base_amount: Amount.coerce(rules[:base_amount], base_amount, required: false),
           percentage: Model::Decimal.coerce(:percentage, percentage), reason: reason, reason_code: reason_code
         )
       end
