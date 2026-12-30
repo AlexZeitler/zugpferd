@@ -36,18 +36,22 @@ module Zugpferd
     # @return [String, nil] the text of the element at +xpath+ below +node+,
     #   +nil+ if the element is missing
     def text(node, xpath)
-      node.at_xpath(xpath, namespaces)&.text
+      text_of(node.at_xpath(xpath, namespaces))
+    end
+
+    # The text of an element, which counts as read from then on, see
+    # {ReadElements}. The including class sets +@read_elements+.
+    #
+    # @param element [Nokogiri::XML::Node, nil]
+    # @return [String, nil]
+    def text_of(element)
+      @read_elements.add(element)&.text
     end
 
     # Like {#parse_decimal}, for the element at +xpath+ below +node+.
     # +nil+ if +node+ or the element is missing.
     def decimal(node, xpath, business_term)
       parse_decimal(value(node, xpath, business_term), business_term)
-    end
-
-    # Like {#parse_required_decimal}, for the element at +xpath+ below +node+.
-    def required_decimal(node, xpath, business_term)
-      parse_required_decimal(value(node, xpath, business_term), business_term)
     end
 
     # Text of the element at +xpath+ below +node+ for a decimal, date or
@@ -66,18 +70,17 @@ module Zugpferd
     # @raise [InvalidValueError] if +element+ has child elements
     def simple_text(element, business_term)
       return nil if element.nil?
-      return element.text if element.element_children.empty?
+      return text_of(element) if element.element_children.empty?
 
       raise InvalidValueError.new(business_term, element.text, "value without child elements")
     end
 
     # @param str [String, nil] the element text, +nil+ if the element is missing
     # @param business_term [String] the business term or group, for the error message
-    # @return [Boolean]
-    # @raise [MissingValueError] if +str+ is +nil+
+    # @return [Boolean, nil] +nil+ if +str+ is +nil+
     # @raise [InvalidValueError] if +str+ is not an xsd:boolean
-    def parse_required_boolean(str, business_term)
-      raise MissingValueError.new(business_term) if str.nil?
+    def parse_boolean(str, business_term)
+      return nil if str.nil?
 
       match = BOOLEAN.match(str)
       raise InvalidValueError.new(business_term, str, "boolean (true, false, 1 or 0)") unless match
@@ -99,19 +102,6 @@ module Zugpferd
       end
 
       BigDecimal(normalize_decimal(match[1]))
-    end
-
-    # Like {#parse_decimal}, for a decimal the document must contain.
-    #
-    # @param str [String, nil] the element text, +nil+ if the element is missing
-    # @param business_term [String] the business term, for the error message
-    # @return [BigDecimal]
-    # @raise [MissingValueError] if +str+ is +nil+
-    # @raise [InvalidValueError] as {#parse_decimal}
-    def parse_required_decimal(str, business_term)
-      raise MissingValueError.new(business_term) if str.nil?
-
-      parse_decimal(str, business_term)
     end
 
     # @param str [String, nil] the element text

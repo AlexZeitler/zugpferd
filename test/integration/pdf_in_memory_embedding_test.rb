@@ -15,7 +15,7 @@ class PdfInMemoryEmbeddingTest < Minitest::Test
   end
 
   def test_embed_with_invalid_version
-    assert_raises(ArgumentError) { embedder.embed(pdf: "%PDF-", xml: xml, version: "9p9") }
+    assert_raises(ArgumentError) { embedder.embed(pdf: "%PDF-", xml: xml, profile: "2p1") }
   end
 
   def test_embed_without_ghostscript

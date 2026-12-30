@@ -129,10 +129,13 @@ xml = Zugpferd::UBL::Writer.new.write(credit_note)
 ### Converting between syntaxes
 
 ```ruby
-# Read CII, write as UBL
-invoice = Zugpferd::CII::Reader.new.read(cii_xml)
-ubl_xml = Zugpferd::UBL::Writer.new.write(invoice)
+result = Zugpferd::UBL::Converter.new.convert(cii_xml)  # or CII::Converter
+result.xml       # the invoice as UBL
+result.findings  # rules it breaks, of those Zugpferd::Rules knows
+result.unread    # what the source holds and the result does not
 ```
+
+The converter changes no value and refuses none because of a rule. Look at `unread` before you use the result, and keep the original: the converted invoice is a copy.
 
 ### Converting to JSON
 
@@ -157,8 +160,7 @@ embedder.embed(
   pdf_path: "rechnung.pdf",
   xml: xml,
   output_path: "rechnung_zugferd.pdf",
-  version: "2p1",
-  conformance_level: "XRECHNUNG"  # use "EN 16931" for non-XRechnung invoices
+  profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG  # ZUGFERD_2_1_EN16931 for non-XRechnung invoices
 )
 ```
 

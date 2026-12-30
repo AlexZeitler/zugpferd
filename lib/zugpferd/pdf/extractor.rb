@@ -1,5 +1,6 @@
 require "nokogiri"
 require "zlib"
+require_relative "../xml_input"
 
 module Zugpferd
   module PDF
@@ -13,7 +14,7 @@ module Zugpferd
     # @example
     #   result = Zugpferd::PDF::Extractor.new.extract(pdf_path: "rechnung.pdf")
     #   result.filename # => "factur-x.xml"
-    #   result.syntax   # => :cii
+    #   result.syntax   # => Zugpferd::SyntaxBinding::CII_D16B
     #   invoice = result.read
     class Extractor
       class PdfReaderNotFound < Zugpferd::Error; end
@@ -41,12 +42,6 @@ module Zugpferd
       DEFAULT_MAX_XML_BYTES = 10 * 1024 * 1024
       DEFAULT_MAX_NAME_TREE_DEPTH = 32
 
-      ROOTS = {
-        ["urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100", "CrossIndustryInvoice"] => :cii,
-        ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2", "Invoice"] => :ubl,
-        ["urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2", "CreditNote"] => :ubl
-      }.freeze
-
       # The extracted attachment. Frozen; a missing member raises
       # ArgumentError.
       #
@@ -55,27 +50,26 @@ module Zugpferd
       # @!attribute [r] filename
       #   @return [String] the attachment name, e.g. "factur-x.xml"
       # @!attribute [r] syntax
-      #   @return [Symbol, nil] :cii or :ubl, nil for any other root element
+      #   @return [SyntaxBinding, nil] {SyntaxBinding::CII_D16B} or {SyntaxBinding::UBL_2_1}, nil
+      #   for any other root element, and for XML that cannot be parsed
       Result = Data.define(:xml, :filename, :syntax) do
         # Parses the XML with {CII::Reader} or {UBL::Reader}.
         #
         # @return [Model::BillingDocument]
         # @raise [UnsupportedSyntax] for any other root element, e.g. ZUGFeRD 1.0
+        # @raise [Nokogiri::XML::SyntaxError] if the XML is not well-formed
+        # @raise [DoctypeError] if the XML has a document type declaration
         def read
-          case syntax
-          when :cii then CII::Reader.new.read(xml)
-          when :ubl then UBL::Reader.new.read(xml)
-          else raise UnsupportedSyntax, unsupported_message
-          end
+          raise UnsupportedSyntax, unsupported_message unless syntax
+
+          syntax.reader.read(xml)
         end
 
         private
 
         def unsupported_message
-          root = Nokogiri::XML(xml).root
-          if root.nil?
-            "#{filename} has no XML root element"
-          elsif root.name == "CrossIndustryDocument"
+          root = XmlInput.root(xml)
+          if root.name == "CrossIndustryDocument"
             "#{filename} is a ZUGFeRD 1.0 invoice (CrossIndustryDocument), which zugpferd cannot read"
           else
             "#{filename} has root element #{root.name}; expected CII CrossIndustryInvoice or UBL Invoice/CreditNote"
@@ -126,8 +120,9 @@ module Zugpferd
       end
 
       def detect_syntax(xml)
-        root = Nokogiri::XML(xml).root
-        ROOTS[[root.namespace&.href, root.name]] if root
+        SyntaxBinding.for_root(XmlInput.root(xml))
+      rescue Nokogiri::XML::SyntaxError, DoctypeError
+        nil
       end
 
       # Walks one PDF's object tree. A new one per call keeps Extractor

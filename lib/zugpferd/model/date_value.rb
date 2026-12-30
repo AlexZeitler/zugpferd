@@ -18,11 +18,10 @@ module Zugpferd
       #
       # @param name [Symbol] the attribute, for the error message
       # @param value [Date, Time, DateTime, String, #to_date, nil]
-      # @param required [Boolean] whether +nil+ raises
       # @return [Date, nil] +nil+ for +nil+
       # @raise [ArgumentError] if +value+ is no valid date
-      def self.coerce(name, value, required: false)
-        return nil if value.nil? && !required
+      def self.coerce(name, value)
+        return nil if value.nil?
 
         date = case value
         when ::DateTime then value.to_date

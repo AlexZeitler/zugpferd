@@ -3,7 +3,7 @@ module Zugpferd
     private
 
     # @param payment [Model::PaymentInstructions, nil] the payment instructions
-    # @param syntax [String] the syntax to be written, "UBL" or "CII"
+    # @param syntax [SyntaxBinding] the syntax to be written
     # @raise [UnwritableValueError] if a credit transfer (BG-17) has BT-85 or
     #   BT-86 without BT-84
     def check_payment_account(payment, syntax)
@@ -24,7 +24,7 @@ module Zugpferd
     end
 
     # @param payment [Model::PaymentInstructions, nil] the payment instructions
-    # @param syntax [String] the syntax to be written, "UBL" or "CII"
+    # @param syntax [SyntaxBinding] the syntax to be written
     # @raise [UnwritableValueError] if BT-88 is given without BT-87
     def check_payment_card(payment, syntax)
       card = payment&.payment_card

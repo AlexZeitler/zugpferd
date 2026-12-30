@@ -26,7 +26,7 @@ module Zugpferd
       end
 
       def tax_amount=(value)
-        @tax_amount = Decimal.coerce(:tax_amount, value, required: true)
+        @tax_amount = Decimal.coerce(:tax_amount, value)
       end
 
       def tax_amount_in_tax_currency=(value)

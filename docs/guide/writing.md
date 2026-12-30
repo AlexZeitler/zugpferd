@@ -155,12 +155,14 @@ File.write("output_cii.xml", xml)
 
 ## Outgoing Documents
 
-Use `Zugpferd::Outgoing` for an invoice or credit note you issue, and `Zugpferd::Model` for a document a reader returned, e.g. to convert it from CII to UBL.
+Use `Zugpferd::Builder` for an invoice or credit note you issue, and `Zugpferd::Model` for a document a reader returned, e.g. to convert it from CII to UBL.
 
-`Zugpferd::Outgoing::BillingDocument` builds the document from its lines, allowances and charges, and derives what follows from them: the totals (BT-106 to BT-115) and the VAT breakdown (BG-23). Each of these values then has one source and cannot contradict the values it follows from. Every value is of a class of `Outgoing`, none of `Model`, and wrong data raises `Zugpferd::BusinessRuleError` where it is given, before anything is written, with the rule it breaks.
+`Zugpferd::Builder::BillingDocument` builds the document from its lines, allowances and charges, and derives what follows from them: the totals (BT-106 to BT-115) and the VAT breakdown (BG-23). Each of these values then has one source and cannot contradict the values it follows from. Every value is of a class of `Builder`, none of `Model`, and wrong data raises `Zugpferd::BusinessRuleError` where it is given, before anything is written, with the rule it breaks.
 
 ```ruby
-document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-2024-001", issue_date: Date.today) do |invoice|
+document, warnings = Zugpferd::Builder.build(
+  target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, number: "RE-2024-001", issue_date: Date.today
+) do |invoice|
   invoice.due_date = Date.today + 14
   invoice.payment_terms = "Payable within 14 days"
 
@@ -173,7 +175,7 @@ document = Zugpferd::Outgoing::BillingDocument.build(number: "RE-2024-001", issu
     buyer.postal_address(country_code: "DE", city_name: "Munich", postal_zone: "80331")
   end
 
-  standard = Zugpferd::Outgoing::VatCategory.standard(19)
+  standard = Zugpferd::Builder::VatCategory.standard(19)
   invoice.line(id: "1", quantity: 10, unit_code: "HUR", net_amount: "1000.00", net_price: "100.00",
                item_name: "Consulting Services", vat_category: standard) do |line|
     line.period(start_date: Date.new(2024, 6, 1), end_date: Date.new(2024, 6, 30))
@@ -187,22 +189,24 @@ document.total_without_vat  # => BigDecimal("950")
 document.vat_total          # => BigDecimal("180.5")
 document.amount_due         # => BigDecimal("1130.5")
 
-xml = Zugpferd::UBL::Writer.new.write(document)
+xml = document.to_xml  # UBL, from the target
 ```
 
-The writers take the outgoing document as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
+The target names the specification and the syntax in one value, as a constant of `Zugpferd::Builder::Target`: `XRECHNUNG_3_0_UBL`, `XRECHNUNG_3_0_CII`, `XRECHNUNG_3_0_EXTENSION_UBL`, `XRECHNUNG_3_0_EXTENSION_CII`, `EN16931_UBL`, `PEPPOL_BILLING_3_0_UBL`, `ZUGFERD_BASIC`, `ZUGFERD_EN16931` or `ZUGFERD_EXTENDED`. BT-24 follows from it, `to_xml` writes its syntax, and what its syntax has no place for is refused where the document is built, e.g. a second preceding invoice for a CII target. `build` returns the document and its warnings as a pair: a rule the validator of the target rejects raises, one it only reports is a warning, e.g. the unit code `Stk` for XRechnung. For a ZUGFeRD or XRechnung CII target, `document.to_pdf(File.binread("visual.pdf"))` embeds the XML into your visual PDF with the profile of the target.
+
+The document is written as it is. The blocks follow the structure of the invoice: a party holds its address, contact and identifiers, a line its allowances, charges and period. Each value is checked where it is given, so a wrong one fails at that line of the block, a party when its block ends. `BillingDocument.new` builds the same document from keyword arguments, e.g. from lines mapped out of an order:
 
 ```ruby
 lines = order.items.map do |order_item|
-  Zugpferd::Outgoing::Line.new(id: order_item.position, quantity: order_item.quantity, unit_code: "C62",
+  Zugpferd::Builder::Line.new(id: order_item.position, quantity: order_item.quantity, unit_code: "C62",
                                net_amount: order_item.net, net_price: order_item.price,
                                item_name: order_item.name, vat_category: standard)
 end
-document = Zugpferd::Outgoing::BillingDocument.new(number: "RE-2024-001", issue_date: Date.today,
-                                                   seller: seller, buyer: buyer, lines: lines)
+document = Zugpferd::Builder::BillingDocument.new(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, number: "RE-2024-001",
+                                                   issue_date: Date.today, seller: seller, buyer: buyer, lines: lines)
 ```
 
-A VAT category is best given by its name, which says what the code means: `VatCategory.standard(19)`, `.zero_rated`, `.exempt(reason_code: "VATEX-EU-132")`, `.reverse_charge(reason: "Reverse charge")`, `.intra_community(...)`, `.export(...)`, `.not_subject(reason: "Not subject to VAT")`, `.canary_islands(7)` and `.ceuta_and_melilla(4)`. `VatCategory.new(code: "S", rate: 19)` is the same as `VatCategory.standard(19)`. B (split payment) is refused: BR-B-01 allows it in domestic Italian invoices only, which `Outgoing` does not support.
+A VAT category is best given by its name, which says what the code means: `VatCategory.standard(19)`, `.zero_rated`, `.exempt(reason_code: "VATEX-EU-132")`, `.reverse_charge(reason: "Reverse charge")`, `.intra_community(...)`, `.export(...)`, `.not_subject(reason: "Not subject to VAT")`, `.canary_islands(7)` and `.ceuta_and_melilla(4)`. `VatCategory.new(code: "S", rate: 19)` is the same as `VatCategory.standard(19)`. B (split payment) is refused: BR-B-01 allows it in domestic Italian invoices only, which `Builder` does not support.
 
 What each value guards:
 
@@ -210,7 +214,6 @@ What each value guards:
 |-------|------|--------------------|
 | Every amount | At most two decimals (BR-DEC-01 to BR-DEC-28) | A line net amount of `3.335 * 3`, which is `10.005` |
 | Net price (BT-146) | 0 or more, any number of decimals (BR-27) | A discount written as a negative price |
-| Line net amount (BT-131) | At most 0.02 from quantity × price + charges − allowances (PEPPOL-EN16931-R120) | 10 pieces at 100.00 with a net amount of 900.00 and no allowance |
 | `VatCategory` | Rate and exemption reason as the code requires (x-05 to x-07, x-10 of S, Z, E, AE, K, G, O, L, M); no B (BR-B-01) | S with 0 %, E without an exemption reason, O with a rate |
 | `Seller` | A name, a postal address and a seller identifier, legal registration identifier or VAT identifier (BR-06, BR-08, BR-CO-26) | A seller with only a tax number (BT-32) |
 | `Buyer` | A name and a postal address (BR-07, BR-10) | A buyer name of `""` |
@@ -221,7 +224,7 @@ What each value guards:
 
 ```ruby
 begin
-  Zugpferd::Outgoing::VatCategory.standard(0)
+  Zugpferd::Builder::VatCategory.standard(0)
 rescue Zugpferd::BusinessRuleError => e
   e.message       # => "BT-152/BT-96/BT-103: VAT category S has a rate above 0 (BR-S-05, BR-S-06, BR-S-07), got \"0.0\""
   e.rules         # => ["BR-S-05", "BR-S-06", "BR-S-07"]
@@ -233,11 +236,11 @@ What the document derives, and what stays yours:
 
 - The totals: BT-106 is the sum of the line net amounts, BT-107 and BT-108 the sums of the allowances and charges, BT-109, BT-112 and BT-115 follow from them (BR-CO-10 to BR-CO-16). You give the paid amount (BT-113) and the rounding amount (BT-114).
 - The VAT breakdown: one entry per category and rate, the taxable amount (BT-116) as the sum of lines, charges and allowances of the category, the VAT amount (BT-117) as the taxable amount times the rate, rounded to two decimals half up (BR-CO-17). The rate of O is written as 0 in the breakdown, as XRechnung requires (BR-DE-14).
-- If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00 (BR-CO-17), and is 0 for a category at 0 % or without a rate.
-- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. It may lie at most 0.02 from the unrounded value (PEPPOL-EN16931-R120).
+- If your ERP rounds the VAT per line, give its amount per category with `invoice.vat_amount(standard, "190.03")` (or `vat_amounts:` of `BillingDocument.new`). It may differ from the taxable amount times the rate by less than 1.00, in CII by 1.00, and rounds to 0 for a category at 0 % or without a rate (BR-CO-17).
+- The line net amount (BT-131) is yours: quantity times price, plus charges and minus allowances, has to be rounded, and how is your decision. If it lies more than 0.02 (0.5 for HUF) from the unrounded value, that is a warning (PEPPOL-EN16931-R120).
 - Every amount is in the invoice currency (BT-5). The unit of the price base quantity (BT-150) is the unit of the line (BT-130).
 
-The outgoing classes do not check everything the Schematron checks, e.g. code lists or the rules of XRechnung. Validate before you send, see [Validation](/guide/validation).
+`Builder` catches what follows from your data, where you give it. It does not check everything the Schematron checks, e.g. the buyer reference XRechnung requires, so a document it builds can still be invalid. Validate before you send, see [Validation](/guide/validation).
 
 ## Data the Writers Refuse
 
@@ -262,7 +265,7 @@ begin
 rescue Zugpferd::UnwritableValueError => e
   e.message       # => "Cannot write BG-3 to CII: CII has a place for one preceding invoice, and the document has 2. Either keep one and name the others in the note (BT-22), or write UBL"
   e.business_term # => "BG-3"
-  e.syntax        # => "CII"
+  e.syntax        # => Zugpferd::SyntaxBinding::CII_D16B
   e.limit         # => "CII has a place for one preceding invoice, and the document has 2"
   e.ways_out      # => ["keep one and name the others in the note (BT-22)", "write UBL"]
 end
@@ -366,16 +369,15 @@ The lists come from the CEN Schematron of the version that `bin/setup-schemas` d
 
 ## Format Conversion
 
-Convert between UBL and CII by reading one format and writing the other:
+Convert someone else's invoice between UBL and CII with a converter:
 
 ```ruby
-# CII to UBL
-doc = Zugpferd::CII::Reader.new.read(cii_xml)
-ubl_xml = Zugpferd::UBL::Writer.new.write(doc)
-
-# UBL to CII
-doc = Zugpferd::UBL::Reader.new.read(ubl_xml)
-cii_xml = Zugpferd::CII::Writer.new.write(doc)
+result = Zugpferd::UBL::Converter.new.convert(cii_xml)  # or CII::Converter
+result.xml       # the invoice as UBL
+result.findings  # rules it breaks, of those Zugpferd::Rules knows
+result.unread    # what the source holds and the result does not
 ```
 
-A document that is valid in one format can hold a value the other has no place for. The writer then raises, see [Data the Writers Refuse](#data-the-writers-refuse).
+The converter changes no value and refuses none because of a rule. Look at `unread` before you use the result, and keep the original: the converted invoice is a copy.
+
+A document that is valid in one format can hold a value the other has no place for. The converter then raises, see [Data the Writers Refuse](#data-the-writers-refuse).

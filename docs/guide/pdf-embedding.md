@@ -100,7 +100,7 @@ zugferd_pdf = Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: pdf, xml: xml)
 send_data zugferd_pdf, filename: "rechnung.pdf", type: "application/pdf"
 ```
 
-`version:`, `conformance_level:`, `xml_modified_at:` and the exceptions work as for `Embedder#embed`; `ArgumentError` is also raised when `pdf` is empty or neither a String nor an IO.
+`profile:`, `xml_modified_at:` and the exceptions work as for `Embedder#embed`; `ArgumentError` is also raised when `pdf` is empty or neither a String nor an IO.
 `InMemoryEmbedder` writes no temporary files: it passes the XML and the PDF to Ghostscript on stdin and reads the result from stdout. Ghostscript is still required.
 
 ## Choosing an Embedder
@@ -114,37 +114,35 @@ send_data zugferd_pdf, filename: "rechnung.pdf", type: "application/pdf"
 
 Where you can run Ghostscript, use `Embedder` or `InMemoryEmbedder`: they convert the PDF to PDF/A-3 instead of relying on it. `IncrementalEmbedder` is for setups that cannot; see [Without Ghostscript](#without-ghostscript-experimental).
 
-## Versions and Conformance Levels
+## Profiles
 
-The `version` parameter controls which ZUGFeRD/Factur-X version metadata is written:
+The `profile:` parameter says which ZUGFeRD/Factur-X version and conformance level the PDF states. It is one of the constants of `Zugpferd::PDF::Profile`, a closed set, so a profile that does not exist cannot be passed:
 
-| Version | XML Filename | Profiles |
+| Version | XML Filename | Constants |
 |---------|-------------|----------|
-| `"2p1"` (default) | `factur-x.xml` | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG |
-| `"2p0"` | `zugferd-invoice.xml` | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG |
-| `"1p0"` | `ZUGFeRD-invoice.xml` | BASIC, COMFORT, EXTENDED |
+| ZUGFeRD 2.1 / Factur-X 1.0 (default: `ZUGFERD_2_1_EN16931`) | `factur-x.xml` | `ZUGFERD_2_1_MINIMUM`, `_BASIC_WL`, `_BASIC`, `_EN16931`, `_EXTENDED`, `_XRECHNUNG` |
+| ZUGFeRD 2.0 | `zugferd-invoice.xml` | `ZUGFERD_2_0_MINIMUM`, `_BASIC_WL`, `_BASIC`, `_EN16931`, `_EXTENDED`, `_XRECHNUNG` |
+| ZUGFeRD 1.0 | `ZUGFeRD-invoice.xml` | `ZUGFERD_1_0_BASIC`, `_COMFORT`, `_EXTENDED` |
 
 ::: warning Conformance level must match the CIUS
-If your invoice uses the XRechnung CIUS (i.e. `customization_id` contains `urn:xeinkauf.de:kosit:xrechnung_3.0`), you **must** set `conformance_level: "XRECHNUNG"`. A mismatch will cause validation warnings in downstream systems.
+If your invoice uses the XRechnung CIUS (i.e. `customization_id` contains `urn:xeinkauf.de:kosit:xrechnung_3.0`), you **must** use `profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG`. A mismatch will cause validation warnings in downstream systems.
 :::
 
 ```ruby
-# XRechnung invoice → conformance_level must be "XRECHNUNG"
+# XRechnung invoice → the XRECHNUNG profile
 embedder.embed(
   pdf_path: "input.pdf",
   xml: xml,
   output_path: "output.pdf",
-  version: "2p1",
-  conformance_level: "XRECHNUNG"
+  profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG
 )
 
-# Plain EN 16931 invoice (no national CIUS) → "EN 16931"
+# Plain EN 16931 invoice (no national CIUS) → the EN 16931 profile, the default
 embedder.embed(
   pdf_path: "input.pdf",
   xml: xml,
   output_path: "output.pdf",
-  version: "2p1",
-  conformance_level: "EN 16931"
+  profile: Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931
 )
 
 # ZUGFeRD 1.0
@@ -152,8 +150,7 @@ embedder.embed(
   pdf_path: "input.pdf",
   xml: xml,
   output_path: "output.pdf",
-  version: "1p0",
-  conformance_level: "EXTENDED"
+  profile: Zugpferd::PDF::Profile::ZUGFERD_1_0_EXTENDED
 )
 ```
 

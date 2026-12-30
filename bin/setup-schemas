@@ -139,6 +139,28 @@ else
 fi
 echo "    OK"
 
+# --- KoSIT validator configuration for XRechnung ---
+# Its scenarios.xml says which CEN rules KoSIT validates at another level
+# for each XRechnung specification identifier, e.g. BR-CL-23 as a warning.
+# bin/generate-rule-sets reads it. This release is the one built on
+# CEN_VERSION and XRECHNUNG_SCHEMATRON_VERSION above; raise all three
+# together.
+
+KOSIT_CONFIG_VERSION="2026-01-31"
+KOSIT_DIR="$SCHEMAS_DIR/kosit"
+
+echo ""
+echo "==> Downloading KoSIT validator configuration $KOSIT_CONFIG_VERSION..."
+if [ ! -f "$KOSIT_DIR/scenarios.xml" ]; then
+  curl -fsSL -A "$CURL_UA" "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v$KOSIT_CONFIG_VERSION/xrechnung-$XRECHNUNG_SPEC_VERSION-validator-configuration-$KOSIT_CONFIG_VERSION.zip" \
+    -o "$TMP_DIR/kosit-config.zip"
+  mkdir -p "$KOSIT_DIR"
+  unzip -qo "$TMP_DIR/kosit-config.zip" scenarios.xml -d "$KOSIT_DIR"
+else
+  echo "    KoSIT validator configuration already present"
+fi
+echo "    OK"
+
 # --- XRechnung Testsuite ---
 
 # A release, not the newest commit: the paths of the test cases change

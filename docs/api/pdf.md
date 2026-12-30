@@ -27,7 +27,7 @@ embedder.embed(
 
 `InMemoryEmbedder.new` takes the same parameter.
 
-### `embed(pdf_path:, xml:, output_path:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now) → String`
+### `embed(pdf_path:, xml:, output_path:, profile: Profile::ZUGFERD_2_1_EN16931, xml_modified_at: Time.now) → String`
 
 Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 
@@ -38,8 +38,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 | `pdf_path` | `String` | (required) | Path to the input PDF |
 | `xml` | `String` | (required) | XML content to embed (UBL or CII) |
 | `output_path` | `String` | (required) | Path for the output PDF/A-3 file |
-| `version` | `String` | `"2p1"` | ZUGFeRD version: `"2p1"`, `"2p0"`, `"1p0"`, `"rc"` |
-| `conformance_level` | `String` | `"EN 16931"` | Profile level (version-dependent). Must match the invoice's CIUS — use `"XRECHNUNG"` for XRechnung invoices. |
+| `profile` | `Profile` | `Profile::ZUGFERD_2_1_EN16931` | The ZUGFeRD / Factur-X version and conformance level, one of `Profile::ALL`, see [Profile](#profile). Must match the invoice's CIUS — use `Profile::ZUGFERD_2_1_XRECHNUNG` for XRechnung invoices. |
 | `xml_modified_at` | `Time` | `Time.now` | When the XML was last modified. Written as `ModDate` of the embedded file |
 
 **Returns:** `String` — the `output_path`
@@ -50,7 +49,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 |-----------|------|
 | `Zugpferd::PDF::Embedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
 | `Zugpferd::PDF::EmbedError` | Ghostscript execution failed, or no `zugferd.ps` found |
-| `ArgumentError` | Invalid version, conformance level, or input file not found |
+| `ArgumentError` | A profile that is none of `Profile::ALL`, or input file not found |
 
 ## InMemoryEmbedder
 
@@ -65,7 +64,7 @@ zugferd_pdf = Zugpferd::PDF::InMemoryEmbedder.new.embed(pdf: prawn_document.rend
 send_data zugferd_pdf, type: "application/pdf"
 ```
 
-### `embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", xml_modified_at: Time.now) → String`
+### `embed(pdf:, xml:, profile: Profile::ZUGFERD_2_1_EN16931, xml_modified_at: Time.now) → String`
 
 Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 
@@ -75,8 +74,7 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 |-----------|------|---------|-------------|
 | `pdf` | `String`, `IO` | (required) | PDF content, or an IO that is read (e.g. `File`, `StringIO`) |
 | `xml` | `String` | (required) | XML content to embed (UBL or CII) |
-| `version` | `String` | `"2p1"` | As for `Embedder#embed` |
-| `conformance_level` | `String` | `"EN 16931"` | As for `Embedder#embed` |
+| `profile` | `Profile` | `Profile::ZUGFERD_2_1_EN16931` | As for `Embedder#embed` |
 | `xml_modified_at` | `Time` | `Time.now` | As for `Embedder#embed` |
 
 **Returns:** `String` — the PDF/A-3, binary encoded
@@ -87,25 +85,22 @@ Converts a PDF to PDF/A-3 and embeds the given XML as an associated file.
 |-----------|------|
 | `Zugpferd::PDF::InMemoryEmbedder::GhostscriptNotFound` | `gs` is not installed or not in PATH |
 | `Zugpferd::PDF::EmbedError` | Ghostscript execution failed (e.g. the input is not a PDF), produced no PDF, or no `zugferd.ps` found |
-| `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
+| `ArgumentError` | A profile that is none of `Profile::ALL`; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 
 ## Constants
 
-### `Zugpferd::PDF::Embedder::VERSIONS`
+### Profile
 
-```ruby
-%w[rc 1p0 2p0 2p1]
-```
+`Zugpferd::PDF::Profile` is a closed set: one constant per version and conformance level that exist, listed in `Profile::ALL`. `Profile.new`, `Profile[]` and `#with` are closed, so a profile that does not exist cannot be passed.
 
-### `Zugpferd::PDF::Embedder::CONFORMANCE_LEVELS`
+| Version | Constants |
+|---------|-----------|
+| ZUGFeRD 2.1 / Factur-X 1.0 | `ZUGFERD_2_1_MINIMUM`, `ZUGFERD_2_1_BASIC_WL`, `ZUGFERD_2_1_BASIC`, `ZUGFERD_2_1_EN16931`, `ZUGFERD_2_1_EXTENDED`, `ZUGFERD_2_1_XRECHNUNG` |
+| ZUGFeRD 2.0 | `ZUGFERD_2_0_MINIMUM`, `ZUGFERD_2_0_BASIC_WL`, `ZUGFERD_2_0_BASIC`, `ZUGFERD_2_0_EN16931`, `ZUGFERD_2_0_EXTENDED`, `ZUGFERD_2_0_XRECHNUNG` |
+| ZUGFeRD 1.0 | `ZUGFERD_1_0_BASIC`, `ZUGFERD_1_0_COMFORT`, `ZUGFERD_1_0_EXTENDED` |
+| ZUGFeRD RC | `ZUGFERD_RC_BASIC`, `ZUGFERD_RC_COMFORT`, `ZUGFERD_RC_EXTENDED` |
 
-Valid conformance levels per version:
-
-| Version | Levels |
-|---------|--------|
-| `"2p1"` | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG |
-| `"2p0"` | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG |
-| `"1p0"` | BASIC, COMFORT, EXTENDED |
+Each has `version` and `conformance_level` as zugferd.ps reads them (`"2p1"`, `"EN 16931"`), and the values the PDF states, e.g. `file_name` (`"factur-x.xml"`).
 
 ## Exceptions
 
@@ -127,7 +122,7 @@ require "zugpferd/pdf"
 zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: FerrumPdf.render_pdf(html: html), xml: xml, declare_pdfa: true)
 ```
 
-### `embed(pdf:, xml:, version: "2p1", conformance_level: "EN 16931", declare_pdfa: false, xml_modified_at: Time.now) → String`
+### `embed(pdf:, xml:, profile: Profile::ZUGFERD_2_1_EN16931, declare_pdfa: false, xml_modified_at: Time.now) → String`
 
 **Parameters:**
 
@@ -135,8 +130,7 @@ zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: FerrumPdf.render
 |-----------|------|---------|-------------|
 | `pdf` | `String`, `IO` | (required) | PDF content, or an IO that is read |
 | `xml` | `String` | (required) | XML content to embed (UBL or CII) |
-| `version` | `String` | `"2p1"` | As for `Embedder#embed` |
-| `conformance_level` | `String` | `"EN 16931"` | As for `Embedder#embed` |
+| `profile` | `Profile` | `Profile::ZUGFERD_2_1_EN16931` | As for `Embedder#embed` |
 | `declare_pdfa` | `Boolean` | `false` | `true` to vouch that a PDF which declares no PDF/A part meets PDF/A-3b. Ignored for a PDF that declares one |
 | `xml_modified_at` | `Time` | `Time.now` | As for `Embedder#embed` |
 
@@ -150,7 +144,7 @@ zugferd_pdf = Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: FerrumPdf.render
 | `Zugpferd::PDF::IncrementalEmbedder::Unsupported` | The PDF is encrypted, is not PDF 1.x, or has an `/EmbeddedFiles` name tree with `/Kids` |
 | `Zugpferd::PDF::EmbedError` | The PDF is not readable, its XMP is not well-formed, or it already has an attachment with the invoice's file name. `NotPdfA`, `Unsupported` and `PdfReaderNotFound` inherit from it |
 | `Zugpferd::PDF::IncrementalEmbedder::PdfReaderNotFound` | The `pdf-reader` gem is not installed |
-| `ArgumentError` | Invalid version or conformance level; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
+| `ArgumentError` | A profile that is none of `Profile::ALL`; `xml_modified_at` is no `Time`; `pdf` is empty or neither a String nor an IO |
 
 `IncrementalEmbedder::CHECKS` lists every check as an `Incremental::Check`, with `#clause`, `#rule`, `#scope` and `#applies` (`:always` or `:declare_pdfa`). `IncrementalEmbedder::NOT_CHECKED` lists what a PDF vouched for with `declare_pdfa: true` may still get wrong. The [guide](/guide/pdf-embedding#what-it-checks-and-what-it-does-not) shows both as a table.
 
@@ -195,7 +189,7 @@ A frozen value object (`Data.define`): compared by value, with `to_h` and patter
 |--------|---------|
 | `xml` | `String` — the embedded XML, byte for byte |
 | `filename` | `String` — e.g. `"factur-x.xml"` |
-| `syntax` | `:cii`, `:ubl`, or `nil` for any other root element |
+| `syntax` | `Zugpferd::SyntaxBinding::CII_D16B`, `SyntaxBinding::UBL_2_1`, or `nil` for any other root element and for XML that cannot be parsed |
 | `read` | `Model::BillingDocument`, via `CII::Reader` or `UBL::Reader`; raises `UnsupportedSyntax` when `syntax` is `nil` (e.g. ZUGFeRD 1.0) |
 
 ### Exceptions

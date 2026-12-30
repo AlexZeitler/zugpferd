@@ -70,11 +70,22 @@ module DocumentReadingTests
     assert_equal "BT-125", error.business_term
   end
 
-  def test_raises_missing_value_error_for_a_document
+  def test_reads_a_document_without_a_mandatory_amount
     xml = remove_element(new_writer.write(build_sample_invoice), self.class::REQUIRED_AMOUNT_PATH,
       self.class::NAMESPACES)
 
-    assert_raises(Zugpferd::MissingValueError) { new_reader.read(Nokogiri::XML(xml)) }
+    assert_nil new_reader.read(Nokogiri::XML(xml)).monetary_totals.payable_amount
+  end
+
+  # The entity is not resolved, so the invoice number would be read as empty
+  def test_rejects_a_document_type_declaration
+    xml = File.read(self.class::FIXTURES.first).sub(/\A(<\?xml.*?\?>)?/m) do |declaration|
+      %(#{declaration}<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/hosts">]>)
+    end
+
+    [xml, Nokogiri::XML(xml)].each do |input|
+      assert_raises(Zugpferd::DoctypeError) { new_reader.read(input) }
+    end
   end
 
   def test_rejects_a_document_without_root_element

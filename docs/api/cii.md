@@ -26,10 +26,10 @@ Reads a CII D16B invoice, given as an XML string or a parsed `Nokogiri::XML::Doc
 **Raises:**
 - `Nokogiri::XML::SyntaxError` if `xml` is not a document and is not well-formed XML
 - `ArgumentError` if `xml` is a document without a root element, or an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`)
-- `Zugpferd::CII::Reader::MissingTaxTotalError`, a `Zugpferd::MissingValueError`, if the invoice total VAT amount (BT-110) is missing and the VAT breakdown (BG-23) is empty or does not sum to 0
+- `Zugpferd::DoctypeError` if `xml` has a document type declaration
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not in format 102 (exactly eight digits, `YYYYMMDD`), or if a charge indicator is not an `xsd:boolean`
-- `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing (BT-110 may be missing, see `MissingTaxTotalError`)
-- `Zugpferd::ConflictingValueError` if the net and the gross price of a line carry different base quantities (BT-149) or different unit codes of it (BT-150)
+
+It checks no business rule, a missing value is `nil`. `reader.unread` lists the elements the last `read` took no value from. See [Reading Documents](/guide/reading).
 
 ## Writer
 
@@ -45,7 +45,7 @@ xml_string = writer.write(invoice)
 Serializes a billing document to a CII CrossIndustryInvoice XML string.
 
 **Parameters:**
-- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Outgoing::BillingDocument`](/api/outgoing)) — The document to serialize
+- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Builder::BillingDocument`](/api/builder)) — The document to serialize
 
 **Returns:** `String` — UTF-8 encoded XML
 

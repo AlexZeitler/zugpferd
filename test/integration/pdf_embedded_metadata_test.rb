@@ -20,12 +20,12 @@ module EmbeddedMetadataTests
   # zugferd.ps writes 1p2 for XRECHNUNG, which Mustangproject rejects.
   def test_writes_the_xmp_version_mustangproject_accepts
     {
-      ["2p1", "XRECHNUNG"] => "1.0",
-      ["2p0", "XRECHNUNG"] => "2p0",
-      ["2p1", "EN 16931"] => "1.0",
-      ["2p0", "EN 16931"] => "2p0"
-    }.each do |(version, level), value|
-      assert_equal value, xmp_version(embed_sample(version, level)), "#{version} #{level}"
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG => "1.0",
+      Zugpferd::PDF::Profile::ZUGFERD_2_0_XRECHNUNG => "2p0",
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931 => "1.0",
+      Zugpferd::PDF::Profile::ZUGFERD_2_0_EN16931 => "2p0"
+    }.each do |profile, value|
+      assert_equal value, xmp_version(embed_sample(profile)), profile.inspect
     end
   end
 
@@ -33,20 +33,20 @@ module EmbeddedMetadataTests
   # than the visible invoice. zugferd.ps writes /Alternative for every profile.
   def test_writes_the_af_relationship_of_the_profile
     {
-      ["2p1", "MINIMUM"] => :Data,
-      ["2p1", "BASIC WL"] => :Data,
-      ["2p0", "BASIC WL"] => :Data,
-      ["2p1", "EN 16931"] => :Alternative,
-      ["2p1", "XRECHNUNG"] => :Alternative,
-      ["1p0", "BASIC"] => :Alternative
-    }.each do |(version, level), relationship|
-      assert_equal relationship, af_relationship(embed_sample(version, level)), "#{version} #{level}"
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_MINIMUM => :Data,
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_BASIC_WL => :Data,
+      Zugpferd::PDF::Profile::ZUGFERD_2_0_BASIC_WL => :Data,
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931 => :Alternative,
+      Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG => :Alternative,
+      Zugpferd::PDF::Profile::ZUGFERD_1_0_BASIC => :Alternative
+    }.each do |profile, relationship|
+      assert_equal relationship, af_relationship(embed_sample(profile)), profile.inspect
     end
   end
 
   # The ICC's freely licensed profile, not Ghostscript's AGPL default_rgb.icc.
   def test_writes_the_icc_srgb_profile_into_the_output_intent
-    objects = PDF::Reader::ObjectHash.new(StringIO.new(embed_sample("2p1", "EN 16931")))
+    objects = PDF::Reader::ObjectHash.new(StringIO.new(embed_sample(Zugpferd::PDF::Profile::ZUGFERD_2_1_EN16931)))
     intents = objects.deref_array!(objects.deref_hash!(objects.trailer[:Root])[:OutputIntents])
 
     assert_equal 1, intents.size
@@ -56,8 +56,8 @@ module EmbeddedMetadataTests
 
   private
 
-  def embed_sample(version, level)
-    embed(base_pdf, Zugpferd::CII::Writer.new.write(build_sample_invoice), version, level)
+  def embed_sample(profile)
+    embed(base_pdf, Zugpferd::CII::Writer.new.write(build_sample_invoice), profile)
   end
 
   # Ghostscript writes the property as an element, e.g. <fx:Version>1.0</fx:Version>
@@ -103,13 +103,13 @@ class EmbedderMetadataTest < Minitest::Test
 
   private
 
-  def embed(pdf, xml, version, level)
+  def embed(pdf, xml, profile)
     Dir.mktmpdir do |dir|
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
       Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
-        version: version, conformance_level: level)
+        profile: profile)
       File.binread(output)
     end
   end
@@ -120,7 +120,7 @@ class InMemoryEmbedderMetadataTest < Minitest::Test
 
   private
 
-  def embed(pdf, xml, version, level)
-    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, version: version, conformance_level: level)
+  def embed(pdf, xml, profile)
+    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, profile: profile)
   end
 end

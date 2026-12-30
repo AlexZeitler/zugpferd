@@ -145,11 +145,10 @@ class LineAllowanceChargesTest < Minitest::Test
       invalid = assert_raises(Zugpferd::InvalidValueError) do
         reader.new.read(replace_text(xml, "#{entries}/#{indicator}", "yes", NAMESPACES))
       end
-      missing = assert_raises(Zugpferd::MissingValueError) do
-        reader.new.read(remove_element(xml, "#{entries}/#{indicator}", NAMESPACES))
-      end
+      missing = reader.new.read(remove_element(xml, "#{entries}/#{indicator}", NAMESPACES))
 
-      assert_equal %w[BG-27/BG-28 BG-27/BG-28], [invalid, missing].map(&:business_term)
+      assert_equal "BG-27/BG-28", invalid.business_term
+      assert_nil missing.line_items.first.allowance_charges.first.charge_indicator
     end
   end
 

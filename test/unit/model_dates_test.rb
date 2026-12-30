@@ -12,10 +12,6 @@ class ModelDatesTest < Minitest::Test
     PrecedingInvoice => %i[issue_date]
   }.freeze
 
-  REQUIRED = {
-    Invoice => %i[issue_date]
-  }.freeze
-
   def test_converts_what_the_constructor_gets
     time = Time.new(2024, 6, 15, 23, 30, 0, "+02:00")
     invoice = Invoice.new(
@@ -127,7 +123,6 @@ class ModelDatesTest < Minitest::Test
 
   def test_every_date_attribute_converts_rejects_and_handles_nil
     models.each do |model|
-      required = REQUIRED.fetch(model.class, [])
       DATES.fetch(model.class).each do |attribute|
         model.public_send(:"#{attribute}=", "2024-06-15")
         assert_equal Date.new(2024, 6, 15), model.public_send(attribute), "#{model.class}##{attribute} from String"
@@ -146,19 +141,10 @@ class ModelDatesTest < Minitest::Test
         end
         assert_includes error.message, attribute.to_s
 
-        if required.include?(attribute)
-          assert_raises(ArgumentError, "#{model.class}##{attribute} nil") { model.public_send(:"#{attribute}=", nil) }
-        else
-          model.public_send(:"#{attribute}=", nil)
-          assert_nil model.public_send(attribute), "#{model.class}##{attribute} nil"
-        end
+        model.public_send(:"#{attribute}=", nil)
+        assert_nil model.public_send(attribute), "#{model.class}##{attribute} nil"
       end
     end
-  end
-
-  def test_required_issue_date_rejects_nil_in_constructor
-    assert_raises(ArgumentError) { Invoice.new(number: "RE-1", issue_date: nil) }
-    assert_raises(ArgumentError) { CreditNote.new(number: "GS-1", issue_date: nil) }
   end
 
   # Before this change, a String date passed to a model worked in UBL::Writer

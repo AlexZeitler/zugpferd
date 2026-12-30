@@ -37,7 +37,7 @@ class ExtractorTest < Minitest::Test
       result = @extractor.extract(pdf_path: File.join(FIXTURES, "pdf", fixture))
 
       assert_equal filename, result.filename
-      assert_equal :cii, result.syntax
+      assert_equal Zugpferd::SyntaxBinding::CII_D16B, result.syntax
       assert_equal CII_XML, result.xml
       assert_equal "TEST-001", result.read.number
     end
@@ -47,7 +47,7 @@ class ExtractorTest < Minitest::Test
     result = @extractor.extract(pdf_path: File.join(FIXTURES, "pdf/mustang/MustangBeispiel20221026.pdf"))
 
     assert_equal "factur-x.xml", result.filename
-    assert_equal :cii, result.syntax
+    assert_equal Zugpferd::SyntaxBinding::CII_D16B, result.syntax
     invoice = result.read
     assert_equal "RE1001", invoice.number
     assert_equal BigDecimal("963.11"), BigDecimal(invoice.monetary_totals.payable_amount.to_s)
@@ -90,7 +90,7 @@ class ExtractorTest < Minitest::Test
     result = extract(pdf, af: [other, invoice])
 
     assert_equal "xrechnung.xml", result.filename
-    assert_equal :ubl, result.syntax
+    assert_equal Zugpferd::SyntaxBinding::UBL_2_1, result.syntax
   end
 
   def test_falls_back_to_a_split_embedded_files_name_tree

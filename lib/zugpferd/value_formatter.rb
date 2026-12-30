@@ -32,20 +32,17 @@ module Zugpferd
     # all the same; see {#raise_strict_findings}. Like the Schematron it
     # ignores whitespace around the code, except for MIME codes (BR-CL-24),
     # and case for VAT exemption reasons (BR-CL-22). The lists are those of
-    # the writer's syntax, in its +CODE_LISTS+.
+    # the writer's syntax, its +SYNTAX+.
     #
     # @param code [String, nil] the code; nil is not checked
-    # @param rule [String] the code list rule, e.g. "BR-CL-23"
+    # @param list [Rules::CodeList] the code list, e.g. {Rules::CodeList::UNIT}
     # @param business_term [String] the business term, for the finding
-    def format_code(code, rule, business_term)
+    def format_code(code, list, business_term)
       return code unless @strict && code
 
-      normalized = code.to_s
-      normalized = normalized.strip unless rule == "BR-CL-24"
-      normalized = normalized.upcase if rule == "BR-CL-22"
-      return code if self.class::CODE_LISTS.fetch(rule).include?(normalized)
+      return code if list.at(business_term).kept_by?(code, self.class::SYNTAX)
 
-      @strict_findings << InvalidValueError.new(business_term, code.to_s, "code of #{rule}")
+      @strict_findings << InvalidValueError.new(business_term, code.to_s, "code of #{list.id}")
       code
     end
 
@@ -60,7 +57,7 @@ module Zugpferd
     def format_currency(currency_code, invoice_currency_code, business_term)
       return invoice_currency_code if currency_code.nil?
 
-      format_code(currency_code, "BR-CL-03", business_term)
+      format_code(currency_code, Rules::CodeList::AMOUNT_CURRENCY, business_term)
     end
 
     # Raises the findings {#format_amount} and {#format_code} recorded, all

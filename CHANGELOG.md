@@ -24,6 +24,11 @@
   - every credit transfer (BG-17), see `credit_transfers` under Changed
 - `Model::Identifier#scheme_version`, the version of the identification scheme, for the item classification identifier (BT-158-2)
 - With `strict: true`, `UBL::Writer` and `CII::Writer` also refuse a code that is not in its code list of EN 16931 in the new terms: BR-CL-06 (BT-8), BR-CL-07 (BT-18-1), BR-CL-08 (BT-21), BR-CL-10 (BT-60-1), BR-CL-11 (BT-30-1, BT-47-1, BT-61-1), BR-CL-13 (BT-158-1), BR-CL-14 (BT-69), BR-CL-15 (BT-159), BR-CL-21 (BT-157-1), BR-CL-26 (BT-71-1). `bin/generate-code-lists` takes the UBL list of BR-CL-08 from the model Schematron of UBL, which checks it as part of `cbc:Note`
+- `Zugpferd::Reader.read(xml)` finds out whether an invoice is UBL or CII, reads it, and returns the document, its `syntax` and `unread`: every element with a value that the document does not hold, with its path, e.g. the sub invoice lines of the XRechnung extension. `UBL::Reader#unread` and `CII::Reader#unread` have it as well. It looks at elements, not at attributes
+- `UBL::Converter` and `CII::Converter` convert an invoice into the other syntax and return its `xml`, the `findings` (rules it breaks) and what is `unread`. They change no value and refuse none because of a rule. A specification that does not exist in the syntax, e.g. ZUGFeRD in UBL, raises `UnwritableValueError`
+- `Zugpferd::Rules`: the rules of EN 16931 zugpferd knows, as pure functions, for mandatory values (BR-01 to BR-57), decimals (BR-DEC), code lists (BR-CL), VAT categories, periods and VAT amounts (BR-CO-17), and PEPPOL-EN16931-R110 and R120. `Rules.check(document, syntax)` checks an invoice, also one you received, and gives each finding its level for the specification identifier (BT-24): fatal, warning or information. The levels of XRechnung are generated from KoSIT's validator configuration by `bin/generate-rule-sets`. It does not replace the validator
+- `Zugpferd::Specification`, `Zugpferd::SyntaxBinding` and `Zugpferd::PDF::Profile`: the specifications, syntaxes and PDF profiles zugpferd knows, as constants
+- `BillingDocument#to_xml` and `#to_pdf` of a built document write the syntax and the PDF profile of its target
 
 ### Changed
 
@@ -80,6 +85,25 @@
 - **Breaking:** UBL writer raises `Zugpferd::UnwritableValueError` for a payee identifier (BT-60) with the scheme `SEPA`, as for a seller identifier
 - **Breaking:** CII writer raises `Zugpferd::UnwritableValueError` for the value added tax point date (BT-7) or its code (BT-8) without a VAT breakdown entry (BG-23), where CII has its only place for them, and for an item price discount (BT-147) without the gross price (BT-148), within which CII writes it
 
+**Breaking:** `Zugpferd::Outgoing`, new in this version, is `Zugpferd::Builder`, and builds a document for a target.
+
+- `Zugpferd::Builder.build(target: Zugpferd::Builder::Target::XRECHNUNG_3_0_UBL, ...)` replaces `Outgoing::BillingDocument.build`. The target sets the specification identifier (BT-24), which `customization_id:` did, and the syntax
+- It returns the document and its warnings: `document, warnings = Builder.build(...)`. What the validator of the target rejects raises where the document is created, what it only reports is a warning. So a unit code `Stk` is a warning for an XRechnung and raises for EN 16931
+- A line net amount that does not follow from quantity and price (PEPPOL-EN16931-R120) is a warning, no error, with a slack of 0.5 for HUF. A given VAT amount (BT-117) may lie 1.00 from the derived one in CII, and rounds to 0 at a rate of 0, as BR-CO-17 checks it. VAT category L may have a rate of 0 in UBL
+
+**Breaking:** the readers check no business rule. An invoice someone else wrote has to be readable to be checked or rejected.
+
+- **Breaking:** a missing mandatory value is `nil`, e.g. the issue date (BT-2) or the amount due (BT-115). `Zugpferd::MissingValueError` and `CII::Reader::MissingTaxTotalError` are removed. Check for `nil`, or ask `Zugpferd::Rules.check`
+- **Breaking:** `Zugpferd::ConflictingValueError` is removed. The CII reader takes the base quantity (BT-149) and its unit code (BT-150) from the net price, and leaves another one at the gross price in `unread`
+- **Breaking:** XML with a document type declaration raises `Zugpferd::DoctypeError`. Before, a value given as an entity was read as empty
+- A value that is not of its XML data type still raises `Zugpferd::InvalidValueError`
+- The models take `nil` for every amount, quantity and date
+
+**Breaking:** constants replace strings and symbols.
+
+- **Breaking:** the PDF embedders take `profile:`, e.g. `Zugpferd::PDF::Profile::ZUGFERD_2_1_XRECHNUNG`, instead of `version:` and `conformance_level:`
+- **Breaking:** `PDF::Extractor::Result#syntax` and `UnwritableValueError#syntax` are a `Zugpferd::SyntaxBinding`, `UBL_2_1` or `CII_D16B`, instead of `:ubl` and `"UBL"`
+
 ### Fixed
 
 - CII reader reads a payment account identifier (BT-84) in `ram:ProprietaryID`, the element for an account that is no IBAN. Before, it was missing in the model, and writing the invoice again raised `UnwritableValueError` if it had an account name (BT-85) or a payment service provider identifier (BT-86)
@@ -88,6 +112,7 @@
 - All PDF embedders write the International Color Consortium's `sRGB2014.icc` into the output intent instead of Ghostscript's `default_rgb.icc`, which is AGPL-licensed. The profile ships with the gem, so `bin/setup-schemas` no longer downloads it, and a Gemfile pointing at a git ref works with `IncrementalEmbedder`
 - UBL and CII readers and writers read and write the payment terms (BT-20) of an invoice without payment instructions (BG-16). Before, the readers lost them and the writers had no place for them
 - UBL writer writes the debited account identifier (BT-91) without the mandate reference identifier (BT-89), in a `cac:PaymentMandate` without `cbc:ID` ([#25](https://github.com/zugpferd-dev/zugpferd/issues/25)). Before, it wrote BT-91 only together with BT-89 and dropped it without notice otherwise. CII already wrote it
+- XML that is not well-formed is no longer repaired to find out its syntax, in `PDF::Extractor`: `Result#syntax` is `nil` for it
 
 ## [0.15.0] - 2026-12-28
 

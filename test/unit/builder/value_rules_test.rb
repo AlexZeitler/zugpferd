@@ -1,0 +1,242 @@
+require "test_helper"
+
+# The rules of the values of an outgoing document: Amount, UnitPrice,
+# VatCategory, the periods and the net amount of a line. Each raises
+# BusinessRuleError with the rules of EN 16931 or XRechnung it applies.
+class BuilderValueRulesTest < Minitest::Test
+  Builder = Zugpferd::Builder
+
+  # Amount
+
+  # BT-22 is mandatory in BG-1
+  def test_invoice_note_refuses_a_note_without_text
+    [nil, "", "  "].each do |content|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Builder::InvoiceNote.new(content: content) }
+      assert_equal "BT-22", error.business_term
+    end
+  end
+
+  def test_amount_takes_up_to_two_decimals
+    assert_equal BigDecimal("10.01"), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, "10.01")
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, 10)
+  end
+
+  def test_amount_takes_trailing_zeros
+    assert_equal BigDecimal(10), Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, "10.000")
+  end
+
+  def test_amount_refuses_a_third_decimal_with_its_rule
+    error = assert_raises(Zugpferd::BusinessRuleError) do
+      Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, BigDecimal("3.335") * 3)
+    end
+
+    assert_equal ["BR-DEC-23"], error.rules
+    assert_equal "BT-131", error.business_term
+    assert_equal "10.005", error.value
+  end
+
+  def test_amount_names_the_rule_of_each_business_term
+    Zugpferd::Rules::Amounts::ALL.each do |rule|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Builder::Amount.coerce(rule, "0.001") }
+
+      assert_equal [rule.ids, rule.business_term], [error.rules, error.business_term]
+    end
+  end
+
+  def test_amount_takes_nil_only_if_not_required
+    assert_nil Builder::Amount.coerce(Zugpferd::Rules::Amounts::PREPAID, nil, required: false)
+    assert_raises(ArgumentError) { Builder::Amount.coerce(Zugpferd::Rules::Amounts::LINE_NET, nil) }
+  end
+
+  # UnitPrice
+
+  def test_unit_price_takes_any_number_of_decimals
+    assert_equal BigDecimal("0.00125"), Builder::UnitPrice.coerce("0.00125")
+    assert_equal BigDecimal(0), Builder::UnitPrice.coerce(0)
+  end
+
+  def test_unit_price_refuses_a_negative_price
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::UnitPrice.coerce("-5") }
+
+    assert_equal ["BR-27"], error.rules
+    assert_equal "BT-146", error.business_term
+  end
+
+  # VatCategory
+
+  def test_vat_category_takes_what_each_code_requires
+    [
+      {code: "S", rate: 19}, {code: "Z", rate: 0},
+      {code: "E", rate: 0, exemption_reason_code: "VATEX-EU-132"},
+      {code: "AE", rate: 0, exemption_reason: "Reverse charge"},
+      {code: "K", rate: 0, exemption_reason_code: "VATEX-EU-IC"},
+      {code: "G", rate: 0, exemption_reason_code: "VATEX-EU-G"},
+      {code: "O", exemption_reason: "Not subject to VAT"},
+      {code: "L", rate: 7}, {code: "M", rate: 0}, {code: "M", rate: 4}
+    ].each do |attributes|
+      category = Builder::VatCategory.new(**attributes)
+
+      assert_equal attributes[:code], category.code
+    end
+  end
+
+  def test_vat_category_refuses_a_rate_that_does_not_fit_the_code
+    {
+      {code: "S", rate: 0} => "BR-S", {code: "S"} => "BR-S",
+      {code: "Z", rate: 7} => "BR-Z",
+      {code: "E", rate: 19, exemption_reason: "x"} => "BR-E",
+      {code: "O", rate: 0, exemption_reason: "x"} => "BR-O",
+      {code: "L", rate: -1} => "BR-AF",
+      {code: "M", rate: -1} => "BR-AG"
+    }.each do |attributes, prefix|
+      error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.new(**attributes) }
+
+      assert_equal %W[#{prefix}-05 #{prefix}-06 #{prefix}-07], error.rules, attributes.inspect
+    end
+  end
+
+  def test_vat_category_requires_an_exemption_reason_where_the_code_does
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.new(code: "K", rate: 0) }
+
+    assert_equal ["BR-IC-10"], error.rules
+    assert_equal "BT-120/BT-121", error.business_term
+  end
+
+  def test_vat_category_refuses_an_exemption_reason_where_the_code_does
+    error = assert_raises(Zugpferd::BusinessRuleError) do
+      Builder::VatCategory.new(code: "S", rate: 19, exemption_reason: "Exempt")
+    end
+
+    assert_equal ["BR-S-10"], error.rules
+  end
+
+  def test_vat_category_refuses_an_unknown_code
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.new(code: "X", rate: 0) }
+
+    assert_equal %w[BR-CL-17 BR-CL-18], error.rules
+  end
+
+  def test_vat_category_refuses_split_payment_saying_why
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.new(code: "B", rate: 22) }
+
+    assert_equal ["BR-B-01"], error.rules
+    assert_match(/domestic Italian invoices only/, error.message)
+  end
+
+  def test_vat_categories_with_the_same_values_are_equal
+    assert_equal Builder::VatCategory.new(code: "S", rate: "19"), Builder::VatCategory.new(code: "S", rate: 19.0)
+    refute_equal Builder::VatCategory.new(code: "S", rate: 19), Builder::VatCategory.new(code: "S", rate: 7)
+    assert_equal 1, [Builder::VatCategory.new(code: "S", rate: 19), Builder::VatCategory.new(code: "S", rate: 19)].uniq.size
+  end
+
+  def test_named_constructors_give_the_code_and_its_rate
+    {
+      Builder::VatCategory.standard(19) => ["S", BigDecimal(19)],
+      Builder::VatCategory.zero_rated => ["Z", BigDecimal(0)],
+      Builder::VatCategory.exempt(reason_code: "VATEX-EU-132") => ["E", BigDecimal(0)],
+      Builder::VatCategory.reverse_charge(reason_code: "VATEX-EU-AE") => ["AE", BigDecimal(0)],
+      Builder::VatCategory.intra_community(reason_code: "VATEX-EU-IC") => ["K", BigDecimal(0)],
+      Builder::VatCategory.export(reason_code: "VATEX-EU-G") => ["G", BigDecimal(0)],
+      Builder::VatCategory.not_subject(reason: "Not subject to VAT") => ["O", nil],
+      Builder::VatCategory.canary_islands(7) => ["L", BigDecimal(7)],
+      Builder::VatCategory.ceuta_and_melilla(4) => ["M", BigDecimal(4)]
+    }.each do |category, (code, rate)|
+      assert_equal [code, rate], [category.code, category.rate]
+    end
+  end
+
+  def test_named_constructors_apply_the_rules
+    error = assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.exempt }
+
+    assert_equal ["BR-E-10"], error.rules
+    assert_raises(Zugpferd::BusinessRuleError) { Builder::VatCategory.standard(0) }
+  end
+
+  def test_with_applies_the_rules_again
+    standard = Builder::VatCategory.standard(19)
+
+    assert_equal BigDecimal(7), standard.with(rate: 7).rate
+    assert_raises(Zugpferd::BusinessRuleError) { standard.with(rate: 0) }
+    assert_raises(Zugpferd::BusinessRuleError) do
+      Builder::InvoicingPeriod.new(start_date: Date.new(2024, 6, 1)).with(end_date: Date.new(2024, 5, 31))
+    end
+  end
+
+  def test_values_take_part_in_pattern_matching
+    matched = case Builder::VatCategory.exempt(reason_code: "VATEX-EU-132")
+    in {code: "E", exemption_reason_code:} then exemption_reason_code
+    end
+
+    assert_equal "VATEX-EU-132", matched
+    assert_equal({start_date: Date.new(2024, 6, 1), end_date: nil}, Builder::InvoiceLinePeriod.new(start_date: Date.new(2024, 6, 1)).to_h)
+  end
+
+  def test_values_are_frozen
+    assert Builder::VatCategory.standard(19).frozen?
+    assert Builder::InvoicingPeriod.new(end_date: Date.new(2024, 6, 30)).frozen?
+  end
+
+  # InvoicingPeriod and InvoiceLinePeriod
+
+  PERIODS = {
+    Builder::InvoicingPeriod => {missing: "BR-CO-19", order: "BR-29", end_term: "BT-74"},
+    Builder::InvoiceLinePeriod => {missing: "BR-CO-20", order: "BR-30", end_term: "BT-135"}
+  }.freeze
+
+  def test_periods_take_one_date_or_both
+    PERIODS.each_key do |period_class|
+      assert_equal Date.new(2024, 1, 1), period_class.new(start_date: Date.new(2024, 1, 1)).start_date
+      assert_equal Date.new(2024, 1, 31), period_class.new(end_date: Date.new(2024, 1, 31)).end_date
+      assert period_class.new(start_date: Date.new(2024, 1, 1), end_date: Date.new(2024, 1, 1))
+    end
+  end
+
+  def test_periods_refuse_no_date_with_their_own_rule
+    PERIODS.each do |period_class, rules|
+      error = assert_raises(Zugpferd::BusinessRuleError) { period_class.new }
+
+      assert_equal [rules[:missing]], error.rules, period_class.name
+    end
+  end
+
+  def test_periods_refuse_an_end_before_the_start_with_their_own_rule
+    PERIODS.each do |period_class, rules|
+      error = assert_raises(Zugpferd::BusinessRuleError) do
+        period_class.new(start_date: Date.new(2024, 2, 1), end_date: Date.new(2024, 1, 31))
+      end
+
+      assert_equal [rules[:order]], error.rules, period_class.name
+      assert_equal rules[:end_term], error.business_term
+      assert_equal "2024-01-31", error.value
+    end
+  end
+
+  # Line: the net amount against quantity, price, allowances and charges (PEPPOL-EN16931-R120)
+
+  # Whether it fits quantity and price is for the document to say
+  def test_line_takes_any_net_amount_of_two_decimals
+    line = Builder::Line.new(id: "1", quantity: 10, unit_code: "C62", net_amount: "900.00", net_price: "100.00",
+      item_name: "Item", vat_category: Builder::VatCategory.standard(19))
+
+    assert_equal BigDecimal(900), line.net_amount
+  end
+
+  def test_line_takes_the_price_base_quantity_allowances_and_charges_into_the_net_amount
+    # 30 x 33.348 / 10 = 100.044, - 10.00 + 2.00
+    line = Builder::Line.new(
+      id: "1", quantity: 30, unit_code: "C62", net_amount: "92.04", net_price: "33.348", price_base_quantity: 10,
+      item_name: "Screws", vat_category: Builder::VatCategory.standard(19),
+      allowance_charges: [Builder::LineAllowanceCharge.new(charge: false, amount: "10.00"),
+        Builder::LineAllowanceCharge.new(charge: true, amount: "2.00")]
+    )
+
+    assert_equal BigDecimal("92.04"), line.net_amount
+  end
+
+  def test_line_counts_a_price_base_quantity_of_zero_as_one
+    line = Builder::Line.new(id: "1", quantity: 2, unit_code: "C62", net_amount: "20.00", net_price: "10.00",
+      price_base_quantity: 0, item_name: "Item", vat_category: Builder::VatCategory.standard(19))
+
+    assert_equal BigDecimal(20), line.net_amount
+  end
+end

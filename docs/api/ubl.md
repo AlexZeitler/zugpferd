@@ -26,8 +26,10 @@ Reads a UBL 2.1 Invoice or Credit Note, given as an XML string or a parsed `Noko
 **Raises:**
 - `Nokogiri::XML::SyntaxError` if `xml` is not a document and is not well-formed XML
 - `ArgumentError` if `xml` is a document without a root element, or an HTML document (`Nokogiri::HTML4::Document`, `Nokogiri::HTML5::Document`)
+- `Zugpferd::DoctypeError` if `xml` has a document type declaration
 - `Zugpferd::InvalidValueError` if a decimal is not an `xsd:decimal` (for example `1e3`, `1_000` or `NaN`) or has more than 30 digits, if a date is not an `xsd:date` (`YYYY-MM-DD`, optionally with a time zone), or if a charge indicator is not an `xsd:boolean`
-- `Zugpferd::MissingValueError` if a mandatory amount, quantity or charge indicator is missing
+
+It checks no business rule, a missing value is `nil`. `reader.unread` lists the elements the last `read` took no value from. See [Reading Documents](/guide/reading).
 
 ## Writer
 
@@ -43,7 +45,7 @@ xml_string = writer.write(invoice)
 Serializes a billing document to UBL 2.1 XML. When `type_code` is a credit note code (`381`, and `81`, `83`, `261`, `262`, `296`, `308`, `396`, `420`, `458`, `532`), the writer generates a `<CreditNote>` document. All other type codes produce an `<Invoice>` document.
 
 **Parameters:**
-- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Outgoing::BillingDocument`](/api/outgoing)) — The document to serialize
+- `invoice` (`Zugpferd::Model::BillingDocument`, or a [`Zugpferd::Builder::BillingDocument`](/api/builder)) — The document to serialize
 
 **Returns:** `String` — UTF-8 encoded XML
 

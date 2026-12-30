@@ -55,10 +55,8 @@ output = Zugpferd::CII::Writer.new.write(invoice)
 
 ## Format Conversion
 
-Since both formats share the same data model, you can convert between UBL and CII:
-
 ```ruby
-# Read CII, write UBL
-invoice = Zugpferd::CII::Reader.new.read(cii_xml)
-ubl_xml = Zugpferd::UBL::Writer.new.write(invoice)
+result = Zugpferd::UBL::Converter.new.convert(cii_xml)
+result.xml     # the invoice as UBL
+result.unread  # what the source holds and the result does not
 ```

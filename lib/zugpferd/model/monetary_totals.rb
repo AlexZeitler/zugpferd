@@ -35,19 +35,19 @@ module Zugpferd
       end
 
       def line_extension_amount=(value)
-        @line_extension_amount = Decimal.coerce(:line_extension_amount, value, required: true)
+        @line_extension_amount = Decimal.coerce(:line_extension_amount, value)
       end
 
       def tax_exclusive_amount=(value)
-        @tax_exclusive_amount = Decimal.coerce(:tax_exclusive_amount, value, required: true)
+        @tax_exclusive_amount = Decimal.coerce(:tax_exclusive_amount, value)
       end
 
       def tax_inclusive_amount=(value)
-        @tax_inclusive_amount = Decimal.coerce(:tax_inclusive_amount, value, required: true)
+        @tax_inclusive_amount = Decimal.coerce(:tax_inclusive_amount, value)
       end
 
       def payable_amount=(value)
-        @payable_amount = Decimal.coerce(:payable_amount, value, required: true)
+        @payable_amount = Decimal.coerce(:payable_amount, value)
       end
 
       def prepaid_amount=(value)

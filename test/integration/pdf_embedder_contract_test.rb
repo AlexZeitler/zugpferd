@@ -18,13 +18,13 @@ class GhostscriptEmbedderContractTest < Minitest::Test
 
   private
 
-  def embed(pdf, xml, version, level, xml_modified_at: Time.now)
+  def embed(pdf, xml, profile, xml_modified_at: Time.now)
     Dir.mktmpdir do |dir|
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
       Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
-        version: version, conformance_level: level, xml_modified_at: xml_modified_at)
+        profile: profile, xml_modified_at: xml_modified_at)
       File.binread(output)
     end
   end
@@ -42,8 +42,8 @@ class InMemoryEmbedderContractTest < Minitest::Test
 
   private
 
-  def embed(pdf, xml, version, level, xml_modified_at: Time.now)
-    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, version: version, conformance_level: level,
+  def embed(pdf, xml, profile, xml_modified_at: Time.now)
+    Zugpferd::PDF::InMemoryEmbedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf: pdf, xml: xml, profile: profile,
       xml_modified_at: xml_modified_at)
   end
 end
@@ -55,8 +55,8 @@ class IncrementalEmbedderContractTest < Minitest::Test
 
   private
 
-  def embed(pdf, xml, version, level, xml_modified_at: Time.now)
-    Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: pdf, xml: xml, version: version, conformance_level: level,
+  def embed(pdf, xml, profile, xml_modified_at: Time.now)
+    Zugpferd::PDF::IncrementalEmbedder.new.embed(pdf: pdf, xml: xml, profile: profile,
       xml_modified_at: xml_modified_at)
   end
 end
@@ -84,14 +84,15 @@ class EmbedderParityTest < Minitest::Test
   }.freeze
 
   INPUTS.each do |input_name, (input_path, declare_pdfa)|
-    EmbedderContract::CASES.each do |syntax, version, level, _file_name, _version_value, _xmp_level|
-      define_method("test_same_result_for_#{input_name}_#{syntax}_#{version}_#{level.downcase.tr(" ", "_")}") do
+    EmbedderContract::CASES.each do |syntax, profile, _file_name, _version_value, _xmp_level|
+      define_method("test_same_result_for_#{input_name}_#{syntax.name.downcase}_#{profile.version}_" \
+        "#{profile.conformance_level.downcase.tr(" ", "_")}") do
         xml = EmbedderContract.xml(syntax)
         pdf = File.binread(input_path)
 
-        ghostscript = EmbeddedInvoice.new(ghostscript(pdf, xml, version, level))
+        ghostscript = EmbeddedInvoice.new(ghostscript(pdf, xml, profile))
         incremental = EmbeddedInvoice.new(Zugpferd::PDF::IncrementalEmbedder.new.embed(
-          pdf: pdf, xml: xml, version: version, conformance_level: level, declare_pdfa: declare_pdfa,
+          pdf: pdf, xml: xml, profile: profile, declare_pdfa: declare_pdfa,
           xml_modified_at: MODIFIED_AT
         ))
 
@@ -102,13 +103,13 @@ class EmbedderParityTest < Minitest::Test
 
   private
 
-  def ghostscript(pdf, xml, version, level)
+  def ghostscript(pdf, xml, profile)
     Dir.mktmpdir do |dir|
       input = File.join(dir, "input.pdf")
       output = File.join(dir, "output.pdf")
       File.binwrite(input, pdf)
       Zugpferd::PDF::Embedder.new(zugferd_ps_path: ZugferdPs::PATH).embed(pdf_path: input, xml: xml, output_path: output,
-        version: version, conformance_level: level, xml_modified_at: MODIFIED_AT)
+        profile: profile, xml_modified_at: MODIFIED_AT)
       File.binread(output)
     end
   end

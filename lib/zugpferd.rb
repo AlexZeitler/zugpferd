@@ -60,40 +60,22 @@ module Zugpferd
     end
   end
 
-  # Raised when a reader finds one business term at two places of the XML
-  # with values that contradict each other, for example the item price base
-  # quantity (BT-149) of a CII invoice at the net and at the gross price.
-  # Each value on its own is valid.
-  class ConflictingValueError < Error
-    # @return [String] the business term, e.g. "BT-149"
-    attr_reader :business_term
-    # @return [Hash{String => String}] the place of each value, as the
-    #   message names it, and the raw value from the XML
-    attr_reader :values
+  # Raised for XML whose root element is of no syntax zugpferd reads
+  class UnknownSyntaxError < Error
+    # @return [String] the name of the root element
+    attr_reader :root
 
-    # @param business_term [String] the business term, e.g. "BT-149"
-    # @param values [Hash{String => String}] place => raw value from the
-    #   XML, e.g. <tt>{ "the net price" => "500", "the gross price" => "1" }</tt>
-    def initialize(business_term, values)
-      @business_term = business_term
-      @values = values
-      shown = values.map { |place, value| "#{InvalidValueError.shorten(value).inspect} at #{place}" }
-      super("#{business_term} conflicts: #{shown.join(", ")}")
+    # @param root [String] the name of the root element
+    def initialize(root)
+      @root = root
+      super("Neither UBL nor CII: the root element is #{root.inspect}")
     end
   end
 
-  # Raised when a reader misses a mandatory value, for example the amount
-  # due for payment (BT-115) in a document that has monetary totals.
-  class MissingValueError < Error
-    # @return [String] the business term, e.g. "BT-115"
-    attr_reader :business_term
-
-    # @param business_term [String] the business term, e.g. "BT-115"
-    # @param message [String] the message, if it should say more than that
-    #   the value is missing
-    def initialize(business_term, message = "#{business_term} is missing")
-      @business_term = business_term
-      super(message)
+  # Raised for XML with a document type declaration, see {XmlInput}
+  class DoctypeError < Error
+    def initialize(message = "The XML has a document type declaration (DOCTYPE), which no invoice in UBL or CII has")
+      super
     end
   end
 
@@ -104,7 +86,7 @@ module Zugpferd
   #
   # @example
   #   begin
-  #     Zugpferd::Outgoing::Line.new(net_amount: "10.005", ...)
+  #     Zugpferd::Builder::Line.new(net_amount: "10.005", ...)
   #   rescue Zugpferd::BusinessRuleError => e
   #     e.rules         # => ["BR-DEC-23"]
   #     e.business_term # => "BT-131"
@@ -152,7 +134,7 @@ module Zugpferd
     # @return [String] the business term or group that would be lost, e.g.
     #   "BG-3", or "BT-85 and BT-86" if both would be
     attr_reader :business_term
-    # @return [String] the syntax that was to be written, "UBL" or "CII"
+    # @return [SyntaxBinding] the syntax that was to be written
     attr_reader :syntax
     # @return [String] why the value cannot be written
     attr_reader :limit
@@ -160,7 +142,7 @@ module Zugpferd
     attr_reader :ways_out
 
     # @param business_term [String] the business term or group, e.g. "BG-3"
-    # @param syntax [String] "UBL" or "CII"
+    # @param syntax [SyntaxBinding] {SyntaxBinding::UBL_2_1} or {SyntaxBinding::CII_D16B}
     # @param limit [String] why the value cannot be written
     # @param ways_out [Array<String>] what the caller can do
     def initialize(business_term, syntax:, limit:, ways_out:)
@@ -168,12 +150,14 @@ module Zugpferd
       @syntax = syntax
       @limit = limit
       @ways_out = ways_out
-      super("Cannot write #{business_term} to #{syntax}: #{limit}. Either #{ways_out.join(", or ")}")
+      super("Cannot write #{business_term} to #{syntax.name}: #{limit}. Either #{ways_out.join(", or ")}")
     end
   end
 end
 
 require_relative "zugpferd/configuration"
+require_relative "zugpferd/syntax_binding"
+require_relative "zugpferd/specification"
 require_relative "zugpferd/model/billing_document"
 require_relative "zugpferd/model/invoice"
 require_relative "zugpferd/model/credit_note"
@@ -211,8 +195,13 @@ require_relative "zugpferd/model/payment_instructions"
 require_relative "zugpferd/model/allowance_charge"
 require_relative "zugpferd/model/preceding_invoice"
 require_relative "zugpferd/model/additional_document"
-require_relative "zugpferd/outgoing/billing_document"
-require_relative "zugpferd/outgoing/billing_document_builder"
+require_relative "zugpferd/builder"
+require_relative "zugpferd/document"
+require_relative "zugpferd/syntax/ubl"
+require_relative "zugpferd/syntax/cii"
+require_relative "zugpferd/conversion/converter"
+require_relative "zugpferd/reader"
+require_relative "zugpferd/rules"
 require_relative "zugpferd/ubl/reader"
 require_relative "zugpferd/ubl/writer"
 require_relative "zugpferd/cii/reader"
